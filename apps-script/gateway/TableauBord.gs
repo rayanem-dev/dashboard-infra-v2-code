@@ -153,11 +153,16 @@ function tableauBord_(req) {
   if (chantiersOk) {
     var rapports = rapportsLus_(), chantiers = chantiersActifs_();
     var j14 = TB.jours(Dates.addDays(auj, -13), auj);
-    res.blocs.effectif = TB.serieEffectif(rapports, j14, function (r) { return r.service || (chantiers.filter(function (c) { return c.id === r.chantier; })[0] || {}).service; });
-    res.blocs.rapports_jour = TB.rapportsDuJour(Rapports.synthese(chantiers, rapports, auj));
-    var tab = Rapports.tableau(chantiers, enr, rapports, auj);
-    res.blocs.avancement = TB.avancementDelai(tab, 10); res.blocs.echeances = TB.echeances(tab, 60);
-    if (enr) res.blocs.contrats = TB.contratsParStatut(enr);
+    // Chaque carte n'est envoyée qu'à qui a le droit de la voir : rapports (effectif, rapports du jour), pilotage ou CPM (avancement, échéances), CPM (contrats)
+    if ((a.rapports || 0) >= 1) {
+      res.blocs.effectif = TB.serieEffectif(rapports, j14, function (r) { return r.service || (chantiers.filter(function (c) { return c.id === r.chantier; })[0] || {}).service; });
+      res.blocs.rapports_jour = TB.rapportsDuJour(Rapports.synthese(chantiers, rapports, auj));
+    }
+    if ((a.pilotage || 0) >= 1 || (a.cpm || 0) >= 1) {
+      var tab = Rapports.tableau(chantiers, enr, rapports, auj);
+      res.blocs.avancement = TB.avancementDelai(tab, 10); res.blocs.echeances = TB.echeances(tab, 60);
+    }
+    if (enr && (a.cpm || 0) >= 1) res.blocs.contrats = TB.contratsParStatut(enr);
     // Statistiques des rapports journaliers : mêmes droits de lecture que la liste des rapports (le périmètre du compte) et réglage « Paramètres » (option stats.rapports)
     var niv = a.rapports || 0;
     if (niv >= 1 && optionPermise_(u, 'stats.rapports')) {
