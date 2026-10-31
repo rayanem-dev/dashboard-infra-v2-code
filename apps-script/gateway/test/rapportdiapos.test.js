@@ -14,3 +14,11 @@ test('plan : 8 dossiers = 2 diapositives, tout reste dans la page 720 × 540, gr
   assert.deepStrictEqual(com.map(e => e.gras), [true, false, false, false, false, false]);
   assert.match(plan[0].note, /^diapos-cpm-auto semaine=2026-10-10/);
 });
+
+test('diapositives : les dossiers « Non démarré » ne sont pas repris, les autres dossiers non achevés le restent', () => {
+  const RD = require('../../../js/rapportdiapos.js'), S = require('../../../js/synthese.js');
+  const ligne = (num, statut, pct) => ['', 'DAO', num, 'Dossier ' + num, '', '', '', pct, statut, ''];
+  const rows = [['', 'Type', 'N°', 'Intitulé', '', '', '', 'Avancement', 'Statut', 'Commentaire'], ligne('1', 'Non démarré', '0%'), ligne('2', 'En cours', '30%'), ligne('3', 'NON DÉMARRÉ', '0'), ligne('4', 'Attribué', '10%'), ligne('5', 'En exécution', '100%')];
+  const r = RD.preparer(rows, [], '2026-10-24', { groupeRapport: () => 'daocf', cleStatut: S.cleStatut });
+  assert.deepStrictEqual(r.groupes[0].dossiers.map(d => d.numero), ['2', '4']);
+});
