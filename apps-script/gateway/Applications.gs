@@ -181,6 +181,14 @@ var SEED_APPS = [
   1
  ],
  [
+  "epi",
+  "Dotation EPI et vestes en cuir : mes tailles",
+  "Renseignez vos tailles (haut, pantalon, chaussures, gants, veste en cuir) pour la dotation en équipements de protection individuelle. Les responsables suivent les tailles manquantes et le récapitulatif à commander.",
+  "🦺",
+  "epi.html",
+  1
+ ],
+ [
   "logistique",
   "Inventaire",
   "Position des articles de l'inventaire : importez le fichier global et la liste des écarts, corrigez les positions sans perdre l'ancienne (historique et annulation), fusionnez les positions écrites de deux façons, statistiques par position et export Excel.",
@@ -641,4 +649,23 @@ function ajouterCarteInventaire_() {
   var props = PropertiesService.getScriptProperties();
   if (props.getProperty('CARTE_INVENTAIRE_V1') === '1') return;
   try { ajouterApplicationsManquantes(); props.setProperty('CARTE_INVENTAIRE_V1', '1'); try { CacheService.getScriptCache().remove('TBL_Applications'); } catch (e) {} } catch (e) { /* on réessaiera à la requête suivante */ }
+}
+
+
+/**
+ * Une seule fois : crée le module « epi » (droits par défaut), ajoute la carte « Dotation EPI et vestes en cuir » et MASQUE l'ancienne carte « Veste en Cuir – Personnel Actif RNS »
+ * (le fichier n'est pas touché ; la carte se remet depuis « Organiser le menu »). La liste des tailles de vestes s'importe dans la nouvelle application.
+ */
+function ajouterCarteEpi_() {
+  var props = PropertiesService.getScriptProperties();
+  if (props.getProperty('CARTE_EPI_V1') === '1') return;
+  try {
+    ajouterModuleEpi(); ajouterApplicationsManquantes(); epiPrets_();
+    assurerColonnes_('Applications', ['rubrique', 'ordre', 'actif', 'vision']);
+    var sh = SpreadsheetApp.openById(prop_('DB_ID')).getSheetByName('Applications'), v = sh.getDataRange().getValues(), h = v[0].map(String);
+    var iT = h.indexOf('titre'), iA = h.indexOf('actif');
+    for (var i = 1; i < v.length; i += 1) if (iA >= 0 && /^veste en cuir/i.test(String(v[i][iT]))) sh.getRange(i + 1, iA + 1).setValue('0');
+    props.setProperty('CARTE_EPI_V1', '1');
+    try { CacheService.getScriptCache().removeAll(['TBL_Applications', 'TBL_Modules', 'TBL_DroitsRole']); } catch (e) {}
+  } catch (e) { /* on réessaiera à la requête suivante */ }
 }

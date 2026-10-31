@@ -50,6 +50,19 @@ function ajouterModuleSimulation() {
   Logger.log('Module simulation prêt (' + nouveaux.length + ' droit(s) ajouté(s)).');
 }
 
+// Module « epi » (dotation EPI et vestes en cuir) : 1 = ses propres tailles · 2 = celles de son service + récapitulatif à commander · 3 = toute la division + import de l'ancienne liste « Veste en cuir ». Prestataires et invités : jamais.
+var DROITS_EPI_ = [['agent', 'epi', 1], ['conducteur', 'epi', 1], ['dessinateur', 'epi', 1], ['chef_atelier', 'epi', 1], ['ingenieur', 'epi', 1], ['cadre_sup', 'epi', 1], ['ordonnateur', 'epi', 1], ['cpm', 'epi', 1], ['stagiaire', 'epi', 1],
+  ['chef_service', 'epi', 2], ['interim_chef_service', 'epi', 2], ['chef_division', 'epi', 3], ['secretariat', 'epi', 3]];
+/** Crée le module « epi » et ses droits par défaut s'ils n'existent pas (ne touche jamais aux réglages existants). */
+function ajouterModuleEpi() {
+  var db = SpreadsheetApp.openById(prop_('DB_ID')), mo = db.getSheetByName('Modules');
+  if (!mo.getDataRange().getValues().slice(1).some(function (l) { return String(l[0]).toLowerCase() === 'epi'; })) mo.appendRow(['epi', 'Dotation EPI', '🦺', 11, 1]);
+  var dr = db.getSheetByName('DroitsRole'), v = dr.getDataRange().getValues().slice(1);
+  var nouveaux = DROITS_EPI_.filter(function (r) { return !v.some(function (l) { return Droits.roleCanon(l[0]) === r[0] && String(l[1]).toLowerCase() === 'epi'; }); });
+  if (nouveaux.length) dr.getRange(dr.getLastRow() + 1, 1, nouveaux.length, 3).setValues(nouveaux);
+  CacheService.getScriptCache().removeAll(['TBL_Modules', 'TBL_DroitsRole']);
+}
+
 // Module « benchmark » : 1 = consulter · 2 = créer / modifier · 3 = supprimer. Rangs 0 à 8 de l'échelle des rôles (du secrétariat à l'ingénieur) ; le rôle « ingénieur » s'ouvre dans Privilèges.
 var DROITS_BENCHMARK_ = [['secretariat', 'benchmark', 3], ['chef_division', 'benchmark', 3], ['cadre_sup', 'benchmark', 2], ['chef_service', 'benchmark', 2], ['interim_chef_service', 'benchmark', 2],
   ['cpm', 'benchmark', 3], ['ordonnateur', 'benchmark', 1], ['chef_atelier', 'benchmark', 2], ['ingenieur', 'benchmark', 2]];
@@ -296,6 +309,7 @@ function preparerSimulation_() {
   if (typeof ajouterRoleIngenieur_ === 'function' && props.getProperty('SIMU_PRET') === '1') ajouterRoleIngenieur_();
   if (typeof ajouterCarteBenchmark_ === 'function' && props.getProperty('SIMU_PRET') === '1') ajouterCarteBenchmark_();
   if (typeof ajouterCarteInventaire_ === 'function' && props.getProperty('SIMU_PRET') === '1') ajouterCarteInventaire_();
+  if (typeof ajouterCarteEpi_ === 'function' && props.getProperty('SIMU_PRET') === '1') ajouterCarteEpi_();
   if (typeof ajouterCarteParametres_ === 'function' && props.getProperty('SIMU_PRET') === '1') ajouterCarteParametres_();
   if (typeof migrerIconeBanchy_ === 'function' && props.getProperty('SIMU_PRET') === '1') migrerIconeBanchy_();
   if (typeof migrerIconePriseEnCharge_ === 'function' && props.getProperty('SIMU_PRET') === '1') migrerIconePriseEnCharge_();
@@ -377,6 +391,7 @@ var SCHEMA_ = {
   Modifications: ['numero', 'cree_le', 'email', 'emetteur', 'motif', 'debut', 'periodes', 'reprise', 'partenaire', 'actuel', 'modifie', 'statut', 'decide_par', 'decide_le', 'commentaire', 'reliquat', 'reliquat_net'],
   Affectations: ['id', 'date', 'email', 'ancien', 'nouveau', 'par', 'motif', 'date_effet'],
   VisAVis: ['uid', 'vis_travail', 'vis_chambre', 'maj_par', 'maj_le', 'prop_vis_travail', 'prop_vis_chambre'],
+  TaillesEPI: ['email', 'haut', 'pantalon', 'jambe', 'chaussures', 'gants', 'bonnet', 'tete', 'veste_cuir', 'remarque', 'maj_le', 'maj_par'],
   Profils: ['email', 'nom_affiche', 'civilite', 'telephone', 'date_integration', 'wifi_user', 'photo_mini', 'photo', 'maj_le', 'chambre', 'coord_orga'],
   DemandesAcces: ['numero', 'email', 'titre', 'motif', 'statut', 'cree_le', 'traite_par', 'traite_le'],
   Journal: ['date', 'action', 'email', 'detail']

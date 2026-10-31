@@ -72,6 +72,10 @@ function route_(req) {
     }
     case 'profil_enregistrer': return profilEnregistrer_(req);
     case 'profil_moi': return profilMoi_(req);
+    case 'epi_moi': return epiMoi_(req);
+    case 'epi_enregistrer': return epiEnregistrer_(req);
+    case 'epi_liste': return epiListe_(req);
+    case 'epi_importer_vestes': return epiImporterVestes_(req);
     case 'profil_maj': return profilMaj_(req);
     case 'profil_photo': return profilPhoto_(req);
     case 'photos_mini': return photosMini_(req);
