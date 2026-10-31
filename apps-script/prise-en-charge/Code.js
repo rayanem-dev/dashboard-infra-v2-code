@@ -1029,6 +1029,22 @@ function supprimerParagraphesVidesFin(body) {
 }
 
 /******************************
+ *  Google Docs impose un dernier paragraphe après un tableau (impossible à supprimer) : si le tableau remplit la page, ce
+ *  paragraphe vide passe sur une page blanche en trop. On le réduit à une ligne de 1 pt, sans espacement, pour qu'il tienne
+ *  dans la marge du bas.
+ ******************************/
+function reduireDernierParagraphe_(body) {
+  try {
+    const n = body.getNumChildren(); if (!n) return;
+    const dernier = body.getChild(n - 1);
+    if (dernier.getType() !== DocumentApp.ElementType.PARAGRAPH) return;
+    const p = dernier.asParagraph(); if (p.getText().trim() !== "") return;
+    p.setSpacingBefore(0); p.setSpacingAfter(0); p.setLineSpacing(1);
+    p.setAttributes({ [DocumentApp.Attribute.FONT_SIZE]: 1 });
+  } catch (e) { /* mise en forme refusée : le document reste valable */ }
+}
+
+/******************************
  *  Copie la mise en page (taille de page + marges) d'un modèle vers un
  *  document cible, pour éviter que le contenu déborde/soit coupé quand
  *  on le copie dans un nouveau document vierge (mise en page par défaut).
@@ -1264,6 +1280,8 @@ function genererAutorisations(ss, silencieux) {
     const numeroMacaron = "MAC" + ("000" + (idx + 1)).slice(-3);
 
     if (idx > 0) {
+      supprimerParagraphesVidesFin(bodyAutorisations);   // les paragraphes vides que le modèle laisse en fin de page repousseraient le saut de page sur une page blanche
+      supprimerParagraphesVidesFin(bodyMacarons);
       bodyAutorisations.appendPageBreak();
       bodyMacarons.appendPageBreak();
     }
@@ -1316,6 +1334,8 @@ function genererAutorisations(ss, silencieux) {
   // page blanche en trop après la copie du contenu du modèle)
   supprimerParagraphesVidesFin(bodyAutorisations);
   supprimerParagraphesVidesFin(bodyMacarons);
+  reduireDernierParagraphe_(bodyAutorisations);
+  reduireDernierParagraphe_(bodyMacarons);
 
   docAutorisations.saveAndClose();
   docMacarons.saveAndClose();
