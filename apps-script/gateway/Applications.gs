@@ -182,6 +182,14 @@ var SEED_APPS = [
  ],
  [
   "logistique",
+  "Inventaire",
+  "Position des articles de l'inventaire : importez le fichier global et la liste des écarts, corrigez les positions sans perdre l'ancienne (historique et annulation), fusionnez les positions écrites de deux façons, statistiques par position et export Excel.",
+  "📦",
+  "inventaire.html",
+  2
+ ],
+ [
+  "logistique",
   "Repas à emporter",
   "Prise en charge « repas à emporter » prête à imprimer : désignations, date, nombre de personnes, imputation analytique et observations, avec historique des prises en charge établies.",
   "🥡",
@@ -625,4 +633,12 @@ function migrerIconePriseEnCharge_() {
     props.setProperty('PEC_ICONE_V1', '1');
     try { CacheService.getScriptCache().remove('TBL_Applications'); } catch (e) {}
   } catch (e) { /* on réessaiera à la requête suivante */ }
+}
+
+
+/** Une seule fois : ajoute au catalogue la carte « Inventaire » (module logistique, niveau 2 : chefs de service et au-dessus). */
+function ajouterCarteInventaire_() {
+  var props = PropertiesService.getScriptProperties();
+  if (props.getProperty('CARTE_INVENTAIRE_V1') === '1') return;
+  try { ajouterApplicationsManquantes(); props.setProperty('CARTE_INVENTAIRE_V1', '1'); try { CacheService.getScriptCache().remove('TBL_Applications'); } catch (e) {} } catch (e) { /* on réessaiera à la requête suivante */ }
 }
