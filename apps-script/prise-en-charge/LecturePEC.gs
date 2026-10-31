@@ -98,6 +98,8 @@ function pecLireFormules_(lignes) {
  */
 var PEC_IMMAT_ = /^\s*\d{2,6}\s*[\/\-.]\s*\d{3}\s*[\/\-.]\s*\d{2}\s*$/, PEC_ANNEE_ = /^\s*(?:19|20)\d{2}\s*$/;
 var PEC_FONCTIONS_ = /^(chauffeur|conducteur|mecanicien|electricien|soudeur|macon|manoeuvre|operateur|technicien|gardien|peintre|plombier|ferrailleur|coffreur|grutier|pelliste|cariste|aide)/;
+/** Immatriculation rendue avec des tirets : 00164/216/30 → 00164-216-30 (une année seule reste telle quelle). */
+function pecImmatTexte_(t) { return String(t || '').replace(/\s+/g, '').replace(/[\/.]/g, '-'); }
 function pecEstImmat_(s) { return PEC_IMMAT_.test(s) || PEC_ANNEE_.test(s); }
 function pecEstFormulaireVehicules_(texte) { var t = pecNorm_(texte); return t.indexOf('immatricul') >= 0 && (t.indexOf('type de v') >= 0 || t.indexOf('vehicule') >= 0); }
 /** Ligne d'en-tête du tableau, de titre ou de rubrique : jamais une rangée. */
@@ -144,8 +146,8 @@ function pecLireVehicules_(lignes) {
       var avant = cellules.slice(i, j);
       if (n >= 2 && avant.length >= 4 * n) {
         var bl = avant.slice(avant.length - 4 * n);
-        for (var q = 0; q < n; q += 1) { var rc = pecRangeeBrute_(bl[q], bl[n + q], bl[2 * n + q], bl[3 * n + q]); if (rc) { rc.immatriculation = cellules[j + q].replace(/\s+/g, ''); out.push(rc); } }
-      } else if (n === 1) { var r1 = pecRangeeVehicule_(avant); if (r1) { r1.immatriculation = cellules[j]; out.push(r1); } }
+        for (var q = 0; q < n; q += 1) { var rc = pecRangeeBrute_(bl[q], bl[n + q], bl[2 * n + q], bl[3 * n + q]); if (rc) { rc.immatriculation = pecImmatTexte_(cellules[j + q]); out.push(rc); } }
+      } else if (n === 1) { var r1 = pecRangeeVehicule_(avant); if (r1) { r1.immatriculation = pecImmatTexte_(cellules[j]); out.push(r1); } }
       i = k;
     }
     return out;
@@ -157,7 +159,7 @@ function pecLireVehicules_(lignes) {
     if (!immat) { seg.push(t); return; }
     var f = -1; for (var x = 2; x < seg.length && f < 0; x += 1) if (PEC_FONCTIONS_.test(pecNorm_(seg[x]))) f = x;
     var r = f > 0 ? pecRangeeBrute_(seg[0], seg.slice(1, f).join(' '), seg[f], seg.slice(f + 1).join(' ')) : (seg.length >= 3 ? pecRangeeBrute_(seg[0], seg[1], seg[2], seg.slice(3).join(' ')) : null);
-    if (r) { r.immatriculation = t; out.push(r); }
+    if (r) { r.immatriculation = pecImmatTexte_(t); out.push(r); }
     seg = [];
   });
   return out;

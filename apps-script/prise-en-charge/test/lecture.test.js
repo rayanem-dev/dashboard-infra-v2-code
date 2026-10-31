@@ -91,8 +91,8 @@ test('organisme hors Suivi CPM : option « ORGANISME - nom - détail », sans co
 
 // Formulaire de demande d'autorisation d'accès de véhicule (scan Doc0021) : trois dispositions possibles de l'OCR.
 const VEH = [
-  { nom: 'Messoudi', prenom: 'Omrane', fonction: 'Chauffeur', typeVehicule: 'Camion hino', immatriculation: '00164/216/30' },
-  { nom: 'Mehiri', prenom: 'Aymen', fonction: 'Chauffeur', typeVehicule: 'Camion hino', immatriculation: '00313/216/30' },
+  { nom: 'Messoudi', prenom: 'Omrane', fonction: 'Chauffeur', typeVehicule: 'Camion hino', immatriculation: '00164-216-30' },
+  { nom: 'Mehiri', prenom: 'Aymen', fonction: 'Chauffeur', typeVehicule: 'Camion hino', immatriculation: '00313-216-30' },
   { nom: 'Dbedjera', prenom: 'Abdedjabar', fonction: 'Conducteur', typeVehicule: 'Chargeurs XCMG', immatriculation: '2022' }];
 const ENTETE = 'Formulaire de demande autorisation D\' accés de vehicule 11/2026\nEntreprise : ZATOUT ABDENACER dessablage manuel N du contrat I 54 /RNS/INFRA 2025\n';
 test('véhicules : une rangée par ligne', () => {
@@ -118,6 +118,6 @@ test('véhicules : lignes mêlées de l\'OCR réel (titre en vrac, prénom + fon
     'Formulaire de demande autorisation D\' accés de vehicule 11/2026\nEntreprise : ZATOUT ABDENACER\ndessablage mécanique N 20/RNS/2026\nNOM\nprénom\nfonction\nType de véhicule\nImmatriculation\naccompagné\nlahkiri\nsalim\nchauffeur\nToyota hilix\n003809/310/30\nteftak\nMohamed amine chauffeur\nSHACMAN\n00437/216/30\nSerraya\ntidjani\nconducteur\nChargeurs XCMG\n2023';
   const r = E('pecLireTexte_', txt);
   assert.deepStrictEqual(r.map(x => [x.nom, x.prenom, x.fonction, x.typeVehicule, x.immatriculation]), [
-    ['Messoudi', 'Omrane', 'Chauffeur', 'Camion hino', '00164/216/30'], ['Ouachene', 'Maamar', 'Chauffeur', 'Camion hyundai', '00270/217/30'], ['Kuihel', 'Abdelkader', 'Chauffeur', 'Camion jmc', '00182/216/30'],
-    ['Lahkiri', 'Salim', 'Chauffeur', 'Toyota hilix', '003809/310/30'], ['Teftak', 'Mohamed Amine', 'Chauffeur', 'SHACMAN', '00437/216/30'], ['Serraya', 'Tidjani', 'Conducteur', 'Chargeurs XCMG', '2023']]);
+    ['Messoudi', 'Omrane', 'Chauffeur', 'Camion hino', '00164-216-30'], ['Ouachene', 'Maamar', 'Chauffeur', 'Camion hyundai', '00270-217-30'], ['Kuihel', 'Abdelkader', 'Chauffeur', 'Camion jmc', '00182-216-30'],
+    ['Lahkiri', 'Salim', 'Chauffeur', 'Toyota hilix', '003809-310-30'], ['Teftak', 'Mohamed Amine', 'Chauffeur', 'SHACMAN', '00437-216-30'], ['Serraya', 'Tidjani', 'Conducteur', 'Chargeurs XCMG', '2023']]);
 });
