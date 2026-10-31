@@ -1507,7 +1507,7 @@ function traiterPDFUploadPECWeb(base64Data, fileName) {
       return { success: false, message: "Aucun nom/prénom identifié dans le document. Saisis manuellement.", apercuTexte: apercu };
     }
 
-    return { success: true, personnes: personnes.slice(0, 12), dateDetectee: dateDetectee, contrat: contratLu, apercuTexte: apercu };
+    return { success: true, personnes: personnes.slice(0, 40), dateDetectee: dateDetectee, contrat: contratLu, apercuTexte: apercu };
   } catch (err) {
     return { success: false, message: err.message };
   }

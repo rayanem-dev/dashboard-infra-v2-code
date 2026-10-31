@@ -91,9 +91,70 @@ function pecLireFormules_(lignes) {
   });
   return out;
 }
+/**
+ * « Formulaire de demande autorisation d'accès de véhicule » : colonnes nom · prénom · fonction · type de véhicule · immatriculation · accompagné.
+ * L'OCR rend ce tableau de trois façons : une ligne par rangée, une cellule par ligne (rangée après rangée), ou colonne après colonne (tous les noms, puis tous les prénoms…).
+ * Une immatriculation (00164/216/30) ou une année (2022, engins) clôt chaque rangée. Retourne [{ nom, prenom, fonction, typeVehicule, immatriculation }].
+ */
+var PEC_IMMAT_ = /^\s*\d{2,6}\s*[\/\-.]\s*\d{3}\s*[\/\-.]\s*\d{2}\s*$/, PEC_ANNEE_ = /^\s*(?:19|20)\d{2}\s*$/;
+var PEC_FONCTIONS_ = /^(chauffeur|conducteur|mecanicien|electricien|soudeur|macon|manoeuvre|operateur|technicien|gardien|peintre|plombier|ferrailleur|coffreur|grutier|pelliste|cariste|aide)/;
+function pecEstImmat_(s) { return PEC_IMMAT_.test(s) || PEC_ANNEE_.test(s); }
+function pecEstFormulaireVehicules_(texte) { var t = pecNorm_(texte); return t.indexOf('immatricul') >= 0 && (t.indexOf('type de v') >= 0 || t.indexOf('vehicule') >= 0); }
+/** Ligne d'en-tête du tableau, de titre ou de rubrique : jamais une rangée. */
+function pecEnteteVehicule_(l) {
+  var n = pecNorm_(l); if (!n) return true;
+  if (/formulaire|autorisation|entreprise|contrat|demande/.test(n)) return true;
+  return n.split(' ').every(function (w) { return /^(nom|prenom|prenoms|fonction|type|de|du|vehicule|vehicules|immatriculation|immat|accompagne|accompagnes|n|no)$/.test(w); });
+}
+function pecRangeeBrute_(nom, prenom, fonction, type) {
+  nom = String(nom || '').replace(/\s+/g, ' ').trim(); prenom = String(prenom || '').replace(/\s+/g, ' ').trim();
+  if (!/[A-Za-zÀ-ÿ]{2}/.test(nom) || !/[A-Za-zÀ-ÿ]{2}/.test(prenom)) return null;
+  return { nom: pecCap_(nom), prenom: pecCap_(prenom), fonction: pecFonction_(fonction), typeVehicule: String(type || '').replace(/\s+/g, ' ').trim(), immatriculation: '' };
+}
+function pecRangeeVehicule_(c) {
+  c = c.map(function (x) { return String(x).replace(/\s+/g, ' ').trim(); }).filter(Boolean);
+  if (c.length < 3) return null;
+  if (c.length >= 5) return pecRangeeBrute_(c[0], c[1], c[2], c.slice(3).join(' '));
+  if (c.length === 4) return pecRangeeBrute_(c[0], c[1], c[2], c[3]);
+  return pecRangeeBrute_(c[0], c[1], '', c[2]);
+}
+function pecLireVehicules_(lignes) {
+  var out = [], cellules = [], i;
+  lignes.forEach(function (l) {
+    var ligne = String(l).replace(/\s+/g, ' ').trim(), m = /^(.+?)\s+(\d{2,6}\s*[\/\-.]\s*\d{3}\s*[\/\-.]\s*\d{2}|(?:19|20)\d{2})(?:\s+.*)?$/.exec(ligne);
+    if (m && m[1].split(' ').length >= 3 && !pecEnteteVehicule_(m[1])) {   // une rangée entière sur une ligne : « messoudi omrane chauffeur Camion hino 00164/216/30 »
+      var t = m[1].split(' '), f = -1; for (i = 2; i < t.length && f < 0; i += 1) if (PEC_FONCTIONS_.test(pecNorm_(t[i]))) f = i;
+      var r = f > 0 ? pecRangeeBrute_(t[0], t.slice(1, f).join(' '), t[f], t.slice(f + 1).join(' ')) : pecRangeeBrute_(t[0], t[1], t[2], t.slice(3).join(' '));
+      if (r) { r.immatriculation = m[2].replace(/\s+/g, ''); cellules.push({ rangee: r }); }
+      return;
+    }
+    if (pecEnteteVehicule_(ligne)) return;
+    cellules.push({ t: ligne });
+  });
+  i = 0;
+  while (i < cellules.length) {
+    if (cellules[i].rangee) { out.push(cellules[i].rangee); i += 1; continue; }
+    var debut = i, j = i; while (j < cellules.length && cellules[j].t !== undefined && !pecEstImmat_(cellules[j].t)) j += 1;
+    if (j >= cellules.length || cellules[j].t === undefined) { i = j; continue; }
+    var k = j; while (k < cellules.length && cellules[k].t !== undefined && pecEstImmat_(cellules[k].t)) k += 1;   // série d'immatriculations consécutives
+    var n = k - j, avant = cellules.slice(debut, j).map(function (x) { return x.t; });
+    if (n >= 2) {   // colonne après colonne : noms, prénoms, fonctions, types, puis immatriculations
+      if (avant.length >= 4 * n) {
+        var b = avant.slice(avant.length - 4 * n);
+        for (var q = 0; q < n; q += 1) { var rc = pecRangeeVehicule_([b[q], b[n + q], b[2 * n + q], b[3 * n + q]]); if (rc) { rc.immatriculation = cellules[j + q].t.replace(/\s+/g, ''); out.push(rc); } }
+      }
+    } else {        // cellule par cellule : la rangée se termine à son immatriculation
+      var rr = pecRangeeVehicule_(avant); if (rr) { rr.immatriculation = cellules[j].t.replace(/\s+/g, ''); out.push(rr); }
+    }
+    i = k;
+  }
+  return out;
+}
 /** Texte brut (lignes) → personnes. */
 function pecLireTexte_(texte) {
   var lignes = String(texte || '').split(/\r?\n/).map(function (l) { return l.replace(/\s+/g, ' ').trim(); }).filter(Boolean), out = [], i, m;
+  // formulaire d'autorisation d'accès de véhicule (nom, prénom, fonction, type, immatriculation)
+  if (pecEstFormulaireVehicules_(String(texte || ''))) { out = pecLireVehicules_(lignes); if (out.length) return out; }
   // 0) liste en phrases : « 1- NOM PRENOM en qualité Fonction »
   out = pecLireFormules_(lignes); if (out.length) return out;
   // 1) une ligne par personne, la date de naissance sépare identité et fonction
@@ -149,7 +210,10 @@ function pecCleEntreprise_(prestataire) { var p = String(prestataire || '').spli
 
 /** N° de contrat cité dans le texte (« Contrat N° I/80/RNS/INFRA/2026 »), '' si absent. */
 function pecLireContrat_(texte) {
-  var m = /contrat\s*(?:n[°ºo]?\.?)?\s*:?\s*([A-Z0-9][A-Z0-9\/.\-]*\d)/i.exec(String(texte || '').replace(/\s*\n\s*/g, ' '));
+  var t = String(texte || '').replace(/\s*\n\s*/g, ' '), m = /contrat\s*(?:n[°ºo]?\.?)?\s*:?\s*([A-Z0-9][A-Z0-9\/.\-]*\d)/i.exec(t);
+  if (m && /\d[\/.\-]/.test(m[1]) ) return m[1];
+  var v = /contrat\s*:?\s*[A-Z]?\s*(\d{1,3})\s*\/\s*RNS\s*\/\s*INFRA\s*\/?\s*(\d{4})/i.exec(t);   // « N du contrat I 54 /RNS/INFRA 2025 » (écriture manuscrite d'entreprise)
+  if (v) return 'I/' + v[1] + '/RNS/INFRA/' + v[2];
   return m ? m[1] : '';
 }
 /** Forme comparable d'un n° de contrat : « I/80/RNS/INFRA/2026 » et « 80.INFRA.26 » donnent tous deux « 80-26 ». */

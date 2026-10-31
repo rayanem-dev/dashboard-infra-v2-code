@@ -88,3 +88,27 @@ test('organisme hors Suivi CPM : option « ORGANISME - nom - détail », sans co
   assert.strictEqual(E('pecSansContrat_', 'Visite sur site - (D12) - x'), true);
   assert.strictEqual(E('pecSansContrat_', '12/2026 - ENTREPRISE X - Travaux'), false);
 });
+
+// Formulaire de demande d'autorisation d'accès de véhicule (scan Doc0021) : trois dispositions possibles de l'OCR.
+const VEH = [
+  { nom: 'Messoudi', prenom: 'Omrane', fonction: 'Chauffeur', typeVehicule: 'Camion hino', immatriculation: '00164/216/30' },
+  { nom: 'Mehiri', prenom: 'Aymen', fonction: 'Chauffeur', typeVehicule: 'Camion hino', immatriculation: '00313/216/30' },
+  { nom: 'Dbedjera', prenom: 'Abdedjabar', fonction: 'Conducteur', typeVehicule: 'Chargeurs XCMG', immatriculation: '2022' }];
+const ENTETE = 'Formulaire de demande autorisation D\' accés de vehicule 11/2026\nEntreprise : ZATOUT ABDENACER dessablage manuel N du contrat I 54 /RNS/INFRA 2025\n';
+test('véhicules : une rangée par ligne', () => {
+  const txt = ENTETE + 'nom prénom nom prénom fonction Type de véhicule Immatriculation accompagné\nmessoudi omrane chauffeur Camion hino 00164/216/30\nMehiri aymen chauffeur Camion hino 00313/216/30\ndbedjera abdedjabar conducteur Chargeurs XCMG 2022';
+  assert.deepStrictEqual(E('pecLireTexte_', txt), VEH);
+});
+test('véhicules : une cellule par ligne, rangée après rangée', () => {
+  const txt = ENTETE + 'nom prénom\nnom prénom\nfonction\nType de véhicule\nImmatriculation\naccompagné\nmessoudi\nomrane\nchauffeur\nCamion hino\n00164/216/30\nMehiri\naymen\nchauffeur\nCamion hino\n00313/216/30\ndbedjera\nabdedjabar\nconducteur\nChargeurs XCMG\n2022';
+  assert.deepStrictEqual(E('pecLireTexte_', txt), VEH);
+});
+test('véhicules : colonne après colonne (tous les noms, puis les prénoms…) ; le titre « dessablage manuel » n\'est pas une personne', () => {
+  const txt = ENTETE + 'nom prénom\nmessoudi\nMehiri\ndbedjera\nnom prénom\nomrane\naymen\nabdedjabar\nfonction\nchauffeur\nchauffeur\nconducteur\nType de véhicule\nCamion hino\nCamion hino\nChargeurs XCMG\nImmatriculation\n00164/216/30\n00313/216/30\n2022\naccompagné';
+  assert.deepStrictEqual(E('pecLireTexte_', txt), VEH);
+});
+test('véhicules : n° de contrat écrit à la main « I 54 /RNS/INFRA 2025 »', () => {
+  assert.strictEqual(E('pecLireContrat_', ENTETE), 'I/54/RNS/INFRA/2025');
+  assert.strictEqual(E('pecCleContrat_', E('pecLireContrat_', ENTETE)), '54-25');
+  assert.strictEqual(E('pecLireContrat_', 'Contrat N° I/80/RNS/INFRA/2026'), 'I/80/RNS/INFRA/2026');
+});
