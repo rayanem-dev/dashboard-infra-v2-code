@@ -112,3 +112,12 @@ test('véhicules : n° de contrat écrit à la main « I 54 /RNS/INFRA 2025 »',
   assert.strictEqual(E('pecCleContrat_', E('pecLireContrat_', ENTETE)), '54-25');
   assert.strictEqual(E('pecLireContrat_', 'Contrat N° I/80/RNS/INFRA/2026'), 'I/80/RNS/INFRA/2026');
 });
+
+test('véhicules : lignes mêlées de l\'OCR réel (titre en vrac, prénom + fonction collés, type + immatriculation collés), deux pages', () => {
+  const txt = 'Formulaire de demande autorisation D\' accés de vehicule 11/2026\nEntreprise : ZATOUT ABDENACER\ndessablage manuel\nN du contrat I 54 /RNS/INFRA 2025\nnom prénom\nnom prénom\nfonction\nType de véhicule\nImmatriculation\naccompagné\nmessoudi\nomrane\nchauffeur\nCamion hino\n00164/216/30\nouachene maamar chauffeur\nCamion hyundai 00270/217/30\nkuihel\nabdelkader\nchauffeur\nCamion jmc\n00182 / 216 / 30\n' +
+    'Formulaire de demande autorisation D\' accés de vehicule 11/2026\nEntreprise : ZATOUT ABDENACER\ndessablage mécanique N 20/RNS/2026\nNOM\nprénom\nfonction\nType de véhicule\nImmatriculation\naccompagné\nlahkiri\nsalim\nchauffeur\nToyota hilix\n003809/310/30\nteftak\nMohamed amine chauffeur\nSHACMAN\n00437/216/30\nSerraya\ntidjani\nconducteur\nChargeurs XCMG\n2023';
+  const r = E('pecLireTexte_', txt);
+  assert.deepStrictEqual(r.map(x => [x.nom, x.prenom, x.fonction, x.typeVehicule, x.immatriculation]), [
+    ['Messoudi', 'Omrane', 'Chauffeur', 'Camion hino', '00164/216/30'], ['Ouachene', 'Maamar', 'Chauffeur', 'Camion hyundai', '00270/217/30'], ['Kuihel', 'Abdelkader', 'Chauffeur', 'Camion jmc', '00182/216/30'],
+    ['Lahkiri', 'Salim', 'Chauffeur', 'Toyota hilix', '003809/310/30'], ['Teftak', 'Mohamed Amine', 'Chauffeur', 'SHACMAN', '00437/216/30'], ['Serraya', 'Tidjani', 'Conducteur', 'Chargeurs XCMG', '2023']]);
+});

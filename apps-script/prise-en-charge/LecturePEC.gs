@@ -118,36 +118,48 @@ function pecRangeeVehicule_(c) {
   if (c.length === 4) return pecRangeeBrute_(c[0], c[1], c[2], c[3]);
   return pecRangeeBrute_(c[0], c[1], '', c[2]);
 }
+/** En-tête de colonne seule (« nom prénom », « Type de véhicule », « accompagné »…) : met fin au bloc de titre du formulaire. */
+function pecEnteteStricte_(l) {
+  var n = pecNorm_(l); return !!n && n.split(' ').every(function (w) { return /^(nom|prenom|prenoms|fonction|type|de|du|vehicule|vehicules|immatriculation|immat|accompagne|accompagnes)$/.test(w); });
+}
 function pecLireVehicules_(lignes) {
-  var out = [], cellules = [], i;
+  var cellules = [], titre = false, out = [], i;
   lignes.forEach(function (l) {
-    var ligne = String(l).replace(/\s+/g, ' ').trim(), m = /^(.+?)\s+(\d{2,6}\s*[\/\-.]\s*\d{3}\s*[\/\-.]\s*\d{2}|(?:19|20)\d{2})(?:\s+.*)?$/.exec(ligne);
-    if (m && m[1].split(' ').length >= 3 && !pecEnteteVehicule_(m[1])) {   // une rangée entière sur une ligne : « messoudi omrane chauffeur Camion hino 00164/216/30 »
-      var t = m[1].split(' '), f = -1; for (i = 2; i < t.length && f < 0; i += 1) if (PEC_FONCTIONS_.test(pecNorm_(t[i]))) f = i;
-      var r = f > 0 ? pecRangeeBrute_(t[0], t.slice(1, f).join(' '), t[f], t.slice(f + 1).join(' ')) : pecRangeeBrute_(t[0], t[1], t[2], t.slice(3).join(' '));
-      if (r) { r.immatriculation = m[2].replace(/\s+/g, ''); cellules.push({ rangee: r }); }
-      return;
-    }
-    if (pecEnteteVehicule_(ligne)) return;
-    cellules.push({ t: ligne });
+    var ligne = String(l).replace(/\s+/g, ' ').trim().replace(/(\d{2,6})\s*([\/\-.])\s*(\d{3})\s*\2\s*(\d{2})\b/g, '$1/$3/$4');   // « 00164 / 216 / 30 » → « 00164/216/30 »
+    if (!ligne) return;
+    if (/formulaire/.test(pecNorm_(ligne))) { titre = true; return; }   // titre, entreprise, n° du contrat : ignorés jusqu'à l'en-tête du tableau (chaque page recommence par son titre)
+    if (pecEnteteStricte_(ligne)) { titre = false; return; }
+    if (titre || pecEnteteVehicule_(ligne)) return;
+    cellules.push(ligne);
   });
-  i = 0;
-  while (i < cellules.length) {
-    if (cellules[i].rangee) { out.push(cellules[i].rangee); i += 1; continue; }
-    var debut = i, j = i; while (j < cellules.length && cellules[j].t !== undefined && !pecEstImmat_(cellules[j].t)) j += 1;
-    if (j >= cellules.length || cellules[j].t === undefined) { i = j; continue; }
-    var k = j; while (k < cellules.length && cellules[k].t !== undefined && pecEstImmat_(cellules[k].t)) k += 1;   // série d'immatriculations consécutives
-    var n = k - j, avant = cellules.slice(debut, j).map(function (x) { return x.t; });
-    if (n >= 2) {   // colonne après colonne : noms, prénoms, fonctions, types, puis immatriculations
-      if (avant.length >= 4 * n) {
-        var b = avant.slice(avant.length - 4 * n);
-        for (var q = 0; q < n; q += 1) { var rc = pecRangeeVehicule_([b[q], b[n + q], b[2 * n + q], b[3 * n + q]]); if (rc) { rc.immatriculation = cellules[j + q].t.replace(/\s+/g, ''); out.push(rc); } }
-      }
-    } else {        // cellule par cellule : la rangée se termine à son immatriculation
-      var rr = pecRangeeVehicule_(avant); if (rr) { rr.immatriculation = cellules[j].t.replace(/\s+/g, ''); out.push(rr); }
+  // colonne après colonne : une série d'au moins 2 immatriculations seules, précédée de 4 colonnes de même longueur
+  var estSeule = function (x) { return pecEstImmat_(x); }, run = false;
+  for (i = 0; i + 1 < cellules.length; i += 1) if (estSeule(cellules[i]) && estSeule(cellules[i + 1])) run = true;
+  if (run) {
+    i = 0;
+    while (i < cellules.length) {
+      var j = i; while (j < cellules.length && !estSeule(cellules[j])) j += 1;
+      var k = j; while (k < cellules.length && estSeule(cellules[k])) k += 1;
+      var n = k - j; if (n < 1) break;
+      var avant = cellules.slice(i, j);
+      if (n >= 2 && avant.length >= 4 * n) {
+        var bl = avant.slice(avant.length - 4 * n);
+        for (var q = 0; q < n; q += 1) { var rc = pecRangeeBrute_(bl[q], bl[n + q], bl[2 * n + q], bl[3 * n + q]); if (rc) { rc.immatriculation = cellules[j + q].replace(/\s+/g, ''); out.push(rc); } }
+      } else if (n === 1) { var r1 = pecRangeeVehicule_(avant); if (r1) { r1.immatriculation = cellules[j]; out.push(r1); } }
+      i = k;
     }
-    i = k;
+    return out;
   }
+  // flot de mots : l'OCR colle parfois deux cellules sur une ligne (« Mohamed amine chauffeur », « Camion hyundai 00270/217/30 ») ; chaque rangée finit à son immatriculation
+  var mots = cellules.join(' ').split(' ').filter(Boolean), seg = [];
+  mots.forEach(function (t) {
+    var immat = PEC_IMMAT_.test(t) || (PEC_ANNEE_.test(t) && seg.length >= 3);
+    if (!immat) { seg.push(t); return; }
+    var f = -1; for (var x = 2; x < seg.length && f < 0; x += 1) if (PEC_FONCTIONS_.test(pecNorm_(seg[x]))) f = x;
+    var r = f > 0 ? pecRangeeBrute_(seg[0], seg.slice(1, f).join(' '), seg[f], seg.slice(f + 1).join(' ')) : (seg.length >= 3 ? pecRangeeBrute_(seg[0], seg[1], seg[2], seg.slice(3).join(' ')) : null);
+    if (r) { r.immatriculation = t; out.push(r); }
+    seg = [];
+  });
   return out;
 }
 /** Texte brut (lignes) → personnes. */
