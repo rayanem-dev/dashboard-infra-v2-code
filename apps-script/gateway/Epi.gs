@@ -133,3 +133,38 @@ function epiImporterVestes_(req) {
   Store.journal('epi_import_vestes', u.email, importes + ' taille(s) de veste importée(s), ' + deja + ' déjà renseignée(s), ' + rap.inconnus.length + ' non rapprochée(s)');
   return { importes: importes, deja: deja, inconnus: rap.inconnus };
 }
+
+/**
+ * Envoie le lien de la page « Dotation EPI » par e-mail (AU CLIC SEULEMENT) aux agents de la portée de l'appelant (niveau 2 : son service ; niveau 3 : tous) :
+ * par défaut ceux dont le dossier est incomplet, sinon la liste `emails` demandée (toujours limitée à la portée). Un e-mail par personne, à son adresse de contact.
+ * Réponse : { envoyes, sans_adresse, restant (quota du jour) }.
+ */
+function epiEnvoyerLien_(req) {
+  var u = Auth.userFromToken(req.token), niv = epiNiveau_(u); epiPrets_();
+  if (niv < 2) throw Object.assign(new Error('Droits insuffisants'), { code: 'DROITS' });
+  var parMail = {}; Store.table('TaillesEPI').forEach(function (r) { parMail[String(r.email).toLowerCase()] = r; });
+  var voulus = null; if (req.emails && req.emails.length) { voulus = {}; req.emails.forEach(function (e) { voulus[String(e).toLowerCase()] = 1; }); }
+  var cibles = Store.table('Utilisateurs').filter(function (x) {
+    if (!x.email || String(x.actif) === '0' || Droits.roleCanon(x.role) === 'guest' || Droits.roleCanon(x.role) === 'prestataire' || !Epi.portee(niv, u, x)) return false;
+    var m = String(x.email).toLowerCase(); return voulus ? !!voulus[m] : Epi.manquants(parMail[m] || {}).length > 0;
+  });
+  if (!cibles.length) return { envoyes: 0, sans_adresse: 0, restant: MailApp.getRemainingDailyQuota() };
+  var site = parametre_('portail.site_url') || '', lien = site + 'epi.html', envoyes = 0, sans = 0, quota = MailApp.getRemainingDailyQuota();
+  if (cibles.length > quota) throw new Error('Quota d\'e-mails du jour insuffisant : ' + quota + ' restant(s) pour ' + cibles.length + ' personne(s). Réessayez demain ou réduisez la liste.');
+  var par = Annuaire.nomAffichable(u.nom, u.email), esc = function (t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); };
+  cibles.forEach(function (x) {
+    var a = Annuaire.analyserEmail(x.email_contact || x.email); if (!a.valide) { sans += 1; return; }
+    var html = '<div style="font-family:Arial,sans-serif;font-size:14px;color:#222;max-width:600px"><p>Bonjour ' + esc(Annuaire.nomAffichable(x.nom, x.email)) + ',</p>' +
+      '<p>Pour la <b>dotation en équipements de protection individuelle (EPI)</b> et en vestes en cuir, merci de renseigner vos tailles : haut (T-shirt, veste, combinaison), pantalon, pointure, gants et, si vous la souhaitez, veste en cuir.</p>' +
+      '<p style="margin:18px 0"><a href="' + esc(lien) + '" style="background:#E85D04;color:#fff;padding:11px 18px;border-radius:8px;text-decoration:none;font-weight:bold">Renseigner mes tailles</a></p>' +
+      '<p>Connectez-vous avec votre compte du portail (« Première connexion ou mot de passe oublié ? » si besoin). Vous pouvez modifier vos tailles plus tard, depuis « Mon profil » ou la même page.</p>' +
+      '<p style="color:#666;font-size:12px">Message envoyé par ' + esc(par) + ' — Division Infrastructure RNS.</p></div>';
+    MailApp.sendEmail({ to: a.propre, subject: 'Dotation EPI : renseignez vos tailles', htmlBody: html, replyTo: u.email, name: 'Division Infrastructure RNS' }); envoyes += 1;
+  });
+  Store.journal('epi_lien', u.email, envoyes + ' e-mail(s) envoyé(s), ' + sans + ' sans adresse valide');
+  return { envoyes: envoyes, sans_adresse: sans, restant: MailApp.getRemainingDailyQuota() };
+}
+/** Nombre de tailles manquantes de l'utilisateur (rappel sur l'accueil), 0 si le rappel est coupé dans Paramètres ou sans droit. */
+function epiRappel_(u) {
+  try { if ((acces_(u).epi || 0) < 1 || !optionActive_('epi.rappel_accueil')) return 0; epiPrets_(); return Epi.manquants(epiLigne_(u.email)).length; } catch (e) { return 0; }
+}
