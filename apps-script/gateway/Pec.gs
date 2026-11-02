@@ -133,7 +133,7 @@ var PEC_COPIE_MAX_ = 8;
 function pecCopieCreateur_(u, ids, motif) {
   try {
     if (!optionActive_('pec.copie_createur') || !ids.length) return 0;
-    var dest = pecCreateursDe_(pecFichiersLignes_(), ids); var moi = String(u.email || '').toLowerCase(); if (moi && dest.indexOf(moi) < 0) dest.push(moi);
+    var dest = pecCreateursDe_(pecFichiersLignes_(), ids); parametreAdresses_('pec.copie_boites').forEach(function (b) { var e = String(b.email || '').toLowerCase(); if (e && dest.indexOf(e) < 0) dest.push(e); }); var moi = String(u.email || '').toLowerCase(); if (moi && dest.indexOf(moi) < 0) dest.push(moi);
     dest = dest.filter(function (e) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e); });
     if (!dest.length) return 0;
     var pieces = ids.slice(0, PEC_COPIE_MAX_).map(function (id) { return DriveApp.getFileById(id).getBlob(); });

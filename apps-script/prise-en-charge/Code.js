@@ -1641,12 +1641,17 @@ function listerFichiersGeneres() {
     return { success: true, fichiers: l.slice(0, 60).map(x => ({ id: x.id, nom: x.nom, type: x.type, date: x.date })) };
   } catch (err) { return { success: false, error: err.message }; }
 }
+/** PDF à jour d'un document généré : si le document Google modifiable existe, il est exporté à la demande (toute correction faite dans Google Docs est donc déjà prise en compte) ; sinon le PDF enregistré. */
+function blobPdfFrais_(f) {
+  try { const doc = docDuPdf_(f); if (doc) return doc.getAs("application/pdf").setName(f.getName()); } catch (e) { /* document illisible : le PDF enregistré sert */ }
+  return f.getBlob();
+}
 /** Envoi du PDF par e-mail au secrétariat Infrastructure RNS (bouton « Envoyer par email »). */
 function envoyerFichierParMail(fileId) {
   try {
     const f = fichierGenere_(fileId), type = typeFichier_(f.getName());
     const lib = type === "PEC" ? "Prise en charge" : type === "AUTORISATION" ? "Autorisation d'accès" : type === "MACARON" ? "Macaron" : "Document";
-    MailApp.sendEmail({ to: EMAIL_SECRETARIAT, subject: lib + " - " + f.getName(), body: "Veuillez trouver ci-joint le document généré automatiquement (" + lib.toLowerCase() + ").", attachments: [f.getBlob()] });
+    MailApp.sendEmail({ to: EMAIL_SECRETARIAT, subject: lib + " - " + f.getName(), body: "Veuillez trouver ci-joint le document généré automatiquement (" + lib.toLowerCase() + ").", attachments: [blobPdfFrais_(f)] });
     return { success: true };
   } catch (err) { return { success: false, error: err.toString() }; }
 }
@@ -1654,7 +1659,7 @@ function envoyerFichierParMail(fileId) {
 function lireFichierPourImpression(fileId) {
   try {
     const f = fichierGenere_(fileId);
-    return { success: true, nom: f.getName(), base64: Utilities.base64Encode(f.getBlob().getBytes()) };
+    return { success: true, nom: f.getName(), base64: Utilities.base64Encode(blobPdfFrais_(f).getBytes()) };
   } catch (err) { return { success: false, error: err.message }; }
 }
 /** Dossier « output/doc » (les documents Google modifiables, de même nom que les PDF), ou null. */

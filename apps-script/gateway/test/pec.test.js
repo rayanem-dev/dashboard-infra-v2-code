@@ -39,7 +39,7 @@ function monde(role, portee) {
     getRange: (l, c, nl) => ({ setNumberFormat() {}, setValues: v => v.forEach((r, i) => { lignes[l - 1 + i] = r.slice(); }) })
   };
   const ctx = {
-    cpmFeuille_: () => feuille, optionActive_: id => coupees.indexOf(id) < 0, optionPermise_: (u, id) => coupees.indexOf(id) < 0, parametre_: () => 'compte',
+    cpmFeuille_: () => feuille, optionActive_: id => coupees.indexOf(id) < 0, optionPermise_: (u, id) => coupees.indexOf(id) < 0, parametre_: () => 'compte', parametreAdresses_: id => id === 'pec.copie_boites' ? [{ nom: 'Sec', email: 'sec@x.dz' }] : [],
     MailApp: { sendEmail: m => appels.push('mail ' + m.to + ' ' + (m.attachments || []).length) }, DriveApp: { getFileById: id => ({ getBlob: () => 'blob-' + id }) },
     pecw_ouvrirDocPourModification: (id, o) => { appels.push('ouvrir ' + id + ' ' + o.email + ' ' + o.acces); return { success: true, url: 'https://docs.google.com/x', nom: 'N' }; },
     pecw_actualiserPdfDepuisDoc: id => { appels.push('maj ' + id); return { success: true, id: 'NOUVELID1234567', ancienId: id, nom: 'N' }; },
@@ -181,7 +181,7 @@ test('options du secrétariat : un prestataire n\'envoie plus / ne supprime plus
 test('modifier un document : option, droits, remplacement de l\'identifiant et copie au créateur', () => {
   const m = monde('agent', null);
   m.appeler('soumettreFormulairePEC', [{ prestataire: '53.INFRA.25 - ETB ZATOUT ABDENACER - Terrassement' }]);
-  assert.ok(m.appels.some(a => /^mail x@y\.dz 1$/.test(String(a))), 'copie à la personne qui a créé le document');
+  assert.ok(m.appels.some(a => /^mail x@y\.dz,sec@x\.dz 1$/.test(String(a))), 'copie au créateur et aux boîtes réglées');
   assert.strictEqual(m.appeler('ouvrirDocPourModification', ['ABCDEFGHIJKL1234']).success, true);
   assert.ok(m.appels.includes('ouvrir ABCDEFGHIJKL1234 x@y.dz compte'));
   const r = m.appeler('actualiserPdfDepuisDoc', ['ABCDEFGHIJKL1234']);
