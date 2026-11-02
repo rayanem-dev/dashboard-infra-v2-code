@@ -39,7 +39,10 @@ function monde(role, portee) {
     getRange: (l, c, nl) => ({ setNumberFormat() {}, setValues: v => v.forEach((r, i) => { lignes[l - 1 + i] = r.slice(); }) })
   };
   const ctx = {
-    cpmFeuille_: () => feuille, optionActive_: id => coupees.indexOf(id) < 0,
+    cpmFeuille_: () => feuille, optionActive_: id => coupees.indexOf(id) < 0, optionPermise_: (u, id) => coupees.indexOf(id) < 0, parametre_: () => 'compte',
+    MailApp: { sendEmail: m => appels.push('mail ' + m.to + ' ' + (m.attachments || []).length) }, DriveApp: { getFileById: id => ({ getBlob: () => 'blob-' + id }) },
+    pecw_ouvrirDocPourModification: (id, o) => { appels.push('ouvrir ' + id + ' ' + o.email + ' ' + o.acces); return { success: true, url: 'https://docs.google.com/x', nom: 'N' }; },
+    pecw_actualiserPdfDepuisDoc: id => { appels.push('maj ' + id); return { success: true, id: 'NOUVELID1234567', ancienId: id, nom: 'N' }; },
     console, Badges, Droits: require('../Droits.gs'),
     Auth: { userFromToken: () => ({ email: 'x@y.dz', uid: 'u1', role, portee }) },
     acces_: () => ({ logistique: 2 }),
@@ -173,4 +176,28 @@ test('options du secrétariat : un prestataire n\'envoie plus / ne supprime plus
   assert.strictEqual(m.appeler('obtenirOptionsFormulaire', []).peut_envoi, false);
   const p = monde('chef_service', ''); p.couper('pec.prestataire_suppression'); p.couper('pec.prestataire_envoi');
   assert.strictEqual(p.appeler('supprimerFichierGenere', ['ABCDEFGHIJKL1234']).success, true); assert.strictEqual(p.appeler('effacerToutWeb', []).success, true);
+});
+
+test('modifier un document : option, droits, remplacement de l\'identifiant et copie au créateur', () => {
+  const m = monde('agent', null);
+  m.appeler('soumettreFormulairePEC', [{ prestataire: '53.INFRA.25 - ETB ZATOUT ABDENACER - Terrassement' }]);
+  assert.ok(m.appels.some(a => /^mail x@y\.dz 1$/.test(String(a))), 'copie à la personne qui a créé le document');
+  assert.strictEqual(m.appeler('ouvrirDocPourModification', ['ABCDEFGHIJKL1234']).success, true);
+  assert.ok(m.appels.includes('ouvrir ABCDEFGHIJKL1234 x@y.dz compte'));
+  const r = m.appeler('actualiserPdfDepuisDoc', ['ABCDEFGHIJKL1234']);
+  assert.strictEqual(r.id, 'NOUVELID1234567');
+  assert.strictEqual(m.appeler('listerFichiersGeneres', []).success, true);
+  const m2 = monde('agent', null); m2.couper('pec.doc_modifiable');
+  assert.throws(() => m2.appeler('ouvrirDocPourModification', ['ABCDEFGHIJKL1234']), /modification des documents/);
+  const m3 = monde('agent', null); m3.couper('pec.copie_createur'); m3.appeler('soumettreFormulairePEC', [{ prestataire: '53.INFRA.25 - ETB ZATOUT ABDENACER - Terrassement' }]);
+  assert.ok(!m3.appels.some(a => /^mail /.test(String(a))), 'copie coupée par le réglage');
+});
+test('aides pures : créateurs, lignes d\'un document, suppression due une fois par jour', () => {
+  const P = require('../Pec.gs'), L = [{ ligne: 2, email: 'A@x.dz', id: '1' }, { ligne: 3, email: 'b@x.dz', id: '2' }, { ligne: 4, email: 'a@x.dz', id: '2' }];
+  assert.deepStrictEqual(P.pecCreateursDe_(L, ['2']), ['b@x.dz', 'a@x.dz']);
+  assert.deepStrictEqual(P.pecLignesDe_(L, '2'), [3, 4]);
+  assert.strictEqual(P.pecSuppressionDue_({ actif: true, heure: 23 }, 22, '2026-11-02', ''), false);
+  assert.strictEqual(P.pecSuppressionDue_({ actif: true, heure: 23 }, 23, '2026-11-02', ''), true);
+  assert.strictEqual(P.pecSuppressionDue_({ actif: true, heure: 23 }, 23, '2026-11-02', '2026-11-02'), false);
+  assert.strictEqual(P.pecSuppressionDue_({ actif: false, heure: 0 }, 5, '2026-11-02', ''), false);
 });

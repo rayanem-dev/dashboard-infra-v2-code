@@ -100,7 +100,29 @@ var VH = (function () {
     }
     return ordre.map(function (k) { return groupes[k]; });
   }
-  return { norm: norm, immatNorm: immatNorm, CHAMPS: CHAMPS, LIBELLES: LIBELLES, ENTETES_NEUFS: ENTETES_NEUFS, colonnes: colonnes, lire: lire, fusionnerPersonne: fusionnerPersonne, planifier: planifier, finDeMois: finDeMois, prestataireDe: prestataireDe, depuisJournal: depuisJournal };
+  /** Véhicule de la flotte Sonatrach (catégorie « Vehicule Sonatrach ») : seul concerné par le suivi de la visite périodique. */
+  function estSonatrach(categorie) { return /sonatrach/.test(norm(categorie)); }
+  /** Nombre de jours entre deux dates AAAA-MM-JJ (b - a). */
+  function joursEntre(a, b) { var x = String(a).split('-'), y = String(b).split('-'); return Math.round((Date.UTC(+y[0], +y[1] - 1, +y[2]) - Date.UTC(+x[0], +x[1] - 1, +x[2])) / 86400000); }
+  /** État de la visite périodique : { etat: 'aucune'|'expiree'|'urgent'|'bientot'|'ok', jours } ; alerte et urgent = seuils en jours réglés dans Paramètres (urgent <= alerte). */
+  function etatVisite(echeance, aujourdhui, alerte, urgent) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(echeance || ''))) return { etat: 'aucune', jours: null };
+    var j = joursEntre(aujourdhui, echeance), a = Math.max(Number(alerte) || 30, Number(urgent) || 7), u = Math.min(Number(urgent) || 7, a);
+    return { etat: j < 0 ? 'expiree' : j <= u ? 'urgent' : j <= a ? 'bientot' : 'ok', jours: j };
+  }
+  /** Adresses à relancer : chauffeur(s) retrouvés parmi les comptes (nom affiché identique, mots dans n'importe quel ordre), boîte du service, copies réglées. comptes = [{ nom, email }]. */
+  function destinatairesVisite(chauffeur, comptes, boiteService, copies) {
+    var cle = function (t) { return norm(t).replace(/[^a-z0-9 ]/g, ' ').split(' ').filter(Boolean).sort().join(' '); }, vus = {}, out = [], inconnus = [];
+    var ajouter = function (nom, email) { var e = String(email || '').trim().toLowerCase(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) || vus[e]) return; vus[e] = 1; out.push({ nom: nom, email: e }); };
+    String(chauffeur || '').split(/\s*(?:\/|\+|,|;| et )\s*/).map(function (x) { return x.trim(); }).filter(function (x) { return x && !vide(x); }).forEach(function (n) {
+      var k = cle(n), c = (comptes || []).filter(function (x) { return cle(x.nom) === k; })[0];
+      if (c && c.email) ajouter(c.nom, c.email); else inconnus.push(n);
+    });
+    if (boiteService) ajouter(boiteService.nom, boiteService.email);
+    (copies || []).forEach(function (c) { ajouter(c.nom, c.email); });
+    return { destinataires: out, sans_compte: inconnus };
+  }
+  return { estSonatrach: estSonatrach, etatVisite: etatVisite, destinatairesVisite: destinatairesVisite, joursEntre: joursEntre, norm: norm, immatNorm: immatNorm, CHAMPS: CHAMPS, LIBELLES: LIBELLES, ENTETES_NEUFS: ENTETES_NEUFS, colonnes: colonnes, lire: lire, fusionnerPersonne: fusionnerPersonne, planifier: planifier, finDeMois: finDeMois, prestataireDe: prestataireDe, depuisJournal: depuisJournal };
 })();
 if (typeof module !== 'undefined') module.exports = VH;
 
@@ -223,4 +245,56 @@ function vhSupprimer_(req) {
 function vhRattraperAction_(req) {
   var d = vhDroit_(req, 2), jour = /^\d{4}-\d{2}-\d{2}$/.test(String(req.jour || '')) ? req.jour : Dates.today(), r = vhRattraper_(jour, String(req.filtre || '').slice(0, 60));
   Store.journal('vh_rattrapage', d.u.email, r.jour + ' : ' + r.ajoutes + ' ajouté(s), ' + r.maj + ' mis à jour'); return r;
+}
+
+// ---------- visite périodique des véhicules Sonatrach (onglet « VisitesVH » de la passerelle) ----------
+var VISITES_VH_ENTETES_ = ['immat', 'echeance', 'chauffeur', 'service', 'relance_le', 'relance_par', 'maj_par', 'maj_le'];
+function vhVisitesLignes_() {
+  var v = cpmFeuille_('VisitesVH', VISITES_VH_ENTETES_).getDataRange().getValues(), out = {};
+  for (var i = 1; i < v.length; i += 1) if (v[i][0]) out[VH.immatNorm(v[i][0])] = { ligne: i + 1, immat: String(v[i][0]), echeance: v[i][1] instanceof Date ? v[i][1].toISOString().slice(0, 10) : String(v[i][1] || ''), chauffeur: String(v[i][2] || ''), service: String(v[i][3] || ''), relance_le: String(v[i][4] || ''), relance_par: String(v[i][5] || ''), maj_par: String(v[i][6] || ''), maj_le: String(v[i][7] || '') };
+  return out;
+}
+function vhSeuilsVisite_() { var a = Math.max(1, Math.floor(parametreNombre_('vh.visite_alerte', 30))), u = Math.max(0, Math.min(a, Math.floor(parametreNombre_('vh.visite_urgent', 7)))); return { alerte: a, urgent: u }; }
+function vhVisitesLire_(req) {
+  var d = vhDroit_(req, 1), t = vhLireOnglet_(), vis = vhVisitesLignes_(), seuils = vhSeuilsVisite_(), auj = Dates.today(), lignes = t.lignes.map(function (l) {
+    var k = VH.immatNorm(l.immat), v = k ? vis[k] : null, e = VH.etatVisite(v && v.echeance, auj, seuils.alerte, seuils.urgent);
+    return { visite: v ? { echeance: v.echeance, chauffeur: v.chauffeur, service: v.service, relance_le: v.relance_le, relance_par: v.relance_par, etat: e.etat, jours: e.jours } : null };
+  });
+  return { niveau: d.niveau, lignes: t.lignes.map(function (l, i) { return Object.assign({}, l, lignes[i]); }), libelles: VH.LIBELLES, seuils: seuils, peut_relancer: d.niveau >= 2 && optionPermise_(d.u, 'vh.visite_relance') };
+}
+function vhVisiteMaj_(req) {
+  var d = vhDroit_(req, 2), lock = LockService.getScriptLock(); lock.waitLock(30000);
+  try {
+    var t = vhLireOnglet_(), l = vhGarde_(t, req), k = VH.immatNorm(l.immat);
+    if (!k) throw new Error('Ce véhicule n\'a pas d\'immatriculation exploitable');
+    if (!VH.estSonatrach(l.categorie)) throw new Error('La visite périodique ne concerne que les véhicules Sonatrach');
+    var ch = req.champs || {}, ech = String(ch.echeance == null ? '' : ch.echeance).trim();
+    if (ech && !/^\d{4}-\d{2}-\d{2}$/.test(ech)) throw new Error('Date d\'échéance : AAAA-MM-JJ');
+    var net = function (x, n) { var r = String(x == null ? '' : x).replace(/\s+/g, ' ').trim().slice(0, n); if (/^[=+@<>]/.test(r)) throw new Error('Valeur invalide'); return r; };
+    var sh = cpmFeuille_('VisitesVH', VISITES_VH_ENTETES_), ex = vhVisitesLignes_()[k], par = Annuaire.nomAffichable(d.u.nom, d.u.email), maintenant = new Date().toISOString();
+    var rng = ex ? sh.getRange(ex.ligne, 1, 1, 8) : sh.getRange(sh.getLastRow() + 1, 1, 1, 8); rng.setNumberFormat('@');
+    rng.setValues([[String(l.immat), ech, net(ch.chauffeur, 200), net(ch.service, 80), ex ? ex.relance_le : '', ex ? ex.relance_par : '', par, maintenant]]);
+    Store.journal('vh_visite_maj', d.u.email, String(l.immat) + ' : ' + (ech || 'sans échéance'));
+    return { ok: true };
+  } finally { lock.releaseLock(); }
+}
+/** Relance au clic (jamais automatique) : e-mail au chauffeur, à la boîte du service et aux copies réglées dans Paramètres. */
+function vhVisiteRelancer_(req) {
+  var d = vhDroit_(req, 2); if (!optionPermise_(d.u, 'vh.visite_relance')) throw Object.assign(new Error('La relance de visite périodique n\'est pas ouverte à votre profil (Paramètres)'), { code: 'DROITS' });
+  var t = vhLireOnglet_(), l = vhGarde_(t, req), k = VH.immatNorm(l.immat), v = vhVisitesLignes_()[k];
+  if (!v || !v.echeance) throw new Error('Enregistrez d\'abord la date d\'échéance de la visite');
+  var seuils = vhSeuilsVisite_(), e = VH.etatVisite(v.echeance, Dates.today(), seuils.alerte, seuils.urgent);
+  diffusionConfig_();
+  var comptes = Store.table('Utilisateurs').map(function (x) { return { nom: Annuaire.nomAffichable(x.nom, x.email), email: String(x.email || '') }; });
+  var dest = VH.destinatairesVisite(v.chauffeur || l.chauffeur, comptes, Diffusion.boiteService(v.service || l.affectation), parametreAdresses_('vh.visite_copie'));
+  if (!dest.destinataires.length) throw new Error('Aucun destinataire : ni compte pour le chauffeur « ' + (v.chauffeur || l.chauffeur || 'non renseigné') + ' », ni boîte pour le service « ' + (v.service || l.affectation || 'non renseigné') + ' ».');
+  var fr = function (iso) { return iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4); }, esc = function (x) { return String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;'); };
+  var situation = e.etat === 'expiree' ? '<b style="color:#B91C1C">expirée depuis ' + (-e.jours) + ' jour(s)</b>' : 'à échéance dans <b>' + e.jours + ' jour(s)</b>', par = Annuaire.nomAffichable(d.u.nom, d.u.email), site = parametre_('portail.site_url');
+  var html = '<div style="font-family:Arial,sans-serif;font-size:14px;color:#222;max-width:620px"><p>Bonjour,</p><p>La <b>visite périodique</b> du véhicule <b>' + esc(l.modele) + ' ' + esc(l.immat) + '</b> (' + esc(l.affectation) + ') est ' + situation + ' — échéance le <b>' + fr(v.echeance) + '</b>.</p>' +
+    '<p>Chauffeur : <b>' + esc(v.chauffeur || l.chauffeur || '—') + '</b> · Service : <b>' + esc(v.service || l.affectation || '—') + '</b></p><p>Merci de présenter le véhicule à la visite et d\'en informer le secrétariat.' + (site ? ' <a href="' + esc(site) + '">Ouvrir le portail</a>' : '') + '</p>' +
+    '<p style="color:#666;font-size:12px">Relance envoyée par ' + esc(par) + ' — Division Infrastructure RNS.</p></div>';
+  MailApp.sendEmail({ to: dest.destinataires.map(function (x) { return x.email; }).join(','), subject: 'Visite périodique — ' + l.immat + ' — échéance ' + fr(v.echeance), htmlBody: html, replyTo: d.u.email, name: 'Division Infrastructure RNS' });
+  var sh = cpmFeuille_('VisitesVH', VISITES_VH_ENTETES_), maintenant = new Date().toISOString(); sh.getRange(v.ligne, 5, 1, 2).setNumberFormat('@').setValues([[maintenant, par]]);
+  Store.journal('vh_visite_relance', d.u.email, l.immat + ' → ' + dest.destinataires.map(function (x) { return x.email; }).join(', '));
+  return { envoye: true, destinataires: dest.destinataires.map(function (x) { return x.nom; }), sans_compte: dest.sans_compte, dernier: maintenant };
 }

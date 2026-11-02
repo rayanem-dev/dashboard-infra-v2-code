@@ -1655,6 +1655,41 @@ function lireFichierPourImpression(fileId) {
     return { success: true, nom: f.getName(), base64: Utilities.base64Encode(f.getBlob().getBytes()) };
   } catch (err) { return { success: false, error: err.message }; }
 }
+/** Dossier « output/doc » (les documents Google modifiables, de même nom que les PDF), ou null. */
+function dossierDocGeneres_() {
+  const parent = DriveApp.getFileById(PEC_SS_ID).getParents().next();
+  const o = parent.getFoldersByName("output"); if (!o.hasNext()) return null;
+  const p = o.next().getFoldersByName("doc"); return p.hasNext() ? p.next() : null;
+}
+/** Document Google (output/doc) qui a donné ce PDF : même nom sans « .pdf » ; null s'il n'existe plus. */
+function docDuPdf_(pdf) {
+  const dossier = dossierDocGeneres_(); if (!dossier) return null;
+  const base = pdf.getName().replace(/\.pdf$/i, ""), it = dossier.getFilesByName(base);
+  while (it.hasNext()) { const f = it.next(); if (f.getMimeType() === MimeType.GOOGLE_DOCS) return f; }
+  return null;
+}
+/** Ouvre le document Google d'un PDF généré pour le modifier. opts = { email, acces } : « compte » = la personne est ajoutée comme éditrice (il faut une adresse Google), « lien » = toute personne ayant le lien peut modifier. */
+function ouvrirDocPourModification(fileId, opts) {
+  try {
+    const pdf = fichierGenere_(fileId), doc = docDuPdf_(pdf);
+    if (!doc) return { success: false, error: "Le document modifiable n'existe plus (il a été supprimé) : générez-le à nouveau." };
+    const o = opts || {};
+    if (o.acces === "lien") doc.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.EDIT);
+    else if (o.email) { try { doc.addEditor(String(o.email)); } catch (e) { return { success: false, error: "Impossible de vous donner l'accès en modification (adresse non Google ?). Le secrétariat peut choisir « toute personne ayant le lien » dans Paramètres." }; } }
+    return { success: true, url: doc.getUrl(), nom: doc.getName() };
+  } catch (err) { return { success: false, error: err.message }; }
+}
+/** Après modification du document Google : refait le PDF (même nom, nouvel identifiant) et met l'ancien à la corbeille. Retourne { success, id, ancienId, nom }. */
+function actualiserPdfDepuisDoc(fileId) {
+  try {
+    const pdf = fichierGenere_(fileId), doc = docDuPdf_(pdf);
+    if (!doc) return { success: false, error: "Le document modifiable n'existe plus." };
+    const dossier = dossierPdfGeneres_(), nom = pdf.getName();
+    const neuf = dossier.createFile(doc.getAs("application/pdf")).setName(nom);
+    pdf.setTrashed(true);
+    return { success: true, id: neuf.getId(), ancienId: String(fileId), nom: nom.replace(/\.pdf$/i, "") };
+  } catch (err) { return { success: false, error: err.message }; }
+}
 /** Met à la corbeille un PDF généré. */
 function supprimerFichierGenere(fileId) {
   try { fichierGenere_(fileId).setTrashed(true); return { success: true }; } catch (err) { return { success: false, error: err.message }; }

@@ -55,3 +55,23 @@ test('rattrapage : autorisations du jour d\'une entreprise lues dans le Journal_
   assert.deepStrictEqual(g, [{ prestataire: 'EURL CFCE', contrat: '58.INFRA.25', vehicules: [{ modele: 'TOYOTA HILUX', immat: '01307-316-30', chauffeur: 'Benali Karim' }] }]);
   assert.strictEqual(VH.depuisJournal(J, '2026-10-26').length, 2);
 });
+test('visite périodique : seuls les véhicules Sonatrach, états selon les seuils réglables', () => {
+  assert.strictEqual(VH.estSonatrach('Vehicule Sonatrach'), true); assert.strictEqual(VH.estSonatrach('Vehicule Prestataire'), false);
+  const e = (d) => VH.etatVisite(d, '2026-11-02', 30, 7);
+  assert.deepStrictEqual(e(''), { etat: 'aucune', jours: null });
+  assert.deepStrictEqual(e('2026-11-01'), { etat: 'expiree', jours: -1 });
+  assert.deepStrictEqual(e('2026-11-02'), { etat: 'urgent', jours: 0 });
+  assert.deepStrictEqual(e('2026-11-09'), { etat: 'urgent', jours: 7 });
+  assert.deepStrictEqual(e('2026-11-10'), { etat: 'bientot', jours: 8 });
+  assert.deepStrictEqual(e('2026-12-02'), { etat: 'bientot', jours: 30 });
+  assert.deepStrictEqual(e('2026-12-03'), { etat: 'ok', jours: 31 });
+  assert.strictEqual(VH.etatVisite('2026-11-20', '2026-11-02', 10, 40).etat, 'urgent');   // urgent plus grand que l'alarme : ramené à l'alarme
+  assert.strictEqual(VH.etatVisite('2027-02-30', '2026-11-02', 30, 7).etat !== 'aucune', true);
+});
+test('relance de visite : chauffeur retrouvé dans les comptes (ordre des mots libre), boîte du service, copies, sans doublon', () => {
+  const comptes = [{ nom: 'Benkhet Mohamed', email: 'm.benkhet@x.dz' }, { nom: 'Autre Personne', email: 'a@x.dz' }];
+  const r = VH.destinatairesVisite('MOHAMED BENKHET / Inconnu Total', comptes, { nom: 'Service', email: 'svc@x.dz' }, [{ nom: 'c', email: 'svc@x.dz' }, { nom: 'd', email: 'D@x.dz' }]);
+  assert.deepStrictEqual(r.destinataires.map(x => x.email), ['m.benkhet@x.dz', 'svc@x.dz', 'd@x.dz']);
+  assert.deepStrictEqual(r.sans_compte, ['Inconnu Total']);
+  assert.deepStrictEqual(VH.destinatairesVisite('Vehicule en attente', comptes, null, []).destinataires, []);
+});

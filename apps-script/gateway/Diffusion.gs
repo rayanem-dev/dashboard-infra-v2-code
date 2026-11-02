@@ -7,7 +7,8 @@
  */
 var Diffusion = (function () {
   function sans(s) { return String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim(); }
-  var SECRETARIAT = [{ nom: 'Secrétariat Division INFRA', email: 'sec-infra.rns@sonatrach.dz' }, { nom: 'sec.infra.rns', email: 'sec.infra.rns@gmail.com' }, { nom: 'Madani Rayane', email: 'rayanem@gmail.com' }];
+  var SECRETARIAT_ORIGINE = [{ nom: 'Secrétariat Division INFRA', email: 'sec-infra.rns@sonatrach.dz' }, { nom: 'sec.infra.rns', email: 'sec.infra.rns@gmail.com' }, { nom: 'Madani Rayane', email: 'rayanem@gmail.com' }];
+  var SECRETARIAT = SECRETARIAT_ORIGINE.slice();
   // [expression sur le service sans accents, boîte]
   var SERVICES = [
     [/construction|genie civil/, { nom: 'Service Construction INFRA - RNS', email: 'infra_constr.rns@sonatrach.dz' }],
@@ -16,6 +17,12 @@ var Diffusion = (function () {
     [/cpm|passation/, { nom: 'CPM INFRA RNS', email: 'rns.cpm_infra@sonatrach.dz' }],
     [/division infra|chef de division|^division/, { nom: 'Chef Division INFRA - RNS', email: 'cdd_infra.rns@sonatrach.dz' }]
   ];
+  var SERVICES_ORIGINE = SERVICES.map(function (x) { return x[1]; });
+  /** Boîtes réglées dans Paramètres : secretariat = [{nom,email}] (vide = origine) ; services = [{nom,email}] dans l'ordre construction, électromécanique, entretien, CPM, division (vide ou absent = origine). */
+  function configurer(secretariat, services) {
+    SECRETARIAT.length = 0; (secretariat && secretariat.length ? secretariat : SECRETARIAT_ORIGINE).forEach(function (b) { SECRETARIAT.push(b); });
+    for (var i = 0; i < SERVICES.length; i += 1) SERVICES[i][1] = (services && services[i] && services[i].email) ? services[i] : SERVICES_ORIGINE[i];
+  }
   function boiteService(service) { var t = sans(service); for (var i = 0; i < SERVICES.length; i += 1) if (SERVICES[i][0].test(t)) return SERVICES[i][1]; return null; }
   /** Ce que la page propose : le secrétariat (coché) et la boîte du service de l'agent (si connue). */
   function proposer(service) { return { secretariat: SECRETARIAT.slice(), service: boiteService(service) }; }
@@ -37,13 +44,18 @@ var Diffusion = (function () {
       .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '').replace(/javascript:/gi, '');
   }
   function sujetPropre(s) { return String(s == null ? '' : s).replace(/[\r\n]+/g, ' ').replace(/[\u0000-\u001F]/g, '').trim().slice(0, 150); }
-  return { proposer: proposer, destinataires: destinataires, boiteService: boiteService, assainir: assainir, sujetPropre: sujetPropre, SECRETARIAT: SECRETARIAT };
+  return { proposer: proposer, destinataires: destinataires, boiteService: boiteService, configurer: configurer, assainir: assainir, sujetPropre: sujetPropre, SECRETARIAT: SECRETARIAT };
 })();
 if (typeof module !== 'undefined') module.exports = Diffusion;
 
 var DIFFUSION_MAX_HTML_ = 400000, DIFFUSION_MAX_PDF_ = 7000000;
 /** Envoie un document aux destinataires choisis : pièce jointe PDF (octets), et/ou page HTML (corps du message, avec une copie PDF si la conversion réussit). Appelée par les actions et par la prise en charge. */
+function diffusionConfig_() {
+  var un = function (id) { var a = parametreAdresses_(id); return a.length ? a[0] : null; };
+  Diffusion.configurer(parametreAdresses_('diffusion.secretariat'), ['diffusion.construction', 'diffusion.electromec', 'diffusion.entretien', 'diffusion.cpm', 'diffusion.division'].map(un));
+}
 function diffusionEnvoyer_(u, doc, opts) {
+  diffusionConfig_();
   var prest = typeof badgesPortee_ === 'function' && badgesPortee_(u) !== null;
   var dest = Diffusion.destinataires(opts, u.service, !prest);
   var sujet = Diffusion.sujetPropre(doc.sujet) || 'Document généré', pieces = [];
@@ -61,6 +73,7 @@ function diffusionEnvoyer_(u, doc, opts) {
   return { destinataires: dest.map(function (d) { return d.nom; }) };
 }
 function diffusionOptions_(req) {
+  diffusionConfig_();
   var u = Auth.userFromToken(req.token), prest = typeof badgesPortee_ === 'function' && badgesPortee_(u) !== null, p = Diffusion.proposer(u.service);
   return { secretariat: p.secretariat.map(function (b) { return b.nom; }), service: prest ? null : (p.service ? p.service.nom : null), service_agent: u.service || '' };
 }

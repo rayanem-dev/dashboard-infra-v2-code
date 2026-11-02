@@ -69,3 +69,16 @@ test('options : les entrées de la page se regroupent par option, les rôles son
   const rangs = P.ROLES.map(r => Droits.rang(r[0])); assert.deepStrictEqual(rangs, rangs.slice().sort((a, b) => a - b));
   assert.strictEqual(P.valider(P.def('option.rapports.medias.role'), 'chef_atelier').valeur, 'chef_atelier'); assert.ok(P.valider(P.def('option.rapports.medias.role'), 'pirate').erreur);
 });
+test('onglets : adresses, options, réglages ; nouveaux réglages de diffusion et de prise en charge', () => {
+  const P = require('../Parametres.gs'), e = P.etat([], null), par = id => e.filter(x => x.id === id)[0];
+  assert.strictEqual(par('diffusion.secretariat').onglet, 'adresses');
+  assert.strictEqual(par('reservation.destinataire').onglet, 'adresses');
+  assert.strictEqual(par('option.pec.doc_modifiable.actif').onglet, 'options');
+  assert.strictEqual(par('pec.suppression_heure').onglet, 'reglages');
+  assert.strictEqual(par('pec.suppression_auto').valeur, 'non');
+  assert.strictEqual(par('pec.doc_acces').valeur, 'compte');
+  assert.ok(P.valider(P.def('pec.suppression_heure'), '24').erreur);
+  assert.strictEqual(P.valider(P.def('pec.suppression_heure'), '2').valeur, '2');
+  assert.strictEqual(P.valider(P.def('diffusion.construction'), 'a@b.dz').valeur, 'a@b.dz');
+  assert.strictEqual(P.optionPermise([], null, 'pec.copie_createur', 'agent', () => 0), true);
+});

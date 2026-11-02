@@ -19,6 +19,8 @@ var PEC_APPELS_ = {
   lireFichierPourImpression: { moteur: 'pecw_lireFichierPourImpression', niveau: 1, fichier: true },
   envoyerFichierParMail: { moteur: 'pecw_envoyerFichierParMail', niveau: 1, fichier: true },
   supprimerFichierGenere: { moteur: 'pecw_supprimerFichierGenere', niveau: 1, fichier: true },
+  ouvrirDocPourModification: { moteur: 'pecw_ouvrirDocPourModification', niveau: 1, fichier: true },
+  actualiserPdfDepuisDoc: { moteur: 'pecw_actualiserPdfDepuisDoc', niveau: 1, fichier: true },
   ajouterOrganisme: { moteur: 'pecw_ajouterOrganisme', niveau: 2, admin: true },
   actualiserPrestatairesWeb: { moteur: 'pecw_actualiserPrestatairesWeb', niveau: 2, admin: true, verrou: true },
   effacerToutWeb: { moteur: 'pecw_effacerToutWeb', niveau: 2, admin: true },
@@ -117,6 +119,28 @@ function pecEffacerMesFichiers_(u) {
   Store.journal('pec_efface_mes_fichiers', u.email, n + ' document(s)');
   return { success: true, message: n + ' document(s) supprimé(s) (les vôtres seulement).' };
 }
+/** Pur : adresses (sans doublon, minuscules) des créateurs de ces documents ; lignes = [{ email, id }]. */
+function pecCreateursDe_(lignes, ids) {
+  var out = []; (lignes || []).forEach(function (l) { var e = String(l.email || '').toLowerCase(); if (e && ids.indexOf(String(l.id)) >= 0 && out.indexOf(e) < 0) out.push(e); });
+  return out;
+}
+/** Pur : indices (numéros de ligne du tableau) des lignes portant cet identifiant. */
+function pecLignesDe_(lignes, id) { return (lignes || []).filter(function (l) { return String(l.id) === String(id); }).map(function (l) { return l.ligne; }); }
+/** Pur : faut-il lancer la suppression automatique maintenant ? cfg = { actif, heure }, heureLocale 0-23, aujourdhui 'AAAA-MM-JJ', dernier = dernier jour traité. Une seule fois par jour, à partir de l'heure réglée. */
+function pecSuppressionDue_(cfg, heureLocale, aujourdhui, dernier) { return !!(cfg && cfg.actif) && heureLocale >= cfg.heure && String(dernier || '') !== aujourdhui; }
+var PEC_COPIE_MAX_ = 8;
+/** Envoie une copie des PDF au créateur (et à la personne qui vient de les modifier), seulement si l'option « pec.copie_createur » est active. Ne bloque jamais. */
+function pecCopieCreateur_(u, ids, motif) {
+  try {
+    if (!optionActive_('pec.copie_createur') || !ids.length) return 0;
+    var dest = pecCreateursDe_(pecFichiersLignes_(), ids); var moi = String(u.email || '').toLowerCase(); if (moi && dest.indexOf(moi) < 0) dest.push(moi);
+    dest = dest.filter(function (e) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e); });
+    if (!dest.length) return 0;
+    var pieces = ids.slice(0, PEC_COPIE_MAX_).map(function (id) { return DriveApp.getFileById(id).getBlob(); });
+    MailApp.sendEmail({ to: dest.join(','), subject: motif + ' — copie pour vous', htmlBody: '<p>Bonjour,</p><p>Voici une copie du ou des document(s) (' + pieces.length + ') : ' + String(motif).replace(/</g, '&lt;') + '.</p><p style="color:#666;font-size:12px">Copie automatique de la Division Infrastructure RNS (réglable dans Paramètres).</p>', attachments: pieces, name: 'Division Infrastructure RNS' });
+    return dest.length;
+  } catch (e) { try { Store.journal('pec_copie_echec', u.email, String(e && e.message || e).slice(0, 150)); } catch (e2) { /* rien */ } return 0; }
+}
 function pecGlobale_(nom) { var g = (typeof globalThis !== 'undefined') ? globalThis : this; return g[nom]; }
 
 /** Point d'entrée unique : { fn, args: [...] } → résultat de la fonction d'origine (même forme que dans l'ancienne application). */
@@ -129,6 +153,8 @@ function pecAppeler_(req) {
   if (portee !== null && def.admin) throw Object.assign(new Error('Réservé au personnel de la division'), { code: 'DROITS' });
   if (portee !== null && req.fn === 'envoyerFichierParMail' && !optionActive_('pec.prestataire_envoi')) throw Object.assign(new Error('L\'envoi au secrétariat n\'est pas activé pour les prestataires (réglage « Paramètres » du secrétariat)'), { code: 'DROITS' });
   if (portee !== null && req.fn === 'supprimerFichierGenere' && !optionActive_('pec.prestataire_suppression')) throw Object.assign(new Error('La suppression de documents n\'est pas activée pour les prestataires (réglage « Paramètres » du secrétariat)'), { code: 'DROITS' });
+  if ((req.fn === 'ouvrirDocPourModification' || req.fn === 'actualiserPdfDepuisDoc') && !optionPermise_(u, 'pec.doc_modifiable')) throw Object.assign(new Error('La modification des documents n\'est pas ouverte à votre profil (réglage « Paramètres » du secrétariat)'), { code: 'DROITS' });
+  if (req.fn === 'ouvrirDocPourModification') args = [args[0], { email: u.email, acces: parametre_('pec.doc_acces') }];
   var f = def.moteur ? pecGlobale_(def.moteur) : pecGlobale_(def.global);
   if (typeof f !== 'function') throw new Error('Moteur de prise en charge indisponible');
   // limite « prestataire = ses contrats »
@@ -153,14 +179,28 @@ function pecAppeler_(req) {
     throw e;
   } finally { if (lock) lock.releaseLock(); }
   if (req.fn === 'memoirePEC') r = pecMemoireDepuis_(r, portee);   // saisie automatique depuis les anciens enregistrements (limitée aux contrats d'un prestataire)
+  if (req.fn === 'obtenirOptionsFormulaire' && r) r.peut_doc = optionPermise_(u, 'pec.doc_modifiable') && Droits.roleCanon(u.role) !== 'guest';
   if (req.fn === 'obtenirOptionsFormulaire' && r && Droits.roleCanon(u.role) === 'guest') r.sans_organisme = true;   // invité (lecture seule) : pas d'ajout d'organisme
   // filtres de sortie pour un prestataire
   if (portee !== null && r) {
     if (req.fn === 'obtenirOptionsFormulaire') { r = pecOptionsPourPortee_(r, portee); r.imputation_fixe = true; r.sans_organisme = true; r.peut_envoi = optionActive_('pec.prestataire_envoi'); r.peut_suppression = optionActive_('pec.prestataire_suppression'); }
     else if (req.fn === 'rechercherPersonnes' && r.personnes) r.personnes = r.personnes.filter(function (p) { return badgesDansPortee_(portee, p.entreprise); });
     else if (req.fn === 'listerFichiersGeneres' && r.fichiers) { var mes = pecMesFichiers_(u); r.fichiers = r.fichiers.filter(function (x) { return mes.indexOf(x.id) !== -1; }); }
-    else if (req.fn === 'soumettreFormulairePEC' && r.liens) pecRetenirFichiers_(u, pecIdsDeLiens_(r.liens));
   }
+  if (req.fn === 'soumettreFormulairePEC' && r && r.success && r.liens) {   // tous les profils : le créateur est noté (copie, retrouver ses documents, suppression par personne)
+    var idsNeufs = pecIdsDeLiens_(r.liens); pecRetenirFichiers_(u, idsNeufs);
+    var nbCopie = pecCopieCreateur_(u, idsNeufs, 'Prise en charge / autorisation — ' + String(args[0] && args[0].prestataire || '').slice(0, 80)); if (nbCopie) r.copie_envoyee = nbCopie;
+  }
+  if (req.fn === 'actualiserPdfDepuisDoc' && r && r.success && r.id) {
+    try {
+      var sh2 = cpmFeuille_('PecFichiers', PEC_FICHIERS_ENTETES_), idsL = pecLignesDe_(pecFichiersLignes_(), r.ancienId);
+      idsL.forEach(function (n) { var c = sh2.getRange(n, 2); c.setNumberFormat('@'); c.setValue(r.id); });
+      if (!idsL.length) { var rg = sh2.getRange(sh2.getLastRow() + 1, 1, 1, 3); rg.setNumberFormat('@'); rg.setValues([[String(u.email).toLowerCase(), r.id, new Date().toISOString()]]); }
+    } catch (e3) { /* l'identifiant reste dans la réponse */ }
+    var nb2 = pecCopieCreateur_(u, [r.id], 'Document modifié — ' + r.nom); if (nb2) r.copie_envoyee = nb2;
+    Store.journal('pec_doc_maj', u.email, r.nom);
+  }
+  if (req.fn === 'ouvrirDocPourModification' && r && r.success) Store.journal('pec_doc_ouvert', u.email, String(r.nom || '').slice(0, 120));
   // chaque Autorisation d'accès générée renseigne le tableau des véhicules (classeur « SUIVI VH ») ; jamais bloquant
   if (req.fn === 'soumettreFormulairePEC' && r && r.success && args[0] && args[0].genererAuto && typeof vhEnregistrerDepuisPec_ === 'function') {
     try { var vr = vhEnregistrerDepuisPec_(args[0]); Store.journal('vh_pec', u.email, String(args[0].prestataire || '').slice(0, 100) + ' : ' + vr.ajoutes + ' véhicule(s) ajouté(s), ' + vr.maj + ' mis à jour'); }
@@ -178,7 +218,25 @@ function pecEntreprisesConfig_() {
     return Object.keys(noms);
   } catch (e) { return []; }
 }
-if (typeof module !== 'undefined') module.exports = { pecIdsDe_: pecIdsDe_, pecEntrepriseOption_: pecEntrepriseOption_, pecOptionsPourPortee_: pecOptionsPourPortee_, pecIdsDeLiens_: pecIdsDeLiens_, PEC_APPELS_: PEC_APPELS_ };
+/** Suppression automatique de tous les documents générés, une fois par jour à l'heure réglée dans Paramètres (déclencheur toutes les heures, créé quand le réglage est activé). */
+function pecSuppressionConfig_() { return { actif: parametre_('pec.suppression_auto') === 'oui', heure: Math.max(0, Math.min(23, Math.floor(parametreNombre_('pec.suppression_heure', 23)))) }; }
+function pecSuppressionTick() {
+  var cfg = pecSuppressionConfig_(), props = PropertiesService.getScriptProperties(), auj = Utilities.formatDate(new Date(), 'Africa/Algiers', 'yyyy-MM-dd'), h = Number(Utilities.formatDate(new Date(), 'Africa/Algiers', 'H'));
+  if (!pecSuppressionDue_(cfg, h, auj, props.getProperty('PEC_SUPPR_DERNIER'))) return;
+  var f = pecGlobale_('pecw_effacerToutWeb'); if (typeof f !== 'function') return;
+  var r = f(); props.setProperty('PEC_SUPPR_DERNIER', auj);
+  try { var sh = cpmFeuille_('PecFichiers', PEC_FICHIERS_ENTETES_); if (sh.getLastRow() > 1) sh.deleteRows(2, sh.getLastRow() - 1); } catch (e) { /* liste déjà vide */ }
+  Store.journal('pec_suppression_auto', 'auto', String(r && r.message || '').slice(0, 150));
+}
+/** Crée (ou retire) le déclencheur horaire selon le réglage ; appelée à l'enregistrement du réglage. */
+function pecSuppressionAssurerDeclencheur_() {
+  var cfg = pecSuppressionConfig_(), presents = ScriptApp.getProjectTriggers().filter(function (t) { return t.getHandlerFunction() === 'pecSuppressionTick'; });
+  if (!cfg.actif) { presents.forEach(function (t) { ScriptApp.deleteTrigger(t); }); return false; }
+  if (presents.length === 1) return false;
+  presents.forEach(function (t) { ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('pecSuppressionTick').timeBased().everyHours(1).create(); return true;
+}
+if (typeof module !== 'undefined') module.exports = { pecCreateursDe_: pecCreateursDe_, pecLignesDe_: pecLignesDe_, pecSuppressionDue_: pecSuppressionDue_, pecIdsDe_: pecIdsDe_, pecEntrepriseOption_: pecEntrepriseOption_, pecOptionsPourPortee_: pecOptionsPourPortee_, pecIdsDeLiens_: pecIdsDeLiens_, PEC_APPELS_: PEC_APPELS_ };
 
 /** À lancer UNE FOIS dans l'éditeur Apps Script (▶ Exécuter) après activation de GATEWAY_SCOPES_PEC : fait demander les autorisations Docs et Drive. */
 function autoriserPriseEnCharge() {

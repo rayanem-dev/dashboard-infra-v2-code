@@ -26,3 +26,12 @@ test('HTML envoyé par une page : scripts, cadres et gestionnaires d\'événemen
   assert.ok(!/script|iframe|onclick|javascript:/i.test(h) && h.includes('Bonjour') && h.includes('class="a"'));
   assert.strictEqual(D.sujetPropre('Objet\r\nBcc: x@y.z'), 'Objet Bcc: x@y.z');
 });
+test('boîtes réglées dans Paramètres : remplacent celles d\'origine, vide = origine', () => {
+  D.configurer([{ nom: 'Nouveau', email: 'nouveau@x.dz' }], [{ nom: 'C', email: 'c@x.dz' }, null, null, null, null]);
+  assert.deepStrictEqual(D.destinataires({ secretariat: true }, 'x').map(b => b.email), ['nouveau@x.dz']);
+  assert.strictEqual(D.boiteService('Service Construction').email, 'c@x.dz');
+  assert.strictEqual(D.boiteService('Service Electromécanique').email, 'infra_electromec.rns@sonatrach.dz');
+  D.configurer([], []);
+  assert.strictEqual(D.destinataires({ secretariat: true }, 'x').length, 3);
+  assert.strictEqual(D.boiteService('Service Construction').email, 'infra_constr.rns@sonatrach.dz');
+});

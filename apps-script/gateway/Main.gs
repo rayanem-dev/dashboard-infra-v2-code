@@ -186,7 +186,9 @@ function route_(req) {
     case 'admin_test_mail': return connexionsTestMail_(req);
     case 'annuaire_personnes': return annuairePersonnes_(req);
     case 'transport_telephone': return transportTelephone_(req);
-    case 'vh_lire': return vhLire_(req);
+    case 'vh_lire': return vhVisitesLire_(req);
+    case 'vh_visite_maj': return vhVisiteMaj_(req);
+    case 'vh_visite_relancer': return vhVisiteRelancer_(req);
     case 'vh_maj': return vhMaj_(req);
     case 'vh_ajouter': return vhAjouterAction_(req);
     case 'vh_supprimer': return vhSupprimer_(req);

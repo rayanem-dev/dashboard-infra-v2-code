@@ -5,7 +5,7 @@
 // Usage : node outils/generer-pec-gateway.js [Code.js] [sortie.gs]
 const fs = require('fs'), path = require('path');
 const ENTREES = ['obtenirOptionsFormulaire', 'soumettreFormulairePEC', 'ajouterOrganisme', 'actualiserPrestatairesWeb', 'effacerToutWeb', 'traiterPDFUploadPECWeb',
-  'listerFichiersGeneres', 'envoyerFichierParMail', 'lireFichierPourImpression', 'supprimerFichierGenere', 'ouvrirDossierPDFWeb'];
+  'listerFichiersGeneres', 'envoyerFichierParMail', 'lireFichierPourImpression', 'supprimerFichierGenere', 'ouvrirDossierPDFWeb', 'ouvrirDocPourModification', 'actualiserPdfDepuisDoc'];
 // Constantes du fichier d'origine que la passerelle redéfinit autrement (pas reprises)
 const IGNORER = [];
 
