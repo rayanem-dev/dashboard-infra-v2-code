@@ -152,7 +152,8 @@ function invEcrire_(req) {
     if (req.vider === true) { if (!c.admin) throw Object.assign(new Error('Réservé à l\'administrateur'), { code: 'DROITS' }); ['articles', 'positions', 'histo'].forEach(function (t) { invAppliquerDocs_(t, annee, {}, invDocs_(t, annee).map(function (d) { return d.cle; })); }); }
     var supA = [], upA = {}; Object.keys(arts).forEach(function (k) { if (arts[k] === null) supA.push(k); else upA[k] = arts[k]; });
     var supP = [], upP = {}; Object.keys(pos).forEach(function (k) { if (pos[k] === null) supP.push(k); else upP[k] = pos[k]; });
-    var upH = {}; histo.forEach(function (h) { if (h && h.id) upH[String(h.id)] = h; });
+    var qui = Annuaire.nomAffichable(c.u.nom, c.u.email), connus = {}; invDocs_('histo', annee).forEach(function (d) { connus[d.cle] = 1; });
+    var upH = {}; histo.forEach(function (h) { if (h && h.id) { if (!connus[String(h.id)]) h.par = qui; upH[String(h.id)] = h; } });   // l'auteur est posé par le serveur, jamais par la page
     var n = invAppliquerDocs_('articles', annee, upA, supA) + invAppliquerDocs_('positions', annee, upP, supP) + invAppliquerDocs_('histo', annee, upH, []);
     if (c.admin && (supA.length || req.vider)) Store.journal('inv_admin', c.u.email, annee + ' : ' + (req.vider ? 'exercice vidé, ' : '') + supA.length + ' article(s) retiré(s), ' + Object.keys(upA).length + ' écrit(s)');
     else Store.journal('inv_saisie', c.u.email, annee + ' : ' + Object.keys(upA).length + ' article(s)');
