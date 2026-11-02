@@ -349,7 +349,7 @@ function obtenirOptionsFormulaire() {
   let prestataires = [];
   const servicesParPrestataire = {};   // « N° - Entreprise - Intitulé » → émputation (service du projet dans le Suivi CPM)
   const basesParPrestataire = {};      // « N° - Entreprise - Intitulé » → base habituelle de l'entreprise (dernière base désignée)
-  const memoire = basesParEntreprise_();
+  const memoire = basesParEntreprise_(), habitudes = habitudesParEntreprise_(), habitudesParPrestataire = {};   // « N° - Entreprise - Intitulé » → documents et type habituels de l'entreprise
   if (configSheet && configSheet.getLastRow() > 1) {
     const data = configSheet.getRange("A2:D" + configSheet.getLastRow()).getValues();
     data.forEach(([numContrat, entreprise, intitule, service]) => {
@@ -360,6 +360,7 @@ function obtenirOptionsFormulaire() {
         const emp = pecServiceVersEmputation_(service, Object.keys(EMPUTATIONS));
         if (emp) servicesParPrestataire[option] = emp;
         const bh = memoire[pecCleEntreprise_(option)]; if (bh) basesParPrestataire[option] = bh;
+        const hab = habitudes[pecCleEntreprise_(option)]; if (hab) habitudesParPrestataire[option] = hab;
       }
     });
   }
@@ -369,12 +370,14 @@ function obtenirOptionsFormulaire() {
     prestataires.push(o.option);
     if (o.emputation && EMPUTATIONS[o.emputation] !== undefined) servicesParPrestataire[o.option] = o.emputation;
     const bh = o.base || memoire[pecCleEntreprise_(o.option)]; if (bh) basesParPrestataire[o.option] = bh;
+    const hab = habitudes[pecCleEntreprise_(o.option)]; if (hab) habitudesParPrestataire[o.option] = hab;
   });
 
   return {
     prestataires: prestataires,
     servicesParPrestataire: servicesParPrestataire,
     basesParPrestataire: basesParPrestataire,
+    habitudesParPrestataire: habitudesParPrestataire,
     emputations: Object.keys(EMPUTATIONS),
     bases: BASES
   };
@@ -394,6 +397,21 @@ function retenirBaseEntreprise_(prestataire, base) {
     const m = basesParEntreprise_(); if (m[cle] === base) return; m[cle] = base;
     PropertiesService.getScriptProperties().setProperty("BASES_PAR_ENTREPRISE", JSON.stringify(m));
   } catch (e) { Logger.log("Base par défaut non mémorisée : " + e.message); }
+}
+
+/**
+ * Habitudes de chaque entreprise : { cléEntreprise: { pec, auto, heb, rest } } = documents demandés la dernière fois (prise en charge, autorisation d'accès) et, pour la prise en charge,
+ * hébergement et / ou restauration. À la sélection de l'entreprise, le formulaire se règle tout seul (la base habituelle est mémorisée à part, voir basesParEntreprise_) ; tout reste modifiable.
+ */
+function habitudesParEntreprise_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty("HABITUDES_PAR_ENTREPRISE") || "{}"); } catch (e) { return {}; } }
+function retenirHabitudes_(prestataire, formData) {
+  try {
+    const cle = pecCleEntreprise_(prestataire); if (!cle || (!formData.genererPEC && !formData.genererAuto)) return;
+    const h = { pec: !!formData.genererPEC, auto: !!formData.genererAuto, heb: !!formData.hebergement, rest: !!formData.restauration };
+    const m = habitudesParEntreprise_(), a = m[cle]; if (a && a.pec === h.pec && a.auto === h.auto && a.heb === h.heb && a.rest === h.rest) return;
+    if (formData.genererPEC && !h.heb && !h.rest) return;   // jamais une prise en charge sans hébergement ni restauration
+    m[cle] = h; PropertiesService.getScriptProperties().setProperty("HABITUDES_PAR_ENTREPRISE", JSON.stringify(m));
+  } catch (e) { Logger.log("Habitudes non mémorisées : " + e.message); }
 }
 
 function soumettreFormulairePEC(formData) {
@@ -514,6 +532,7 @@ function soumettreFormulairePEC(formData) {
     }
     journaliserPEC_(ss, formData, enq);
 
+    retenirHabitudes_(formData.prestataire, formData);   // documents et type (hébergement / restauration) habituels de cette entreprise
     return { success: true, message: message, liens: liens };
 
   } catch (err) {
