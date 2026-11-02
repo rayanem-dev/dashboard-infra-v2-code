@@ -65,7 +65,15 @@ var Inventaire = (function () {
     });
     return r;
   }
-  return { estAdmin: estAdmin, verifierSaisie: verifierSaisie, reperer: reperer, planInjection: planInjection, invCle: invCle };
+  /** Point de situation d'un exercice : articles à retrouver (non trouvés + déjà retrouvés), retrouvés, restants, % et retrouvés ce jour (date AAAA-MM-JJ). */
+  function situation(articles, histo, annee, date) {
+    var ret = {}, ceJour = 0;
+    (histo || []).forEach(function (h) { if (h && h.source === 'Article retrouvé' && !h.annule) { ret[invCle(h.inv)] = 1; if (String(h.date || '').slice(0, 10) === date) ceJour += 1; } });
+    var total = 0, trouves = 0;
+    Object.keys(articles || {}).forEach(function (k) { var nt = articles[k].nonTrouve && articles[k].nonTrouve[annee]; if (nt) total += 1; else if (ret[invCle(articles[k].inv)]) { total += 1; trouves += 1; } });
+    return { annee: annee, total: total, trouves: trouves, restants: total - trouves, pct: total ? Math.round(1000 * trouves / total) / 10 : 0, ce_jour: ceJour };
+  }
+  return { situation: situation, estAdmin: estAdmin, verifierSaisie: verifierSaisie, reperer: reperer, planInjection: planInjection, invCle: invCle };
 })();
 if (typeof module !== 'undefined') module.exports = Inventaire;
 
@@ -226,4 +234,14 @@ function invInjecter_(req) {
     Store.journal('inv_injecter', c.u.email, annee + ' : ' + plan.maj.length + ' position(s), ' + plan.marques.length + ' marque(s), sauvegarde ' + copie.getUrl());
     return { essai: false, resume: resume, sauvegarde: copie.getUrl(), url: g.url };
   } finally { lock.releaseLock(); }
+}
+
+/** Point de situation de l'exercice en cours (le plus récent encore ouvert) pour le rapport journalier consolidé ; null si aucun exercice ouvert, sans article, ou option coupée. Ne bloque jamais le consolidé. */
+function invSituation_(date) {
+  try {
+    if (!optionActive_('inventaire.rapport')) return null;
+    var ouverts = invExercices_().filter(function (e) { return e.statut === 'ouvert'; }).sort(function (a, b) { return b.annee.localeCompare(a.annee); }); if (!ouverts.length) return null;
+    var annee = ouverts[0].annee, etat = invEtat_(annee), r = Inventaire.situation(etat.articles, etat.historique, annee, date);
+    if (!r.total) return null; r.responsable = parametre_('inventaire.responsable'); return r;
+  } catch (e) { return null; }
 }

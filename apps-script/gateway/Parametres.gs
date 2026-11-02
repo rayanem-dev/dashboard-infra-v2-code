@@ -34,6 +34,7 @@ var Parametres = (function () {
     { id: 'pec.doc_modifiable', groupe: 'Prise en charge et autorisation d\'accès', libelle: 'Ouvrir un document généré pour le modifier (Google Docs) puis mettre à jour le PDF', aide: 'Boutons « ✏️ Modifier » et « 🔄 Mettre à jour le PDF » de la liste des documents : le document Google s\'ouvre pour correction, puis le PDF est refait avec la même base de nom. Chacun ne modifie que les documents qu\'il voit.', role: 'guest' },
     { id: 'pec.copie_createur', groupe: 'Prise en charge et autorisation d\'accès', libelle: 'Envoyer une copie PDF à la personne qui a créé le document (et à celle qui le modifie)', aide: 'Après chaque génération, et après chaque « Mettre à jour le PDF » : un e-mail avec le ou les PDF part vers l\'adresse de la personne connectée qui a créé la prise en charge ou l\'autorisation (jusqu\'à 8 PDF).', role: null },
     { id: 'vh.visite_relance', groupe: 'Suivi des véhicules', libelle: 'Relancer par e-mail la visite périodique d\'un véhicule Sonatrach', aide: 'Bouton « Relancer » de la fiche du véhicule : un e-mail au chauffeur, à la boîte du service et aux copies ci-dessous, au clic seulement. Il faut aussi le niveau 2 sur le module Logistique.', role: 'chef_service' },
+    { id: 'inventaire.rapport', groupe: 'Inventaire', libelle: 'Point de situation de l\'inventaire dans le rapport journalier consolidé', aide: 'Tant qu\'un exercice d\'inventaire n\'est pas clôturé, le consolidé du jour contient un petit encadré : articles retrouvés, restants, avancement et retrouvés ce jour, au nom du responsable de l\'opération.', role: null },
     { id: 'pec.prestataire_suppression', groupe: 'Prise en charge et autorisation d\'accès', libelle: 'Un prestataire peut supprimer ses documents', aide: 'Boutons 🗑 et « Tout supprimer » de la liste de ses documents (jamais ceux des autres).', role: null }
   ];
   /** type : nombre (min, max, unite, pas), email, emails (une adresse par ligne, « Nom <adresse> » accepté), url. legacy = ancienne propriété de script. */
@@ -65,6 +66,7 @@ var Parametres = (function () {
     { id: 'vh.visite_urgent', groupe: 'Suivi des véhicules', libelle: 'Alarme « urgent » de la visite périodique (rouge)', aide: 'Une visite devient rouge à ce nombre de jours (ou moins) avant l\'échéance ; elle reste rouge une fois l\'échéance dépassée. Doit être inférieur ou égal à l\'alarme orange.', type: 'nombre', min: 0, max: 365, unite: 'jour(s)', defaut: '7' },
     { id: 'vh.visite_copie', groupe: 'Suivi des véhicules', libelle: 'Copies des relances de visite périodique', aide: 'Adresses qui reçoivent aussi chaque relance (en plus du chauffeur et du service). Une par ligne, vide = personne d\'autre.', type: 'emails', defaut: '' },
     { id: 'inventaire.administrateurs', groupe: 'Inventaire', libelle: 'Administrateur(s) de l\'inventaire', aide: 'Ces comptes (adresse e-mail du portail, une par ligne) chargent l\'exercice, corrigent, sauvegardent, suppriment, clôturent et lancent l\'injection dans le fichier global, comme le secrétariat. Tous les autres comptes (hors prestataires) saisissent « trouvé + nouvel emplacement ».', type: 'emails', defaut: '' },
+    { id: 'inventaire.responsable', groupe: 'Inventaire', libelle: 'Responsable de l\'opération d\'inventaire', aide: 'Nom affiché dans le point de situation du rapport journalier (coordinateur principal de l\'opération).', type: 'texte', defaut: 'Fekhar Abdelmadjid' },
     { id: 'portail.site_url', groupe: 'Portail', libelle: 'Adresse du portail (liens des e-mails)', aide: 'Utilisée dans les e-mails d\'invitation et de notification.', type: 'url', defaut: 'https://rayanem-dev.github.io/DashBoard-Infra-v2/', legacy: 'SITE_URL' }
   ];
   OPTIONS.forEach(function (o) {
@@ -95,6 +97,7 @@ var Parametres = (function () {
       if (n < d.min || n > d.max) return { erreur: 'La valeur doit être comprise entre ' + d.min + ' et ' + d.max };
       return { valeur: String(Math.round(n * 1000) / 1000) };
     }
+    if (d.type === 'texte') return t && t.length <= 80 && !/^[=+@<>]/.test(t) ? { valeur: t } : { erreur: 'Texte de 1 à 80 caractères' };
     if (d.type === 'choix') return d.choix.indexOf(t) >= 0 ? { valeur: t } : { erreur: 'Choix invalide' };
     if (d.type === 'email') return EMAIL.test(t) && t.length <= 120 ? { valeur: t } : { erreur: 'Adresse e-mail invalide' };
     if (d.type === 'url') return /^https:\/\/[^\s]+$/.test(t) && t.length <= 200 ? { valeur: t.slice(-1) === '/' ? t : t + '/' } : { erreur: 'Adresse invalide : elle doit commencer par https://' };

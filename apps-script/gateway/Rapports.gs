@@ -285,6 +285,13 @@ var Rapports = (function () {
       '<td style="vertical-align:top;font-size:11px;line-height:1.4;padding-bottom:6px"><b>SONATRACH</b><br>Activité Exploration – Production<br>Division Production<br>Direction Régionale Rhourde Nouss<br>Division Infrastructure</td>' +
       '<td style="vertical-align:top;text-align:right;padding-bottom:6px"><div style="font-size:16px;font-weight:bold">RAPPORT JOURNALIER CONSOLIDÉ DES CHANTIERS</div><div style="font-weight:bold;margin-top:3px">' + esc(dateLongue(s.date)) + (version ? ' <span style="font-weight:normal;color:#555">· version ' + version + '</span>' : '') + '</div></td></tr></table>' +
       '<div style="background:' + G + ';padding:6px 9px;margin:0 0 10px"><b>' + s.chantiers.length + '</b> chantier(s) suivi(s) · <b>' + avec.length + '</b> avec rapport · <b>' + sans.length + '</b> sans rapport · effectif total présent : <b>' + eff + '</b></div>';
+    if (s.inventaire && s.inventaire.total) {   // point de situation de l'inventaire (exercice en cours, non clôturé) au nom du responsable de l'opération
+      var iv = s.inventaire, pc = Math.max(0, Math.min(100, Number(iv.pct) || 0));
+      h += '<div style="border:1px solid #999;margin:0 0 10px;font-size:12.5px"><div style="background:#FFE9D2;padding:4px 8px;font-weight:bold">📦 Point de situation — Inventaire ' + esc(iv.annee) + ' (opération en cours)</div>' +
+        '<div style="padding:6px 9px"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border:1px solid #bbb;height:12px"><tr><td width="' + pc + '%" style="background:#2E9E5B;height:12px;font-size:1px">&nbsp;</td><td style="background:#eee;font-size:1px">&nbsp;</td></tr></table>' +
+        '<div style="margin-top:4px"><b>' + iv.trouves + '</b> article(s) retrouvé(s) sur <b>' + iv.total + '</b> (<b>' + String(pc).replace('.', ',') + ' %</b>) · <b>' + iv.restants + '</b> restant(s) à retrouver · <b>' + (iv.ce_jour || 0) + '</b> retrouvé(s) ce jour</div>' +
+        (iv.responsable ? '<div style="font-size:11px;color:#333;margin-top:3px">Responsable de l\'opération : <b>' + esc(iv.responsable) + '</b>, coordinateur principal</div>' : '') + '</div></div>';
+    }
     var parService = {}, ordre = [];
     avec.forEach(function (c) { var k = c.service || 'Sans service'; if (!parService[k]) { parService[k] = []; ordre.push(k); } parService[k].push(c); });
     ordre.forEach(function (k) {

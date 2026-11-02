@@ -739,6 +739,7 @@ function rapportsConsolideGenerer_(req) {
 function consolideGenererCore_(date, parNom, parEmail) {
   var s = Rapports.synthese(chantiersActifs_(), rapportsLus_(), date);
   var nbR = s.chantiers.reduce(function (n, c) { return n + c.rapports.length; }, 0);
+  if (typeof invSituation_ === 'function') { var inv = invSituation_(date); if (inv) s.inventaire = inv; }   // point de situation de l'inventaire en cours (léger)
   if (!nbR) throw new Error('Aucun rapport de chantier ce jour-là : rien à consolider.');
   var texte = JSON.stringify(s);
   if (texte.length > CONSOLIDE_MORCEAU_ * 4) throw new Error('Rapport consolidé trop volumineux pour être enregistré.');

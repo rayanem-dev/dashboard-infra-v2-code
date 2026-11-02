@@ -52,3 +52,9 @@ test('consolidé : images, mention des photos omises, lien temporaire des vidéo
   assert.ok(!sans.includes('<img') && !sans.includes('<a href') && sans.includes('2 photos jointes au rapport') && sans.includes('Vidéo jointe au rapport'));
   assert.ok(!Rapports.consolideMail({ date: '2026-10-30', chantiers: [{ id: 'a', nom: 'A', service: 'S', effectif: 1, rapports: [{ id: 'r', effectif: 1, travaux: 'T', lignes: [] }] }] }, 1, {}).html.includes('🎬'));
 });
+test('consolidé : encadré « Point de situation — Inventaire » seulement si un exercice est en cours', () => {
+  const ch = [{ id: 'a', nom: 'A', service: 'S', effectif: 1, rapports: [{ id: 'r', effectif: 1, auteur_nom: 'X', travaux: 't' }] }];
+  const avec = Rapports.consolideMail({ date: '2026-11-02', chantiers: ch, inventaire: { annee: '2026', total: 40, trouves: 10, restants: 30, pct: 25, ce_jour: 3, responsable: 'Fekhar Abdelmadjid' } }, 1, {}).html;
+  assert.ok(/Point de situation — Inventaire 2026/.test(avec) && /Fekhar Abdelmadjid/.test(avec) && /25 %/.test(avec) && /<b>3<\/b> retrouvé/.test(avec));
+  assert.ok(!/Point de situation/.test(Rapports.consolideMail({ date: '2026-11-02', chantiers: ch }, 1, {}).html));
+});

@@ -33,3 +33,9 @@ test('injection : trouvés mis à jour, non trouvés marqués, absents listés, 
   assert.deepStrictEqual(p.marques.map(m => m.texte), ['Trouvé le 02/11/2026', 'Non trouvé', 'Trouvé']);
   assert.ok(I.planInjection([['x']], arts, '2026').erreur);
 });
+test('point de situation : retrouvés / total / restants / % / retrouvés ce jour', () => {
+  const arts = { A: { inv: 'A', nonTrouve: { 2026: true } }, B: { inv: 'B', nonTrouve: {} }, C: { inv: 'C', nonTrouve: {} }, D: { inv: 'D', nonTrouve: { 2026: true } } };
+  const histo = [{ inv: 'B', source: 'Article retrouvé', date: '2026-11-02T08:00:00Z' }, { inv: 'C', source: 'Article retrouvé', date: '2026-11-01T08:00:00Z' }, { inv: 'A', source: 'Article retrouvé', date: '2026-11-02T09:00:00Z', annule: true }, { inv: 'D', source: 'Correction', date: '2026-11-02' }];
+  assert.deepStrictEqual(I.situation(arts, histo, '2026', '2026-11-02'), { annee: '2026', total: 4, trouves: 2, restants: 2, pct: 50, ce_jour: 1 });
+  assert.strictEqual(I.situation({}, [], '2026', '2026-11-02').total, 0);
+});
