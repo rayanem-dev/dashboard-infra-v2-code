@@ -156,6 +156,13 @@ function route_(req) {
       if (v12.nom !== undefined && !v12.nom) throw new Error('Le nom est obligatoire');
       if (v12.date_integration && !/^\d{4}-\d{2}-\d{2}$/.test(v12.date_integration)) throw new Error('Date d\'intégration : AAAA-MM-JJ');
       Object.keys(v12).forEach(function (k) { if (/^[=+@<>]/.test(v12[k])) throw new Error('Valeur invalide pour « ' + k + ' »'); });
+      // Compte prestataire : « portee » (ses entreprises, tous contrats confondus) pilote ce qu'il voit ; « dépendance » en est le reflet affiché. Les deux restent alignées.
+      var cib12 = Store.utilisateur(req.email) || {};
+      if (Droits.roleCanon(cib12.role) === 'prestataire') {
+        var por12 = ch12.portee !== undefined ? (Array.isArray(ch12.portee) ? ch12.portee : String(ch12.portee).split(/[;\n]+/)).map(function (x) { return String(x).replace(/\s+/g, ' ').trim().slice(0, 120); }).filter(Boolean).slice(0, 30) : null;
+        if (por12 === null && v12.dependance !== undefined) por12 = v12.dependance ? [v12.dependance] : [];
+        if (por12 !== null) { por12.forEach(function (x) { if (/^[=+@<>]/.test(x)) throw new Error('Valeur invalide pour « entreprise »'); }); v12.portee = por12.join(' ; '); if (ch12.portee !== undefined) v12.dependance = por12[0] || ''; }
+      }
       if (!Object.keys(v12).length) return { ignores: [] };
       Store.maj('Utilisateurs', { email: req.email }, v12);
       var ap12 = Store.utilisateur(req.email) || {}, ign12 = Object.keys(v12).filter(function (k) { return String(ap12[k] == null ? '' : ap12[k]) !== v12[k]; });
