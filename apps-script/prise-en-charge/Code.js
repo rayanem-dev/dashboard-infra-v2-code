@@ -437,7 +437,8 @@ function soumettreFormulairePEC(formData) {
 
     const PERSONNES_PAR_PEC = 8, PERSONNES_PAR_AUTORISATION = 12;
     const toutes = (formData.personnes || []).filter(p => p);
-    const avecNom = toutes.filter(p => String(p.nom || "").trim());
+    const avecNomBrut = toutes.filter(p => String(p.nom || "").trim());
+    const dedup = pecDedoublonner_(avecNomBrut), avecNom = dedup.personnes;   // prise en charge : une même personne saisie deux fois n'est prise en charge qu'une fois (les autorisations d'accès gardent leur règle : un chauffeur sur plusieurs véhicules)
     const avecVehicule = toutes.filter(p => String(p.immatriculation || "").trim());
 
     // C4 : la liste de validation a pu être posée avec d'anciennes bases ; on la remet à jour (la base de chaque prise en charge est écrite plus bas, une par groupe)
@@ -524,6 +525,7 @@ function soumettreFormulairePEC(formData) {
 
     // Enquêtes administratives : on ajoute seulement les personnes absentes de toutes les Enquêtes (jamais de doublon) ; ne bloque jamais la génération
     let message = "Génération terminée avec succès.";
+    if (formData.genererPEC && dedup.ignores.length) message += "\n" + dedup.ignores.length + " doublon(s) ignoré(s) dans la prise en charge (même nom et prénom saisis deux fois) : " + dedup.ignores.join(", ") + ".";
     let enq = null;
     if (formData.injecterEnquetes) {
       enq = injecterEnquetes_(formData);

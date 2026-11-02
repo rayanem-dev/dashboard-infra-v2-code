@@ -310,6 +310,7 @@ function preparerSimulation_() {
   if (typeof ajouterCarteBenchmark_ === 'function' && props.getProperty('SIMU_PRET') === '1') ajouterCarteBenchmark_();
   if (typeof ajouterCarteInventaire_ === 'function' && props.getProperty('SIMU_PRET') === '1') ajouterCarteInventaire_();
   if (typeof ajouterCarteEpi_ === 'function' && props.getProperty('SIMU_PRET') === '1') ajouterCarteEpi_();
+  if (typeof masquerCarteStatsAvril_ === 'function' && props.getProperty('SIMU_PRET') === '1') masquerCarteStatsAvril_();
   if (typeof ajouterCarteParametres_ === 'function' && props.getProperty('SIMU_PRET') === '1') ajouterCarteParametres_();
   if (typeof migrerIconeBanchy_ === 'function' && props.getProperty('SIMU_PRET') === '1') migrerIconeBanchy_();
   if (typeof migrerIconePriseEnCharge_ === 'function' && props.getProperty('SIMU_PRET') === '1') migrerIconePriseEnCharge_();

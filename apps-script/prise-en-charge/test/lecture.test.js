@@ -121,3 +121,9 @@ test('véhicules : lignes mêlées de l\'OCR réel (titre en vrac, prénom + fon
     ['Messoudi', 'Omrane', 'Chauffeur', 'Camion hino', '00164-216-30'], ['Ouachene', 'Maamar', 'Chauffeur', 'Camion hyundai', '00270-217-30'], ['Kuihel', 'Abdelkader', 'Chauffeur', 'Camion jmc', '00182-216-30'],
     ['Lahkiri', 'Salim', 'Chauffeur', 'Toyota hilix', '003809-310-30'], ['Teftak', 'Mohamed Amine', 'Chauffeur', 'SHACMAN', '00437-216-30'], ['Serraya', 'Tidjani', 'Conducteur', 'Chargeurs XCMG', '2023']]);
 });
+
+test('prise en charge : la même personne saisie deux fois n\'est prise en charge qu\'une fois (accents, casse, nom et prénom inversés)', () => {
+  const r = E('pecDedoublonner_', [{ nom: 'BENALI', prenom: 'Karim', fonction: '' }, { nom: 'Benali', prenom: 'KARIM', fonction: 'Chauffeur' }, { nom: 'Karim', prenom: 'Benali' }, { nom: 'Héllo', prenom: 'Sofia' }, { nom: 'Hello', prenom: 'Sofia' }, { nom: 'AMRANI', prenom: 'Yacine' }, { nom: '', prenom: '' }]);
+  assert.deepEqual(r.personnes.map(p => [p.nom, p.prenom, p.fonction || '']), [['BENALI', 'Karim', 'Chauffeur'], ['Héllo', 'Sofia', ''], ['AMRANI', 'Yacine', ''], ['', '', '']]);
+  assert.equal(r.ignores.length, 3);
+});

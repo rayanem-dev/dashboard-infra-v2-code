@@ -669,3 +669,17 @@ function ajouterCarteEpi_() {
     try { CacheService.getScriptCache().removeAll(['TBL_Applications', 'TBL_Modules', 'TBL_DroitsRole']); } catch (e) {}
   } catch (e) { /* on réessaiera à la requête suivante */ }
 }
+
+
+/** Une seule fois : MASQUE l'ancienne carte « Statistiques Sous-traitants – Avril 2026 » (fichier Google Sheets), remplacée par la page « Statistique sous-traitants » (export Excel compris). Réversible depuis « Organiser le menu ». */
+function masquerCarteStatsAvril_() {
+  var props = PropertiesService.getScriptProperties();
+  if (props.getProperty('CARTE_STATS_AVRIL_MASQUEE_V1') === '1') return;
+  try {
+    assurerColonnes_('Applications', ['rubrique', 'ordre', 'actif', 'vision']);
+    var sh = SpreadsheetApp.openById(prop_('DB_ID')).getSheetByName('Applications'), v = sh.getDataRange().getValues(), h = v[0].map(String), iT = h.indexOf('titre'), iA = h.indexOf('actif');
+    for (var i = 1; i < v.length; i += 1) if (iA >= 0 && /^statistiques sous-traitants\s*[–-]\s*avril/i.test(String(v[i][iT]))) sh.getRange(i + 1, iA + 1).setValue('0');
+    props.setProperty('CARTE_STATS_AVRIL_MASQUEE_V1', '1');
+    try { CacheService.getScriptCache().remove('TBL_Applications'); } catch (e) {}
+  } catch (e) { /* on réessaiera à la requête suivante */ }
+}

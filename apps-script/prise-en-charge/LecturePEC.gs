@@ -164,6 +164,24 @@ function pecLireVehicules_(lignes) {
   });
   return out;
 }
+/**
+ * Prise en charge : une personne n'a droit qu'à UNE ligne, même saisie deux fois (nom et prénom identiques, accents et casse indifférents, nom et prénom inversés compris).
+ * La première ligne est gardée ; ses cases vides (fonction, base…) sont complétées par la répétition. Retourne { personnes, ignores: [« NOM Prénom »] }.
+ * (Règle propre à la prise en charge : pour les autorisations d'accès, un chauffeur peut figurer sur plusieurs véhicules.)
+ */
+function pecDedoublonner_(personnes) {
+  var vus = {}, out = [], ignores = [];
+  (personnes || []).forEach(function (p) {
+    var cle = pecNorm_(String(p.nom || '') + ' ' + String(p.prenom || '')).split(' ').filter(Boolean).sort().join(' ');
+    if (!cle) { out.push(p); return; }
+    var i = vus[cle];
+    if (i === undefined) { vus[cle] = out.length; out.push(Object.assign({}, p)); return; }
+    var a = out[i]; Object.keys(p).forEach(function (k) { if (!String(a[k] == null ? '' : a[k]).trim() && String(p[k] == null ? '' : p[k]).trim()) a[k] = p[k]; });
+    ignores.push((String(p.nom || '').trim() + ' ' + String(p.prenom || '').trim()).trim());
+  });
+  return { personnes: out, ignores: ignores };
+}
+
 /** Texte brut (lignes) → personnes. */
 function pecLireTexte_(texte) {
   var lignes = String(texte || '').split(/\r?\n/).map(function (l) { return l.replace(/\s+/g, ' ').trim(); }).filter(Boolean), out = [], i, m;
