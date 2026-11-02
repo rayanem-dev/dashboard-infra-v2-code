@@ -373,7 +373,7 @@ function route_(req) {
     default: throw new Error('Action inconnue');
   }
 }
-var ACTIONS_PRESTATAIRE_ = /^(changer_mdp|me|menu|profil_moi|profil_enregistrer|profil_maj|profil_photo|photos_mini|acces_demander|profil_correction|email_contact_\w+|badges_donnees|badges_numeroter|badges_personnes_sauver|badges_entreprises_sauver|badges_enquetes_saisir|pec|planning\w*|situation|rotation_enregistrer|reliquat_enregistrer|modif_\w+|simu_\w+|visavis_\w+)$/;
+var ACTIONS_PRESTATAIRE_ = /^(changer_mdp|me|menu|profil_moi|profil_enregistrer|profil_maj|profil_photo|photos_mini|acces_demander|profil_correction|email_contact_\w+|badges_donnees|badges_numeroter|badges_personnes_sauver|badges_entreprises_sauver|badges_enquetes_saisir|pec|diffusion_options|planning\w*|situation|rotation_enregistrer|reliquat_enregistrer|modif_\w+|simu_\w+|visavis_\w+)$/;
 var RUBRIQUES_IDS_ = ['pilotage', 'marches', 'acces', 'personnel', 'logistique', 'admin', 'it'];
 
 function acces_(user) { return Droits.resolve(user, Store.table('DroitsRole'), Store.table('Exceptions')); }

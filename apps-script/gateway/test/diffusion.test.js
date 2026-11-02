@@ -35,3 +35,7 @@ test('boîtes réglées dans Paramètres : remplacent celles d\'origine, vide = 
   assert.strictEqual(D.destinataires({ secretariat: true }, 'x').length, 3);
   assert.strictEqual(D.boiteService('Service Construction').email, 'infra_constr.rns@sonatrach.dz');
 });
+test('un prestataire peut ouvrir la fenêtre d\'envoi (diffusion_options) mais pas envoyer par la voie générale', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'Main.gs'), 'utf8'), m = /var ACTIONS_PRESTATAIRE_ = (\/.*\/);/.exec(src), re = eval(m[1]);
+  assert.ok(re.test('diffusion_options') && re.test('pec')); assert.ok(!re.test('diffusion_envoyer'));
+});

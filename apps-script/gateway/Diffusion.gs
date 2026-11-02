@@ -75,7 +75,7 @@ function diffusionEnvoyer_(u, doc, opts) {
 function diffusionOptions_(req) {
   diffusionConfig_();
   var u = Auth.userFromToken(req.token), prest = typeof badgesPortee_ === 'function' && badgesPortee_(u) !== null, p = Diffusion.proposer(u.service);
-  return { secretariat: p.secretariat.map(function (b) { return b.nom; }), service: prest ? null : (p.service ? p.service.nom : null), service_agent: u.service || '' };
+  return { secretariat: prest ? ['Secrétariat de la division'] : p.secretariat.map(function (b) { return b.nom; }), service: prest ? null : (p.service ? p.service.nom : null), service_agent: u.service || '' };
 }
 function diffusionEnvoyer_Action_(req) {
   var u = Auth.userFromToken(req.token), pdf = String(req.pdf_base64 || '');
