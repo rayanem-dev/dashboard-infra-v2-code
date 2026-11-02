@@ -1187,7 +1187,8 @@ function departManuel_(arrivee, depart) {
 /**
  * Fin de l'autorisation et du macaron :
  *  - autorisation : TOUJOURS fin du mois en cours (fin du mois suivant si « valable 2 mois »), quelle que soit la date de départ de la prise en charge ;
- *  - macaron : TOUJOURS l'échéance du contrat (Suivi CPM), même dépassée ; seule une échéance introuvable le fait suivre l'autorisation ;
+ *  - macaron : l'échéance du contrat (Suivi CPM) tant qu'elle n'est pas dépassée ; contrat ÉCHU (délais de préparation de chantier ou de levée des réserves)
+ *    ou échéance introuvable : même règle que l'autorisation (fin du mois, ou fin du mois suivant à partir du 20 : case « valable 2 mois ») ;
  *  - visite sur site (aucun contrat) : la date de départ choisie vaut pour les deux.
  */
 function datesFin_(o) {
@@ -1196,8 +1197,9 @@ function datesFin_(o) {
   if (o.visite && depart) return { autorisation: depart, macaron: depart, source: "date choisie" };
   // Autorisation : toujours fin du mois en cours (fin du mois suivant si « valable 2 mois ») ; macaron : toujours l'échéance du contrat (Suivi CPM)
   const mois = new Date(t.getFullYear(), t.getMonth() + (o.deuxMois ? 2 : 1), 0);
-  const fc = dateLue_(o.finContrat);
-  return { autorisation: mois, macaron: fc || mois, source: fc ? "fin de contrat" : "mois" };
+  const fc = dateLue_(o.finContrat), echu = !!fc && fc.getTime() < new Date(t.getFullYear(), t.getMonth(), t.getDate()).getTime();
+  const suitContrat = !!fc && !echu;   // contrat échu : déjà accepté dans les délais (préparation chantier / levée des réserves) → règle normale
+  return { autorisation: mois, macaron: suitContrat ? fc : mois, source: suitContrat ? "fin de contrat" : echu ? "contrat échu : règle du mois" : "mois" };
 }
 /** Fin de contrat lue dans le Suivi CPM (LECTURE SEULE) pour un numéro de contrat ; null si introuvable. */
 function lireFinContratCpm_(numContrat) {
