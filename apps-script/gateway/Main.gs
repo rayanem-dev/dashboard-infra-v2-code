@@ -186,6 +186,15 @@ function route_(req) {
     case 'admin_test_mail': return connexionsTestMail_(req);
     case 'annuaire_personnes': return annuairePersonnes_(req);
     case 'transport_telephone': return transportTelephone_(req);
+    case 'inv_exercices': return invExercicesLire_(req);
+    case 'inv_lire': return invLire_(req);
+    case 'inv_creer': return invCreer_(req);
+    case 'inv_ecrire': return invEcrire_(req);
+    case 'inv_supprimer': return invSupprimer_(req);
+    case 'inv_cloturer': return invCloturer_(req);
+    case 'inv_injecter': return invInjecter_(req);
+    case 'inv_global_lire': return invGlobalLire_(req);
+    case 'inv_global_charger': return invGlobalCharger_(req);
     case 'vh_lire': return vhVisitesLire_(req);
     case 'vh_visite_maj': return vhVisiteMaj_(req);
     case 'vh_visite_relancer': return vhVisiteRelancer_(req);

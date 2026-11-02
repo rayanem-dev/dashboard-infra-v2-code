@@ -1,0 +1,35 @@
+// node --test apps-script/gateway/test/inventaire-serveur.test.js
+const test = require('node:test');
+const assert = require('node:assert');
+const I = require('../Inventaire.gs');
+
+test('administrateur : secrétariat ou adresse désignée dans Paramètres', () => {
+  assert.strictEqual(I.estAdmin('x@y.dz', 'secretariat', []), true);
+  assert.strictEqual(I.estAdmin('Fekhar@sonatrach.dz', 'agent', [{ nom: 'F', email: 'fekhar@sonatrach.dz' }]), true);
+  assert.strictEqual(I.estAdmin('autre@y.dz', 'chef_service', [{ email: 'fekhar@sonatrach.dz' }]), false);
+  assert.strictEqual(I.estAdmin('', 'agent', []), false);
+});
+test('saisie ordinaire : seulement position et statut d\'articles existants', () => {
+  const etat = { articles: { A1: { inv: 'A1', designation: 'PC', position: 'Bureau 1', nonTrouve: { 2026: true }, maj: '' } } };
+  const ok = { articles: { A1: { inv: 'A1', designation: 'PC', position: 'Hangar', nonTrouve: {}, maj: '2026-11-02' } }, positions: { Hangar: { alias: [] } } };
+  assert.strictEqual(I.verifierSaisie(etat, ok), '');
+  assert.match(I.verifierSaisie(etat, { articles: { A1: Object.assign({}, ok.articles.A1, { designation: 'X' }) } }), /position et le statut/);
+  assert.match(I.verifierSaisie(etat, { articles: { A9: ok.articles.A1 } }), /inconnu/);
+  assert.match(I.verifierSaisie(etat, { articles: { A1: null } }), /Suppression/);
+  assert.match(I.verifierSaisie(etat, { articles: {}, positions: { Hangar: null } }), /Suppression de position/);
+});
+test('fichier global : colonnes repérées malgré les variantes d\'en-tête', () => {
+  assert.deepStrictEqual(I.reperer([[], ['N° Inv', 'Désignation', 'Position']]), { entete: 1, inv: 0, pos: 2 });
+  assert.deepStrictEqual(I.reperer([['Numéro d\'inventaire', 'Libellé', 'Emplacement']]), { entete: 0, inv: 0, pos: 2 });
+  assert.strictEqual(I.reperer([['a', 'b']]), null);
+});
+test('injection : trouvés mis à jour, non trouvés marqués, absents listés, identiques comptés', () => {
+  const g = [['N° Inv', 'Désignation', 'Position'], ['1001', 'PC', 'Bureau 1'], ['1002', 'Imprimante', 'Bureau 2'], ['1003', 'Table', 'Hangar']];
+  const arts = { 1001: { inv: '1001', position: 'Salle réunion', nonTrouve: {}, maj: '2026-11-02T08:00:00Z' }, 1002: { inv: '1002', position: 'Bureau 2', nonTrouve: { 2026: true } },
+    1003: { inv: '1003', position: 'Hangar', nonTrouve: {} }, 9999: { inv: '9999', position: 'X', nonTrouve: {} } };
+  const p = I.planInjection(g, arts, '2026');
+  assert.deepStrictEqual(p.maj, [{ ligne: 2, de: 'Bureau 1', vers: 'Salle réunion' }]);
+  assert.deepStrictEqual([p.trouves, p.nonTrouves, p.identiques, p.absents], [2, 1, 1, ['9999']]);
+  assert.deepStrictEqual(p.marques.map(m => m.texte), ['Trouvé le 02/11/2026', 'Non trouvé', 'Trouvé']);
+  assert.ok(I.planInjection([['x']], arts, '2026').erreur);
+});
