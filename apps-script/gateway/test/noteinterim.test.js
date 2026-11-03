@@ -15,12 +15,12 @@ test('poste reconnu d\'après la fonction ou le service', () => {
   assert.strictEqual(N.posteDe('CHEF DIVISION INFRASTRUCTURE'), 'division');
   assert.strictEqual(N.posteDe('Superviseur prestations travaux N2'), '');
 });
-test('saisie valide : structure par défaut, « Édité par » = la personne qui part en congé', () => {
+test('saisie valide : structure par défaut, plus de mention « Édité par »', () => {
   const v = N.valider(base, '2026-11-03'); assert.ok(v.note, v.erreur);
   const r = N.remplacements(v.note);
   assert.strictEqual(r['{{CODE}}'], '4300045300'); assert.strictEqual(r['{{POSTE}}'], 'CHEF SERVICE CONSTRUCTION');
   assert.strictEqual(r['{{DU}}'], '15/10/2026'); assert.strictEqual(r['{{AU}}'], '08/11/2026'); assert.strictEqual(r['{{DATE}}'], '03/11/2026');
-  assert.strictEqual(r['{{EDITE_PAR}}'], 'BEN MESSAOUD ELFAROUK'); assert.strictEqual(r['{{ABSENT_STRUCTURE}}'], 'INFRASTRUCTURES');
+  assert.strictEqual(r['{{EDITE_PAR}}'], ''); assert.strictEqual(r['{{ABSENT_STRUCTURE}}'], 'INFRASTRUCTURES');
 });
 test('refus : poste, personnes, dates, même personne, valeurs piégées', () => {
   const e = d => (N.valider(Object.assign({}, base, d), '2026-11-03').erreur || '');

@@ -1,7 +1,7 @@
 /**
  * Note d'intérim (page note-interim.html) : application à part entière (plus un document administratif de la page Documents).
  * La personne qui part en congé établit sa note ; le secrétariat peut en établir pour tous. Le document est une copie du MODÈLE Google Docs de la division
- * (identifiant réglé dans Paramètres), dont les zones {{…}} sont remplies ; « Édité par » du pied de page = la personne qui part en congé.
+ * (identifiant réglé dans Paramètres), dont les zones {{…}} sont remplies ; plus aucune mention « Édité par ».
  * Ensuite : ✏️ Modifier (ouvre le document Google), 🖨️ Imprimer (PDF refait au moment du clic : toute correction est prise en compte), ✉️ Envoyer au secrétariat.
  * Droits : module « interim » (1 = ses notes · 2 = toutes les notes). Jamais de prestataire. Partie PURE testée en Node (test/noteinterim.test.js), puis les actions.
  */
@@ -43,7 +43,7 @@ var NoteInterim = (function () {
   function remplacements(n) {
     var p = POSTES[n.poste];
     return { '{{ABSENT_NOM}}': n.absent_nom, '{{ABSENT_FONCTION}}': n.absent_fonction, '{{ABSENT_STRUCTURE}}': n.absent_structure, '{{INTERIM_NOM}}': n.interim_nom, '{{INTERIM_FONCTION}}': n.interim_fonction, '{{INTERIM_STRUCTURE}}': n.interim_structure,
-      '{{POSTE}}': p.libelle, '{{CODE}}': p.code, '{{DU}}': frDate(n.du), '{{AU}}': frDate(n.au), '{{DATE}}': frDate(n.date_fait), '{{EDITE_PAR}}': n.absent_nom.toUpperCase() };
+      '{{POSTE}}': p.libelle, '{{CODE}}': p.code, '{{DU}}': frDate(n.du), '{{AU}}': frDate(n.au), '{{DATE}}': frDate(n.date_fait), '{{EDITE_PAR}}': '' };
   }
   /** « Note d'intérim HADJADJ 2026-10-15 » : nom de famille (premier mot) de la personne absente + date de début. */
   var PARTICULES = ['ben', 'bel', 'bou', 'abd', 'abdel', 'abdal', 'el', 'al', 'ait', 'ath', 'ould', 'ouled', 'ibn', 'de', 'di', 'da', 'mc'];
@@ -138,8 +138,8 @@ function niGenerer_(req) {
       var paras = body.getParagraphs(), edits = NoteInterim.planParLibelles(paras.map(function (x) { return x.getText(); }), n);
       if (!edits.length) throw new Error('Le modèle n\'a pas la forme attendue (libellés « Durant l\'absence de Monsieur », « Fonction », « Code Fonction »…). Utilisez le modèle fourni (modele-note-interim.docx).');
       edits.sort(function (a, b) { return a.para !== b.para ? a.para - b.para : b.debut - a.debut; }).forEach(function (ed) { var tx = paras[ed.para].editAsText(); if (ed.fin > ed.debut) tx.deleteText(ed.debut, ed.fin - 1); if (ed.texte) tx.insertText(ed.debut, ed.texte); });
-      parties.forEach(function (p) { p.replaceText('HAMZA\\s+LOUCIF', rempl['{{EDITE_PAR}}'].replace(/\$/g, '')); });   // « Édité par » du pied de page
     }
+    parties.forEach(function (p) { p.replaceText('[ÉEé]dit[ée]\\s+par\\s*:?\\s*HAMZA\\s+LOUCIF', ''); p.replaceText('HAMZA\\s+LOUCIF', ''); p.replaceText('[ÉEé]dit[ée]\\s+par\\s*:?\\s*$', ''); });   // plus de mention « Édité par » (ni nom de l'ancien éditeur)
     doc.saveAndClose();
     var pdf = dossier.createFile(DriveApp.getFileById(copie.getId()).getAs('application/pdf').setName(nom + '.pdf'));
     var id = Utilities.getUuid().slice(0, 12), sh = niFeuille_(), r = sh.getRange(sh.getLastRow() + 1, 1, 1, NI_ENTETES_.length); r.setNumberFormat('@');
