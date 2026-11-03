@@ -34,3 +34,21 @@ test('nom du fichier : « Note d\'intérim NOM date » (nom de la personne absen
 test('même personne : mots dans un autre ordre, accents indifférents', () => {
   assert.ok(N.memePersonne('Hammad Mohammed Yacine', 'YACINE hammad Mohammed')); assert.ok(!N.memePersonne('A B', 'A C'));
 });
+test('nom de famille composé : « BEN MESSAOUD Elfarouk » → « BEN MESSAOUD »', () => {
+  assert.strictEqual(N.nomFamille('BEN MESSAOUD Elfarouk'), 'BEN MESSAOUD'); assert.strictEqual(N.nomFamille('HADJADJ LAMINE'), 'HADJADJ'); assert.strictEqual(N.nomFamille('AIT BELKACEM Yanis'), 'AIT BELKACEM'); assert.strictEqual(N.nomFamille('Ould'), 'Ould');
+  assert.strictEqual(N.nomFichier(N.valider(Object.assign({}, base, { du: '2026-10-27' }), '2026-11-03').note), "Note d'intérim BEN MESSAOUD 2026-10-27");
+});
+test('modèle d\'origine sans zones : valeurs remplacées après chaque libellé, alignement (tabulations / espaces) conservé', () => {
+  const n = N.valider(base, '2026-11-03').note;
+  const lignes = ["Activite Exploration", "NOTE D'INTÉRIM", 'N° :               /2026', "Durant l'absence de Monsieur :\tHADJADJ LAMINE ", 'Fonction :\tCHEF DIVISION INFRASTRUCTURE  ', 'Structure :\tINFRASTRUCTURES ', 'Monsieur :\tREBAHI REDOUANE',
+    'Fonction :\tCHEF SERVICE ELETROMECANIQUE', 'Structure :\tINFRASTRUCTURES', "Est chargé d'assurer l'intérim du poste : CHEF DIVISION INFRASTRUCTURE  ", 'Code Fonction :\t4300045000', 'Du : 08/11/2026\tAu :\t12/11/2026', 'Fait Rhourde-Nouss le : ', 'LE DIRECTEUR REGIONAL'];
+  const appliquer = (t, edits) => edits.slice().sort((a, b) => b.debut - a.debut).reduce((x, e) => x.slice(0, e.debut) + e.texte + x.slice(e.fin), t);
+  const edits = N.planParLibelles(lignes, n), res = lignes.map((t, i) => appliquer(t, edits.filter(e => e.para === i)));
+  assert.strictEqual(res[3], "Durant l'absence de Monsieur :\tBEN MESSAOUD Elfarouk "); assert.strictEqual(res[4], 'Fonction :\tChef Service Construction  ');
+  assert.strictEqual(res[6], 'Monsieur :\tHAMMAD Mohammed Yacine'); assert.strictEqual(res[7], 'Fonction :\tSuperviseur prestations travaux N2');
+  assert.strictEqual(res[9], "Est chargé d'assurer l'intérim du poste : CHEF SERVICE CONSTRUCTION  "); assert.strictEqual(res[10], 'Code Fonction :\t4300045300');
+  assert.strictEqual(res[11], 'Du : 15/10/2026\tAu :\t08/11/2026'); assert.strictEqual(res[12], 'Fait Rhourde-Nouss le : 03/11/2026'); assert.strictEqual(res[13], 'LE DIRECTEUR REGIONAL');
+  const esp = N.planParLibelles(['Durant l\'absence de Monsieur :                 REBAHI REDOUANE', 'Code Fonction :                   4300045100', 'Du : 22 SEPTEMBRE 2026 Au : 18 OCTOBRE 2026'], n);
+  assert.strictEqual(appliquer('Code Fonction :                   4300045100', esp.filter(e => e.para === 1)), 'Code Fonction :                   4300045300');
+  assert.strictEqual(appliquer('Du : 22 SEPTEMBRE 2026 Au : 18 OCTOBRE 2026', esp.filter(e => e.para === 2)), 'Du : 15/10/2026 Au : 08/11/2026');
+});

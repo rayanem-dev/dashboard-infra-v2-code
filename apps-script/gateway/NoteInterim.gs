@@ -46,10 +46,45 @@ var NoteInterim = (function () {
       '{{POSTE}}': p.libelle, '{{CODE}}': p.code, '{{DU}}': frDate(n.du), '{{AU}}': frDate(n.au), '{{DATE}}': frDate(n.date_fait), '{{EDITE_PAR}}': n.absent_nom.toUpperCase() };
   }
   /** « Note d'intérim HADJADJ 2026-10-15 » : nom de famille (premier mot) de la personne absente + date de début. */
-  function nomFichier(n) { var nom = propre(n.absent_nom).split(' ')[0] || 'Agent'; return ("Note d'intérim " + nom.toUpperCase() + ' ' + n.du).replace(/[\\/:*?"<>|]/g, ' '); }
+  var PARTICULES = ['ben', 'bel', 'bou', 'abd', 'abdel', 'abdal', 'el', 'al', 'ait', 'ath', 'ould', 'ouled', 'ibn', 'de', 'di', 'da', 'mc'];
+  /** Nom de famille : premier mot, joint au suivant s'il s'agit d'une particule (« BEN MESSAOUD Elfarouk » → « BEN MESSAOUD »). */
+  function nomFamille(nom) {
+    var m = propre(nom).split(' ').filter(Boolean); if (!m.length) return 'Agent';
+    var n = 1; while (n < m.length - 1 && PARTICULES.indexOf(sans(m[n - 1])) >= 0) n += 1; if (n === 1 && PARTICULES.indexOf(sans(m[0])) >= 0 && m.length > 1) n = 2;
+    return m.slice(0, n).join(' ');
+  }
+  function nomFichier(n) { var nom = nomFamille(n.absent_nom); return ("Note d'intérim " + nom.toUpperCase() + ' ' + n.du).replace(/[\\/:*?"<>|]/g, ' '); }
+  /**
+   * Modèle SANS zones {{…}} (le modèle d'origine de la division) : repère, ligne par ligne (texte brut des paragraphes), la valeur à remplacer après chaque libellé.
+   * Retourne [{ para, debut, fin, texte }] (positions dans le texte du paragraphe ; fin exclue), à appliquer du plus loin au plus proche dans chaque paragraphe.
+   * La mise en page (tabulations, espaces d'alignement) reste en place : seul le texte de la valeur est remplacé.
+   */
+  function planParLibelles(paragraphes, n) {
+    var r = remplacements(n), edits = [], vu = { fonction: 0, structure: 0 };
+    function apres(t) { var i = t.lastIndexOf('\t'), d; if (i >= 0) { d = i + 1; while (d < t.length && t.charAt(d) === ' ') d += 1; } else { var m = /:\s*/.exec(t); if (!m) return -1; d = m.index + m[0].length; } return d; }
+    function fin(t) { return t.replace(/[\s\u00a0]+$/, '').length; }
+    (paragraphes || []).forEach(function (t, i) {
+      var l = sans(t), d, e, valeur = null;
+      if (/^durant/.test(l)) valeur = r['{{ABSENT_NOM}}'];
+      else if (/^fonction/.test(l)) valeur = vu.fonction++ === 0 ? r['{{ABSENT_FONCTION}}'] : r['{{INTERIM_FONCTION}}'];
+      else if (/^structure/.test(l)) valeur = vu.structure++ === 0 ? r['{{ABSENT_STRUCTURE}}'] : r['{{INTERIM_STRUCTURE}}'];
+      else if (/^monsieur/.test(l)) valeur = r['{{INTERIM_NOM}}'];
+      else if (/^est charge/.test(l)) valeur = r['{{POSTE}}'];
+      else if (/^code fonction/.test(l)) valeur = r['{{CODE}}'];
+      else if (/^fait/.test(l)) { d = apres(t); if (d >= 0) edits.push({ para: i, debut: d, fin: Math.max(d, fin(t)), texte: r['{{DATE}}'] }); return; }
+      else if (/^du( |$)/.test(l)) {
+        var mDu = /^\s*Du\s*:\s*/i.exec(t), mAu = /\bAu\s*:\s*/i.exec(t); if (!mDu || !mAu) return;
+        var finDu = t.slice(0, mAu.index).replace(/[\s\u00a0]+$/, '').length, finAu = fin(t);
+        edits.push({ para: i, debut: mAu.index + mAu[0].length, fin: Math.max(finAu, mAu.index + mAu[0].length), texte: r['{{AU}}'] }, { para: i, debut: mDu[0].length, fin: Math.max(finDu, mDu[0].length), texte: r['{{DU}}'] }); return;
+      }
+      if (valeur === null) return;
+      d = apres(t); if (d < 0) return; e = fin(t); edits.push({ para: i, debut: d, fin: Math.max(d, e), texte: valeur });
+    });
+    return edits;
+  }
   /** Même personne ? (mots du nom dans n'importe quel ordre, accents et casse indifférents). */
   function memePersonne(a, b) { var k = function (s) { return sans(s).split(' ').filter(Boolean).sort().join(' '); }; return !!k(a) && k(a) === k(b); }
-  return { POSTES: POSTES, liste: liste, posteDe: posteDe, valider: valider, remplacements: remplacements, nomFichier: nomFichier, memePersonne: memePersonne, frDate: frDate };
+  return { POSTES: POSTES, liste: liste, posteDe: posteDe, valider: valider, remplacements: remplacements, nomFichier: nomFichier, nomFamille: nomFamille, planParLibelles: planParLibelles, memePersonne: memePersonne, frDate: frDate };
 })();
 if (typeof module !== 'undefined') module.exports = NoteInterim;
 
@@ -95,9 +130,16 @@ function niGenerer_(req) {
   var modele = parametre_('note_interim.modele_id'); if (!modele) throw new Error('Le modèle de la note n\'est pas encore chargé : le secrétariat doit coller son identifiant dans Paramètres › Réglages › Note d\'intérim.');
   var lock = LockService.getScriptLock(); lock.waitLock(60000);
   try {
-    var nom = NoteInterim.nomFichier(n), dossier = niDossier_(), copie = DriveApp.getFileById(modele).makeCopy(nom, dossier), doc = DocumentApp.openById(copie.getId()), rempl = NoteInterim.remplacements(n);
-    var parties = [doc.getBody(), doc.getFooter(), doc.getHeader()].filter(function (x) { return x; });
-    Object.keys(rempl).forEach(function (k) { var re = k.replace(/[{}]/g, '\\$&'), val = String(rempl[k]).replace(/\$/g, ''); parties.forEach(function (p) { p.replaceText(re, val); }); });
+    var nom = NoteInterim.nomFichier(n), dossier = niDossier_(), copie = DriveApp.getFileById(modele).makeCopy(nom, dossier), doc = DocumentApp.openById(copie.getId()), rempl = NoteInterim.remplacements(n), body = doc.getBody();
+    var parties = [body, doc.getFooter(), doc.getHeader()].filter(function (x) { return x; });
+    if (body.getText().indexOf('{{ABSENT_NOM}}') >= 0) {   // modèle à zones {{…}} (modele-note-interim.docx) : remplacement exact
+      Object.keys(rempl).forEach(function (k) { var re = k.replace(/[{}]/g, '\\$&'), val = String(rempl[k]).replace(/\$/g, ''); parties.forEach(function (p) { p.replaceText(re, val); }); });
+    } else {   // modèle d'origine de la division, sans zones : la valeur après chaque libellé est remplacée, la mise en page reste intacte
+      var paras = body.getParagraphs(), edits = NoteInterim.planParLibelles(paras.map(function (x) { return x.getText(); }), n);
+      if (!edits.length) throw new Error('Le modèle n\'a pas la forme attendue (libellés « Durant l\'absence de Monsieur », « Fonction », « Code Fonction »…). Utilisez le modèle fourni (modele-note-interim.docx).');
+      edits.sort(function (a, b) { return a.para !== b.para ? a.para - b.para : b.debut - a.debut; }).forEach(function (ed) { var tx = paras[ed.para].editAsText(); if (ed.fin > ed.debut) tx.deleteText(ed.debut, ed.fin - 1); if (ed.texte) tx.insertText(ed.debut, ed.texte); });
+      parties.forEach(function (p) { p.replaceText('HAMZA\\s+LOUCIF', rempl['{{EDITE_PAR}}'].replace(/\$/g, '')); });   // « Édité par » du pied de page
+    }
     doc.saveAndClose();
     var pdf = dossier.createFile(DriveApp.getFileById(copie.getId()).getAs('application/pdf').setName(nom + '.pdf'));
     var id = Utilities.getUuid().slice(0, 12), sh = niFeuille_(), r = sh.getRange(sh.getLastRow() + 1, 1, 1, NI_ENTETES_.length); r.setNumberFormat('@');
