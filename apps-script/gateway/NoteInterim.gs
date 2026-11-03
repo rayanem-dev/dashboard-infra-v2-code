@@ -1,0 +1,128 @@
+/**
+ * Note d'intérim (page note-interim.html) : application à part entière (plus un document administratif de la page Documents).
+ * La personne qui part en congé établit sa note ; le secrétariat peut en établir pour tous. Le document est une copie du MODÈLE Google Docs de la division
+ * (identifiant réglé dans Paramètres), dont les zones {{…}} sont remplies ; « Édité par » du pied de page = la personne qui part en congé.
+ * Ensuite : ✏️ Modifier (ouvre le document Google), 🖨️ Imprimer (PDF refait au moment du clic : toute correction est prise en compte), ✉️ Envoyer au secrétariat.
+ * Droits : module « interim » (1 = ses notes · 2 = toutes les notes). Jamais de prestataire. Partie PURE testée en Node (test/noteinterim.test.js), puis les actions.
+ */
+var NoteInterim = (function () {
+  function sans(s) { return String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
+  function propre(s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); }
+  /** Postes pouvant faire l'objet d'un intérim dans la division (modèles fournis par le secrétariat) : libellé du poste et code fonction SAP. */
+  var POSTES = {
+    division: { cle: 'division', libelle: 'CHEF DIVISION INFRASTRUCTURE', code: '4300045000', reconnaitre: /chef de? division|chef division|division infra/ },
+    electromecanique: { cle: 'electromecanique', libelle: 'CHEF SERVICE ELECTROMECANIQUE', code: '4300045100', reconnaitre: /electromec|chef sce electro/ },
+    entretien: { cle: 'entretien', libelle: 'CHEF SERVICE TRAVAUX ENTRETIEN', code: '4300045200', reconnaitre: /entretien/ },
+    construction: { cle: 'construction', libelle: 'CHEF SERVICE CONSTRUCTION', code: '4300045300', reconnaitre: /construction/ }
+  };
+  function liste() { return Object.keys(POSTES).map(function (k) { return { cle: k, libelle: POSTES[k].libelle, code: POSTES[k].code }; }); }
+  /** Poste le plus probable d'après une fonction ou un service (« Chef Service Construction », « CHEF SCE ELECTROMECAN N3 »…) ; '' si aucun. */
+  function posteDe(texte) { var t = sans(texte); if (!/chef|sce|service|division/.test(t)) return ''; var ordre = ['electromecanique', 'entretien', 'construction', 'division']; for (var i = 0; i < ordre.length; i += 1) if (POSTES[ordre[i]].reconnaitre.test(t)) return ordre[i]; return ''; }
+  var ISO = /^\d{4}-\d{2}-\d{2}$/;
+  function frDate(iso) { return ISO.test(String(iso || '')) ? iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4) : ''; }
+  /** Contrôle et normalise la saisie. Retourne { note } ou { erreur }. */
+  function valider(d, aujourdhui) {
+    d = d || {}; var n = {
+      poste: String(d.poste || ''), absent_nom: propre(d.absent_nom), absent_fonction: propre(d.absent_fonction), absent_structure: propre(d.absent_structure) || 'INFRASTRUCTURES',
+      interim_nom: propre(d.interim_nom), interim_fonction: propre(d.interim_fonction), interim_structure: propre(d.interim_structure) || 'INFRASTRUCTURES', du: String(d.du || ''), au: String(d.au || ''), date_fait: String(d.date_fait || aujourdhui || '')
+    };
+    if (!POSTES[n.poste]) return { erreur: 'Choisissez le poste dont l\'intérim est assuré' };
+    if (!n.absent_nom) return { erreur: 'Indiquez la personne qui part en congé' };
+    if (!n.interim_nom) return { erreur: 'Indiquez la personne qui assure l\'intérim' };
+    if (sans(n.absent_nom).split(' ').sort().join(' ') === sans(n.interim_nom).split(' ').sort().join(' ')) return { erreur: 'La personne qui assure l\'intérim ne peut pas être celle qui part' };
+    if (!ISO.test(n.du) || !ISO.test(n.au)) return { erreur: 'Dates « Du » et « Au » : AAAA-MM-JJ' };
+    if (n.au < n.du) return { erreur: 'La date « Au » doit être égale ou postérieure à la date « Du »' };
+    if (!ISO.test(n.date_fait)) n.date_fait = aujourdhui || '';
+    if (!n.absent_fonction) n.absent_fonction = POSTES[n.poste].libelle;
+    var champs = ['absent_nom', 'absent_fonction', 'absent_structure', 'interim_nom', 'interim_fonction', 'interim_structure'];
+    for (var i = 0; i < champs.length; i += 1) { if (n[champs[i]].length > 120) return { erreur: 'Texte trop long (120 caractères au plus)' }; if (/^[=+@<>]/.test(n[champs[i]])) return { erreur: 'Valeur invalide' }; }
+    if (!n.interim_fonction) return { erreur: 'Indiquez la fonction de la personne qui assure l\'intérim' };
+    return { note: n };
+  }
+  /** Zones du modèle → texte. « Édité par » = la personne qui part en congé (en majuscules, comme sur les modèles). */
+  function remplacements(n) {
+    var p = POSTES[n.poste];
+    return { '{{ABSENT_NOM}}': n.absent_nom, '{{ABSENT_FONCTION}}': n.absent_fonction, '{{ABSENT_STRUCTURE}}': n.absent_structure, '{{INTERIM_NOM}}': n.interim_nom, '{{INTERIM_FONCTION}}': n.interim_fonction, '{{INTERIM_STRUCTURE}}': n.interim_structure,
+      '{{POSTE}}': p.libelle, '{{CODE}}': p.code, '{{DU}}': frDate(n.du), '{{AU}}': frDate(n.au), '{{DATE}}': frDate(n.date_fait), '{{EDITE_PAR}}': n.absent_nom.toUpperCase() };
+  }
+  /** « Note d'intérim HADJADJ 2026-10-15 » : nom de famille (premier mot) de la personne absente + date de début. */
+  function nomFichier(n) { var nom = propre(n.absent_nom).split(' ')[0] || 'Agent'; return ("Note d'intérim " + nom.toUpperCase() + ' ' + n.du).replace(/[\\/:*?"<>|]/g, ' '); }
+  /** Même personne ? (mots du nom dans n'importe quel ordre, accents et casse indifférents). */
+  function memePersonne(a, b) { var k = function (s) { return sans(s).split(' ').filter(Boolean).sort().join(' '); }; return !!k(a) && k(a) === k(b); }
+  return { POSTES: POSTES, liste: liste, posteDe: posteDe, valider: valider, remplacements: remplacements, nomFichier: nomFichier, memePersonne: memePersonne, frDate: frDate };
+})();
+if (typeof module !== 'undefined') module.exports = NoteInterim;
+
+// ---------- passerelle ----------
+var NI_ENTETES_ = ['id', 'doc_id', 'pdf_id', 'nom', 'absent', 'interim', 'poste', 'du', 'au', 'cree_par_email', 'cree_par', 'cree_le'];
+function niFeuille_() { return cpmFeuille_('NotesInterim', NI_ENTETES_); }
+function niLignes_() {
+  var v = niFeuille_().getDataRange().getValues(), out = [];
+  for (var i = 1; i < v.length; i += 1) if (v[i][0]) out.push({ ligne: i + 1, id: String(v[i][0]), doc_id: String(v[i][1]), pdf_id: String(v[i][2]), nom: String(v[i][3]), absent: String(v[i][4]), interim: String(v[i][5]), poste: String(v[i][6]), du: String(v[i][7]), au: String(v[i][8]), cree_par_email: String(v[i][9]).toLowerCase(), cree_par: String(v[i][10]), cree_le: String(v[i][11]) });
+  return out;
+}
+function niUtilisateur_(req) {
+  var u = Auth.userFromToken(req.token); if (badgesPortee_(u) !== null) throw Object.assign(new Error('La note d\'intérim n\'est pas ouverte aux comptes prestataires'), { code: 'DROITS' });
+  var niveau = acces_(u).interim || 0; if (niveau < 1) throw Object.assign(new Error('Droits insuffisants'), { code: 'DROITS' });
+  return { u: u, niveau: niveau, nom: Annuaire.nomAffichable(u.nom, u.email) };
+}
+function niMienne_(c, n) { return n.cree_par_email === String(c.u.email).toLowerCase() || NoteInterim.memePersonne(n.absent, c.nom); }
+function niNote_(c, id) {
+  var n = niLignes_().filter(function (x) { return x.id === String(id || ''); })[0]; if (!n) throw new Error('Note introuvable');
+  if (c.niveau < 2 && !niMienne_(c, n)) throw Object.assign(new Error('Cette note ne fait pas partie de vos notes'), { code: 'DROITS' });
+  return n;
+}
+function niPublic_(n) { return { id: n.id, nom: n.nom, absent: n.absent, interim: n.interim, poste: n.poste, du: n.du, au: n.au, cree_par: n.cree_par, cree_le: n.cree_le }; }
+/** Dossier Drive « Notes d'intérim » (créé au besoin, identifiant gardé). */
+function niDossier_() {
+  var p = PropertiesService.getScriptProperties(), id = p.getProperty('NI_DOSSIER_ID');
+  if (id) { try { return DriveApp.getFolderById(id); } catch (e) { /* supprimé : on le recrée */ } }
+  var d = DriveApp.createFolder('Notes d\'intérim'); p.setProperty('NI_DOSSIER_ID', d.getId()); return d;
+}
+function niOptions_(req) {
+  var c = niUtilisateur_(req), us = Store.table('Utilisateurs').filter(function (x) { return String(x.actif) !== '0' && Droits.roleCanon(x.role) !== 'prestataire' && Droits.roleCanon(x.role) !== 'guest' && x.email; })
+    .map(function (x) { return { nom: Annuaire.nomAffichable(x.nom, x.email), fonction: String(x.fonction || ''), service: String(x.service || '') }; }).sort(function (a, b) { return a.nom.localeCompare(b.nom, 'fr'); });
+  var moi = { nom: c.nom, fonction: String(c.u.fonction || ''), service: String(c.u.service || '') };
+  return { niveau: c.niveau, moi: moi, poste_moi: NoteInterim.posteDe(moi.fonction + ' ' + moi.service), postes: NoteInterim.liste(), personnes: us, modele: !!parametre_('note_interim.modele_id') };
+}
+function niListe_(req) {
+  var c = niUtilisateur_(req);
+  return { niveau: c.niveau, notes: niLignes_().filter(function (n) { return c.niveau >= 2 || niMienne_(c, n); }).sort(function (a, b) { return b.cree_le.localeCompare(a.cree_le); }).slice(0, 200).map(niPublic_) };
+}
+function niGenerer_(req) {
+  var c = niUtilisateur_(req), v = NoteInterim.valider(req.note, Dates.today()); if (v.erreur) throw new Error(v.erreur);
+  var n = v.note; if (c.niveau < 2 && !NoteInterim.memePersonne(n.absent_nom, c.nom)) throw Object.assign(new Error('Vous ne pouvez établir que votre propre note d\'intérim (la personne qui part en congé, c\'est vous)'), { code: 'DROITS' });
+  var modele = parametre_('note_interim.modele_id'); if (!modele) throw new Error('Le modèle de la note n\'est pas encore chargé : le secrétariat doit coller son identifiant dans Paramètres › Réglages › Note d\'intérim.');
+  var lock = LockService.getScriptLock(); lock.waitLock(60000);
+  try {
+    var nom = NoteInterim.nomFichier(n), dossier = niDossier_(), copie = DriveApp.getFileById(modele).makeCopy(nom, dossier), doc = DocumentApp.openById(copie.getId()), rempl = NoteInterim.remplacements(n);
+    var parties = [doc.getBody(), doc.getFooter(), doc.getHeader()].filter(function (x) { return x; });
+    Object.keys(rempl).forEach(function (k) { var re = k.replace(/[{}]/g, '\\$&'), val = String(rempl[k]).replace(/\$/g, ''); parties.forEach(function (p) { p.replaceText(re, val); }); });
+    doc.saveAndClose();
+    var pdf = dossier.createFile(DriveApp.getFileById(copie.getId()).getAs('application/pdf').setName(nom + '.pdf'));
+    var id = Utilities.getUuid().slice(0, 12), sh = niFeuille_(), r = sh.getRange(sh.getLastRow() + 1, 1, 1, NI_ENTETES_.length); r.setNumberFormat('@');
+    r.setValues([[id, copie.getId(), pdf.getId(), nom, n.absent_nom, n.interim_nom, n.poste, n.du, n.au, String(c.u.email).toLowerCase(), c.nom, new Date().toISOString()]]);
+    Store.journal('note_interim', c.u.email, nom + ' → ' + n.interim_nom);
+    return { note: niPublic_({ id: id, nom: nom, absent: n.absent_nom, interim: n.interim_nom, poste: n.poste, du: n.du, au: n.au, cree_par: c.nom, cree_le: new Date().toISOString() }) };
+  } finally { lock.releaseLock(); }
+}
+/** Ouvre le document Google pour correction : par compte (éditeur ajouté) ou par lien, selon le réglage « Comment donner l'accès au document à modifier » de la prise en charge. */
+function niOuvrir_(req) {
+  var c = niUtilisateur_(req), n = niNote_(c, req.id), doc = DriveApp.getFileById(n.doc_id);
+  if (parametre_('pec.doc_acces') === 'lien') doc.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.EDIT);
+  else { try { doc.addEditor(String(c.u.email)); } catch (e) { throw new Error('Impossible de vous donner l\'accès en modification (adresse non Google ?). Le secrétariat peut choisir « toute personne ayant le lien » dans Paramètres.'); } }
+  Store.journal('note_interim_ouvrir', c.u.email, n.nom); return { url: doc.getUrl(), nom: n.nom };
+}
+/** PDF refait à partir du document au moment du clic (corrections comprises). */
+function niPdfFrais_(n) { return DriveApp.getFileById(n.doc_id).getAs('application/pdf').setName(n.nom + '.pdf'); }
+function niImprimer_(req) { var c = niUtilisateur_(req), n = niNote_(c, req.id); return { nom: n.nom, base64: Utilities.base64Encode(niPdfFrais_(n).getBytes()) }; }
+function niEnvoyer_(req) {
+  var c = niUtilisateur_(req), n = niNote_(c, req.id);
+  var env = diffusionEnvoyer_(c.u, { sujet: 'Note d\'intérim — ' + n.absent + ' → ' + n.interim, nom: n.nom, octets: niPdfFrais_(n).getBytes(), message: 'Note d\'intérim du ' + NoteInterim.frDate(n.du) + ' au ' + NoteInterim.frDate(n.au) + ' : ' + n.interim + ' assure l\'intérim de ' + n.absent + '.' }, { secretariat: true });
+  Store.journal('note_interim_envoi', c.u.email, n.nom); return { destinataires: env.destinataires };
+}
+function niSupprimer_(req) {
+  var c = niUtilisateur_(req), n = niNote_(c, req.id), lock = LockService.getScriptLock(); lock.waitLock(30000);
+  try { [n.doc_id, n.pdf_id].forEach(function (f) { try { DriveApp.getFileById(f).setTrashed(true); } catch (e) { /* déjà supprimé */ } }); niFeuille_().deleteRow(n.ligne); Store.journal('note_interim_suppr', c.u.email, n.nom); } finally { lock.releaseLock(); }
+  return { ok: true };
+}

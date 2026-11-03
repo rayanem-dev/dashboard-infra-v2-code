@@ -63,6 +63,19 @@ function ajouterModuleEpi() {
   CacheService.getScriptCache().removeAll(['TBL_Modules', 'TBL_DroitsRole']);
 }
 
+// Module « interim » (note d'intérim) : 1 = établir et gérer SES notes (la personne qui part en congé) · 2 = toutes les notes (secrétariat, chef de division). Prestataires et invités : jamais.
+var DROITS_INTERIM_ = [['agent', 'interim', 1], ['conducteur', 'interim', 1], ['dessinateur', 'interim', 1], ['chef_atelier', 'interim', 1], ['ingenieur', 'interim', 1], ['cadre_sup', 'interim', 1], ['ordonnateur', 'interim', 1], ['cpm', 'interim', 1], ['stagiaire', 'interim', 1],
+  ['chef_service', 'interim', 1], ['interim_chef_service', 'interim', 1], ['chef_division', 'interim', 2], ['secretariat', 'interim', 2]];
+/** Crée le module « interim » et ses droits par défaut s'ils n'existent pas (ne touche jamais aux réglages existants). */
+function ajouterModuleInterim() {
+  var db = SpreadsheetApp.openById(prop_('DB_ID')), mo = db.getSheetByName('Modules');
+  if (!mo.getDataRange().getValues().slice(1).some(function (l) { return String(l[0]).toLowerCase() === 'interim'; })) mo.appendRow(['interim', 'Note d\'intérim', '📝', 12, 1]);
+  var dr = db.getSheetByName('DroitsRole'), v = dr.getDataRange().getValues().slice(1);
+  var nouveaux = DROITS_INTERIM_.filter(function (r) { return !v.some(function (l) { return Droits.roleCanon(l[0]) === r[0] && String(l[1]).toLowerCase() === 'interim'; }); });
+  if (nouveaux.length) dr.getRange(dr.getLastRow() + 1, 1, nouveaux.length, 3).setValues(nouveaux);
+  CacheService.getScriptCache().removeAll(['TBL_Modules', 'TBL_DroitsRole']);
+}
+
 // Module « benchmark » : 1 = consulter · 2 = créer / modifier · 3 = supprimer. Rangs 0 à 8 de l'échelle des rôles (du secrétariat à l'ingénieur) ; le rôle « ingénieur » s'ouvre dans Privilèges.
 var DROITS_BENCHMARK_ = [['secretariat', 'benchmark', 3], ['chef_division', 'benchmark', 3], ['cadre_sup', 'benchmark', 2], ['chef_service', 'benchmark', 2], ['interim_chef_service', 'benchmark', 2],
   ['cpm', 'benchmark', 3], ['ordonnateur', 'benchmark', 1], ['chef_atelier', 'benchmark', 2], ['ingenieur', 'benchmark', 2]];
@@ -310,6 +323,7 @@ function preparerSimulation_() {
   if (typeof ajouterCarteBenchmark_ === 'function' && props.getProperty('SIMU_PRET') === '1') ajouterCarteBenchmark_();
   if (typeof ajouterCarteInventaire_ === 'function' && props.getProperty('SIMU_PRET') === '1') ajouterCarteInventaire_();
   if (typeof ajouterCarteEpi_ === 'function' && props.getProperty('SIMU_PRET') === '1') ajouterCarteEpi_();
+  if (typeof ajouterCarteInterim_ === 'function' && props.getProperty('SIMU_PRET') === '1') ajouterCarteInterim_();
   if (typeof masquerCarteStatsAvril_ === 'function' && props.getProperty('SIMU_PRET') === '1') masquerCarteStatsAvril_();
   if (typeof ajouterCarteParametres_ === 'function' && props.getProperty('SIMU_PRET') === '1') ajouterCarteParametres_();
   if (typeof migrerIconeBanchy_ === 'function' && props.getProperty('SIMU_PRET') === '1') migrerIconeBanchy_();

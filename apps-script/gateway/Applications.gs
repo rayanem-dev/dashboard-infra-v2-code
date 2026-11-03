@@ -189,6 +189,14 @@ var SEED_APPS = [
   1
  ],
  [
+  "interim",
+  "Note d'intérim",
+  "Établissez votre note d'intérim avant un congé : choisissez le poste, la personne qui assure l'intérim et les dates ; le code fonction et le format sont ceux des modèles de la division. Ensuite : modifier, imprimer, envoyer au secrétariat.",
+  "📝",
+  "note-interim.html",
+  1
+ ],
+ [
   "logistique",
   "Inventaire",
   "Position des articles de l'inventaire : importez le fichier global et la liste des écarts, corrigez les positions sans perdre l'ancienne (historique et annulation), fusionnez les positions écrites de deux façons, statistiques par position et export Excel.",
@@ -668,6 +676,14 @@ function ajouterCarteEpi_() {
     props.setProperty('CARTE_EPI_V1', '1');
     try { CacheService.getScriptCache().removeAll(['TBL_Applications', 'TBL_Modules', 'TBL_DroitsRole']); } catch (e) {}
   } catch (e) { /* on réessaiera à la requête suivante */ }
+}
+
+
+/** Une seule fois : crée le module « interim » (droits par défaut) et ajoute la carte « Note d'intérim ». */
+function ajouterCarteInterim_() {
+  var props = PropertiesService.getScriptProperties();
+  if (props.getProperty('CARTE_INTERIM_V1') === '1') return;
+  try { ajouterModuleInterim(); ajouterApplicationsManquantes(); props.setProperty('CARTE_INTERIM_V1', '1'); try { CacheService.getScriptCache().removeAll(['TBL_Applications', 'TBL_Modules', 'TBL_DroitsRole']); } catch (e) {} } catch (e) { /* on réessaiera à la requête suivante */ }
 }
 
 

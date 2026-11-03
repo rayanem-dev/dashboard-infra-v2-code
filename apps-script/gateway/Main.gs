@@ -193,6 +193,13 @@ function route_(req) {
     case 'admin_test_mail': return connexionsTestMail_(req);
     case 'annuaire_personnes': return annuairePersonnes_(req);
     case 'transport_telephone': return transportTelephone_(req);
+    case 'ni_options': return niOptions_(req);
+    case 'ni_liste': return niListe_(req);
+    case 'ni_generer': return niGenerer_(req);
+    case 'ni_ouvrir': return niOuvrir_(req);
+    case 'ni_imprimer': return niImprimer_(req);
+    case 'ni_envoyer': return niEnvoyer_(req);
+    case 'ni_supprimer': return niSupprimer_(req);
     case 'inv_exercices': return invExercicesLire_(req);
     case 'inv_lire': return invLire_(req);
     case 'inv_creer': return invCreer_(req);
