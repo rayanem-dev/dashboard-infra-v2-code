@@ -790,7 +790,7 @@ function consolideEnvoyerCore_(date, groupes, parEmail, personnes, toute, copies
   function rendu(donnees) {
     var m = Rapports.consolideMail(donnees, cons.version, meta, { photo: function (id) { return mm.plan.cid[id] ? 'cid:' + mm.plan.cid[id] : ''; }, lien: lien }), pieces = [], blobs = {};
     (donnees.chantiers || []).forEach(function (ch) { (ch.rapports || []).forEach(function (r) { (r.medias || []).forEach(function (x) { var k = mm.plan.cid[x.id]; if (k && mm.blobs[k]) blobs[k] = mm.blobs[k]; }); }); });
-    try { var mp = Rapports.consolideMail(donnees, cons.version, meta, { photo: function (id) { return mm.data[id] || ''; }, lien: lien });
+    try { var mp = Rapports.consolideMail(donnees, cons.version, meta, { photo: function (id) { return mm.data[id] || ''; }, lien: lien, pdf: true });
       pieces.push(Utilities.newBlob('<html><head><meta charset="utf-8"></head><body>' + mp.html + '</body></html>', 'text/html', 'consolide.html').getAs('application/pdf').setName('Rapport-consolide-' + date + '.pdf')); } catch (e) { /* le corps du message contient déjà tout le détail */ }
     return { m: m, pieces: pieces, blobs: blobs };
   }

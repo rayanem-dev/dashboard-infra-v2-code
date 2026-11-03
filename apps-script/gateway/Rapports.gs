@@ -288,7 +288,9 @@ var Rapports = (function () {
     if (s.inventaire && s.inventaire.total) {   // point de situation de l'inventaire (exercice en cours, non clôturé) au nom du responsable de l'opération
       var iv = s.inventaire, pc = Math.max(0, Math.min(100, Number(iv.pct) || 0));
       h += '<div style="border:1px solid #999;margin:0 0 10px;font-size:12.5px"><div style="background:#FFE9D2;padding:4px 8px;font-weight:bold">📦 Point de situation — Inventaire ' + esc(iv.annee) + ' (opération en cours)</div>' +
-        '<div style="padding:6px 9px"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border:1px solid #bbb;height:12px"><tr><td width="' + pc + '%" style="background:#2E9E5B;height:12px;font-size:1px">&nbsp;</td><td style="background:#eee;font-size:1px">&nbsp;</td></tr></table>' +
+        '<div style="padding:6px 9px">' + (opts && opts.pdf
+          ? '<div style="font-size:13px;line-height:14px;letter-spacing:1px"><span style="color:#2E9E5B">' + new Array(Math.round(pc / 5) + 1).join('■') + '</span><span style="color:#bbb">' + new Array(20 - Math.round(pc / 5) + 1).join('□') + '</span></div>'   // le convertisseur PDF ignore les fonds de cellule : barre faite de caractères colorés
+          : '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border:1px solid #bbb;height:12px"><tr><td width="' + pc + '%" bgcolor="#2E9E5B" height="12" style="background:#2E9E5B;height:12px;font-size:1px">&nbsp;</td><td bgcolor="#eeeeee" style="background:#eee;font-size:1px">&nbsp;</td></tr></table>') +
         '<div style="margin-top:4px"><b>' + iv.trouves + '</b> article(s) retrouvé(s) sur <b>' + iv.total + '</b> (<b>' + String(pc).replace('.', ',') + ' %</b>) · <b>' + iv.restants + '</b> restant(s) à retrouver · <b>' + (iv.ce_jour || 0) + '</b> retrouvé(s) ce jour</div>' +
         (iv.responsable ? '<div style="font-size:11px;color:#333;margin-top:3px">Responsable de l\'opération : <b>' + esc(iv.responsable) + '</b>, coordinateur principal</div>' : '') + '</div></div>';
     }

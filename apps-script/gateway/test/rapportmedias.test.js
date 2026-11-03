@@ -58,3 +58,9 @@ test('consolidé : encadré « Point de situation — Inventaire » seulement si
   assert.ok(/Point de situation — Inventaire 2026/.test(avec) && /Fekhar Abdelmadjid/.test(avec) && /25 %/.test(avec) && /<b>3<\/b> retrouvé/.test(avec));
   assert.ok(!/Point de situation/.test(Rapports.consolideMail({ date: '2026-11-02', chantiers: ch }, 1, {}).html));
 });
+test('consolidé PDF : la jauge de l\'inventaire est faite de caractères colorés (le convertisseur PDF ignore les fonds), le message garde la barre graphique', () => {
+  const ch = [{ id: 'a', nom: 'A', service: 'S', effectif: 1, rapports: [{ id: 'r', effectif: 1, auteur_nom: 'X', travaux: 't' }] }], s = { date: '2026-11-02', chantiers: ch, inventaire: { annee: '2026', total: 154, trouves: 8, restants: 146, pct: 5.2, ce_jour: 8, responsable: 'F' } };
+  const pdf = Rapports.consolideMail(s, 1, {}, { pdf: true }).html, mail = Rapports.consolideMail(s, 1, {}).html;
+  assert.ok(/■/.test(pdf) && /□/.test(pdf) && !/bgcolor="#2E9E5B"/.test(pdf));
+  assert.ok(/bgcolor="#2E9E5B"/.test(mail) && !/■/.test(mail));
+});
