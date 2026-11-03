@@ -301,7 +301,14 @@ var Rapports = (function () {
         (sc.pec.entreprises || []).forEach(function (e) { lignesSc += L(e.nom, '<b>' + e.demandes + '</b> <span style="color:#555">(' + e.personnes + ' personne' + (e.personnes > 1 ? 's' : '') + ')</span>', true); });
       }
       if (sc.autorisations) lignesSc += L('Autorisations d\'accès et macarons', '<b>' + sc.autorisations.demandes + '</b> demande(s) · <b>' + sc.autorisations.vehicules + '</b> véhicule(s)');
-      if (sc.recus) lignesSc += L('Documents reçus au secrétariat', '<b>' + sc.recus.total + '</b> (prestataires : ' + sc.recus.prestataires + ' · division : ' + sc.recus.division + ')' + (sc.recus.total ? ' — prises en charge ' + sc.recus.pec + ' · autorisations ' + sc.recus.autorisations + ' · macarons ' + sc.recus.macarons + (sc.recus.autres ? ' · autres ' + sc.recus.autres : '') : ''));
+      if (sc.recus) {
+        var TY = { pec: ['prise en charge', 'prises en charge'], autorisations: ['autorisation', 'autorisations'], macarons: ['macaron', 'macarons'], autres: ['autre document', 'autres documents'] }, rcv = sc.recus;
+        lignesSc += L('Documents reçus au secrétariat', '<b>' + rcv.total + '</b> (prestataires : ' + rcv.prestataires + ' · division : ' + rcv.division + ')');
+        (rcv.liste || []).forEach(function (x) {
+          var det = x.docs.map(function (d) { var ent = d.entreprise && esc(d.entreprise).toLowerCase() !== esc(x.nom).toLowerCase() && !(x.prestataire && esc(x.detail).toLowerCase() === esc(d.entreprise).toLowerCase()) ? ' <span style="color:#555">(' + esc(d.entreprise) + ')</span>' : ''; return d.n + ' ' + TY[d.type][d.n > 1 ? 1 : 0] + ent; }).join(' · ');
+          lignesSc += L(x.nom + ' — ' + (x.prestataire ? 'prestataire' + (x.detail && x.detail !== 'prestataire' ? ' ' + x.detail : '') : x.detail), det, true);
+        });
+      }
       if (lignesSc) h += '<div style="border:1px solid #999;margin:0 0 10px;font-size:12.5px"><div style="background:#E6EEF8;padding:4px 8px;font-weight:bold">🗂️ Activité du secrétariat — aujourd\'hui</div><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="font-size:12.5px">' + lignesSc + '</table></div>';
     }
     var parService = {}, ordre = [];

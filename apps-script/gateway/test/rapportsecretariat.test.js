@@ -15,7 +15,8 @@ const envois = [
   { date: '2026-11-03', action: 'diffusion', email: 'agent@x.dz', detail: 'Note d\'intérim — A → B → sec-infra.rns@sonatrach.dz' },
   { date: '2026-11-03', action: 'diffusion', email: 'agent@x.dz', detail: 'Document → chef@x.dz' },
   { date: '2026-11-02', action: 'diffusion', email: 'agent@x.dz', detail: 'Prise en charge — PEC_V.pdf → sec-infra.rns@sonatrach.dz' }, { date: '2026-11-03', action: 'connexion', email: 'a', detail: 'sec-infra.rns@sonatrach.dz' }];
-const o = { boites: ['sec-infra.rns@sonatrach.dz'], estPrestataire: e => e === 'presta@x.dz', lignes: { pec: true, autorisations: true, recus: true } };
+const comptes = { 'presta@x.dz': { nom: 'Mehenni Ali', service: '', prestataire: true, entreprise: 'ETS RADJAA LOCATION' }, 'agent@x.dz': { nom: 'BENALI Karim', service: 'Division', prestataire: false, entreprise: '' } };
+const o = { boites: ['sec-infra.rns@sonatrach.dz'], estPrestataire: e => e === 'presta@x.dz', identifier: e => comptes[e] || { nom: e, service: '', prestataire: false, entreprise: '' }, lignes: { pec: true, autorisations: true, recus: true } };
 
 test('prises en charge du jour : demandes, personnes, une ligne par entreprise (la plus active d\'abord)', () => {
   const r = S.calculer(pec, envois, '2026-11-03', o).pec;
@@ -26,7 +27,8 @@ test('autorisations du jour : demandes et véhicules distincts', () => {
   assert.deepStrictEqual(S.calculer(pec, envois, '2026-11-03', o).autorisations, { demandes: 2, vehicules: 2 });
 });
 test('documents reçus : seulement les envois au secrétariat du jour, prestataires / division, par type', () => {
-  assert.deepStrictEqual(S.calculer(pec, envois, '2026-11-03', o).recus, { total: 3, prestataires: 1, division: 2, pec: 1, autorisations: 1, macarons: 0, autres: 1 });
+  const r = S.calculer(pec, envois, '2026-11-03', o).recus; delete r.liste;
+  assert.deepStrictEqual(r, { total: 3, prestataires: 1, division: 2, pec: 1, autorisations: 1, macarons: 0, autres: 1 });
 });
 test('toujours calculé, même à zéro ; une ligne coupée n\'est pas calculée', () => {
   const z = S.calculer([E], [], '2026-11-03', o); assert.deepStrictEqual([z.pec.total, z.autorisations.demandes, z.recus.total], [0, 0, 0]);
@@ -38,4 +40,14 @@ test('rendu : l\'encadré n\'existe que dans le consolidé du secrétariat', () 
   assert.ok(/Activité du secrétariat/.test(avec) && /ETS RADJAA LOCATION/.test(avec) && /<b>2<\/b> demande\(s\) · <b>2<\/b> véhicule\(s\)/.test(avec) && /Documents reçus au secrétariat/.test(avec));
   assert.ok(!/Activité du secrétariat/.test(sans));
   assert.ok(/<b>0<\/b> au total/.test(Rapports.consolideMail({ date: '2026-11-03', chantiers: ch, secretariat: S.calculer([E], [], '2026-11-03', o) }, 1, {}).html));
+});
+
+test('documents reçus : qui a envoyé (nom, entreprise ou service) et pour quelle entreprise', () => {
+  const lst = S.calculer(pec, envois, '2026-11-03', o).recus.liste;
+  assert.deepStrictEqual(lst.map(x => [x.nom, x.prestataire, x.detail, x.n]), [['BENALI Karim', false, 'Division', 2], ['Mehenni Ali', true, 'ETS RADJAA LOCATION', 1]]);
+  assert.deepStrictEqual(lst[1].docs, [{ type: 'pec', entreprise: 'RADJAA', n: 1 }]);
+  const env2 = [{ date: '2026-11-03', action: 'diffusion', email: 'agent@x.dz', detail: 'Prise en charge — PEC_ETS_RADJAA_LOCATION_03-11-2026.pdf → sec-infra.rns@sonatrach.dz' }, { date: '2026-11-03', action: 'diffusion', email: 'agent@x.dz', detail: 'Prise en charge — Autorisation_EURL_CFCE_03-11-2026_01307-316-30.pdf → sec-infra.rns@sonatrach.dz' }];
+  const l2 = S.calculer([E], env2, '2026-11-03', o).recus.liste; assert.deepStrictEqual(l2[0].docs.map(d => [d.type, d.entreprise]), [['pec', 'ETS RADJAA LOCATION'], ['autorisations', 'EURL CFCE']]);
+  const h = Rapports.consolideMail({ date: '2026-11-03', chantiers: [{ id: 'a', nom: 'A', service: 'S', effectif: 1, rapports: [{ id: 'r', effectif: 1, auteur_nom: 'X', travaux: 't' }] }], secretariat: S.calculer([E], env2, '2026-11-03', o) }, 1, {}).html;
+  assert.ok(/BENALI Karim — Division/.test(h) && /1 prise en charge <span[^>]*>\(ETS RADJAA LOCATION\)/.test(h) && /1 autorisation <span[^>]*>\(EURL CFCE\)/.test(h));
 });
