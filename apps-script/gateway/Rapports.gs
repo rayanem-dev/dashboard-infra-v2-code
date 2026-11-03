@@ -294,6 +294,16 @@ var Rapports = (function () {
         '<div style="margin-top:4px"><b>' + iv.trouves + '</b> article(s) retrouvé(s) sur <b>' + iv.total + '</b> (<b>' + String(pc).replace('.', ',') + ' %</b>) · <b>' + iv.restants + '</b> restant(s) à retrouver · <b>' + (iv.ce_jour || 0) + '</b> retrouvé(s) ce jour</div>' +
         (iv.responsable ? '<div style="font-size:11px;color:#333;margin-top:3px">Responsable de l\'opération : <b>' + esc(iv.responsable) + '</b>, coordinateur principal</div>' : '') + '</div></div>';
     }
+    if (s.secretariat) {   // encadré « Activité du secrétariat » : ajouté seulement à l'envoi destiné au secrétariat
+      var sc = s.secretariat, L = function (t, v, ind) { return '<tr><td style="padding:3px 9px;border-bottom:1px solid #ddd;width:44%">' + (ind ? '&nbsp;&nbsp;↳ ' : '') + esc(t) + '</td><td style="padding:3px 9px;border-bottom:1px solid #ddd">' + v + '</td></tr>'; }, lignesSc = '';
+      if (sc.pec) {
+        lignesSc += L('Prises en charge établies', '<b>' + sc.pec.total + '</b> au total' + (sc.pec.total ? ' · <b>' + sc.pec.personnes + '</b> personne(s)' : ''));
+        (sc.pec.entreprises || []).forEach(function (e) { lignesSc += L(e.nom, '<b>' + e.demandes + '</b> <span style="color:#555">(' + e.personnes + ' personne' + (e.personnes > 1 ? 's' : '') + ')</span>', true); });
+      }
+      if (sc.autorisations) lignesSc += L('Autorisations d\'accès et macarons', '<b>' + sc.autorisations.demandes + '</b> demande(s) · <b>' + sc.autorisations.vehicules + '</b> véhicule(s)');
+      if (sc.recus) lignesSc += L('Documents reçus au secrétariat', '<b>' + sc.recus.total + '</b> (prestataires : ' + sc.recus.prestataires + ' · division : ' + sc.recus.division + ')' + (sc.recus.total ? ' — prises en charge ' + sc.recus.pec + ' · autorisations ' + sc.recus.autorisations + ' · macarons ' + sc.recus.macarons + (sc.recus.autres ? ' · autres ' + sc.recus.autres : '') : ''));
+      if (lignesSc) h += '<div style="border:1px solid #999;margin:0 0 10px;font-size:12.5px"><div style="background:#E6EEF8;padding:4px 8px;font-weight:bold">🗂️ Activité du secrétariat — aujourd\'hui</div><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="font-size:12.5px">' + lignesSc + '</table></div>';
+    }
     var parService = {}, ordre = [];
     avec.forEach(function (c) { var k = c.service || 'Sans service'; if (!parService[k]) { parService[k] = []; ordre.push(k); } parService[k].push(c); });
     ordre.forEach(function (k) {

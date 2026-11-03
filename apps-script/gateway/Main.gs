@@ -802,10 +802,14 @@ function consolideEnvoyerCore_(date, groupes, parEmail, personnes, toute, copies
     return { m: m, pieces: pieces, blobs: blobs };
   }
   if (dest.length) {
-    var tout = rendu(cons.donnees);
+    // Encadré « Activité du secrétariat » : seulement pour les boîtes du secrétariat (envoi séparé) ; tous les autres reçoivent le consolidé sans cet encadré
+    var activite = typeof secretariatActivite_ === 'function' ? secretariatActivite_(date) : null, boitesSec = parametreAdresses_('rapports.boites_secretariat').map(function (b) { return String(b.email).toLowerCase(); });
+    var destSec = activite ? dest.filter(function (e) { return boitesSec.indexOf(String(e).toLowerCase()) >= 0; }) : [], destAutres = dest.filter(function (e) { return destSec.indexOf(e) < 0; });
+    if (destSec.length) { var avecSec = rendu(Object.assign({}, cons.donnees, { secretariat: activite })); MailApp.sendEmail({ to: destSec.join(','), name: 'Division Infrastructure RNS', subject: avecSec.m.sujet, htmlBody: avecSec.m.html, inlineImages: avecSec.blobs, attachments: avecSec.pieces }); }
+    var tout = destAutres.length ? rendu(cons.donnees) : null;
     if (toute) {   // toute la division : envoi par paquets de 50 en copie cachée (les adresses ne sont pas exposées entre destinataires)
-      for (var k = 0; k < dest.length; k += 50) MailApp.sendEmail({ to: parEmail, bcc: dest.slice(k, k + 50).join(','), name: 'Division Infrastructure RNS', subject: tout.m.sujet, htmlBody: tout.m.html, inlineImages: tout.blobs, attachments: tout.pieces });
-    } else MailApp.sendEmail({ to: dest.join(','), name: 'Division Infrastructure RNS', subject: tout.m.sujet, htmlBody: tout.m.html, inlineImages: tout.blobs, attachments: tout.pieces });
+      for (var k = 0; k < destAutres.length; k += 50) MailApp.sendEmail({ to: parEmail, bcc: destAutres.slice(k, k + 50).join(','), name: 'Division Infrastructure RNS', subject: tout.m.sujet, htmlBody: tout.m.html, inlineImages: tout.blobs, attachments: tout.pieces });
+    } else if (destAutres.length) MailApp.sendEmail({ to: destAutres.join(','), name: 'Division Infrastructure RNS', subject: tout.m.sujet, htmlBody: tout.m.html, inlineImages: tout.blobs, attachments: tout.pieces });
     Store.journal('consolide_envoye', parEmail, date + ' v' + cons.version + ' → ' + dest.length + ' destinataire(s)' + (toute ? ' [TOUTE LA DIVISION]' : ''));
   }
   var nbCopies = 0;
