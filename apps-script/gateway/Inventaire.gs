@@ -246,11 +246,21 @@ function invInjecter_(req) {
 }
 
 /** Point de situation de l'exercice en cours (le plus récent encore ouvert) pour le rapport journalier consolidé ; null si aucun exercice ouvert, sans article, ou option coupée. Ne bloque jamais le consolidé. */
-function invSituation_(date) {
+function invSituation_(date, option) {
   try {
-    if (!optionActive_('inventaire.rapport')) return null;
+    if (!optionActive_(option || 'inventaire.rapport')) return null;
     var ouverts = invExercices_().filter(function (e) { return e.statut === 'ouvert'; }).sort(function (a, b) { return b.annee.localeCompare(a.annee); }); if (!ouverts.length) return null;
     var annee = ouverts[0].annee, etat = invEtat_(annee), r = Inventaire.situation(etat.articles, etat.historique, annee, date);
     if (!r.total) return null; r.responsable = parametre_('inventaire.responsable'); return r;
+  } catch (e) { return null; }
+}
+
+/** Point de situation affiché sur l'accueil du portail pour TOUS les comptes (hors prestataires) tant qu'un exercice est ouvert : apparaît tout seul à l'ouverture d'un exercice, disparaît à sa clôture. Option « inventaire.accueil » dans Paramètres. Gardé 90 s en cache. */
+function invSituationAccueil_(u) {
+  try {
+    if (badgesPortee_(u) !== null) return null;
+    var cache = CacheService.getScriptCache(), j = Dates.today(), k = 'INV_SIT_ACC_' + j, c = cache.get(k);
+    if (c !== null && c !== undefined) return c === '0' ? null : JSON.parse(c);
+    var r = invSituation_(j, 'inventaire.accueil'); cache.put(k, r ? JSON.stringify(r) : '0', 90); return r;
   } catch (e) { return null; }
 }
