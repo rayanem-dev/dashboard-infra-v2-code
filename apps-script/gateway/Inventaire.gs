@@ -67,10 +67,19 @@ var Inventaire = (function () {
   }
   /** Point de situation d'un exercice : articles à retrouver (non trouvés + déjà retrouvés), retrouvés, restants, % et retrouvés ce jour (date AAAA-MM-JJ). */
   function situation(articles, histo, annee, date) {
-    var ret = {}, ceJour = 0;
-    (histo || []).forEach(function (h) { if (h && h.source === 'Article retrouvé' && !h.annule) { ret[invCle(h.inv)] = 1; if (String(h.date || '').slice(0, 10) === date) ceJour += 1; } });
+    var ret = {}, global = {}, ceJour = 0;
+    (histo || []).forEach(function (h) {
+      if (!h) return;
+      if (h.source === 'Article retrouvé' && !h.annule) { ret[invCle(h.inv)] = 1; if (String(h.date || '').slice(0, 10) === date) ceJour += 1; }
+      else if (/^Import positions/i.test(String(h.source || '')) && h.motif === 'Article créé') global[invCle(h.inv)] = 1;   // article venu du fichier global, jamais dans la liste des écarts
+    });
+    // Un article de l'exercice est « à retrouver » tant qu'il porte « non trouvé AAAA » ; une fois ce statut levé (même à la MÊME position, sans ligne d'historique) il est trouvé.
+    // Seuls les articles arrivés par un import du fichier global (jamais marqués non trouvés) restent en dehors du décompte.
     var total = 0, trouves = 0;
-    Object.keys(articles || {}).forEach(function (k) { var nt = articles[k].nonTrouve && articles[k].nonTrouve[annee]; if (nt) total += 1; else if (ret[invCle(articles[k].inv)]) { total += 1; trouves += 1; } });
+    Object.keys(articles || {}).forEach(function (k) {
+      var a = articles[k], c = invCle(a.inv), nt = a.nonTrouve && a.nonTrouve[annee];
+      if (nt) total += 1; else if (ret[c] || !global[c]) { total += 1; trouves += 1; }
+    });
     return { annee: annee, total: total, trouves: trouves, restants: total - trouves, pct: total ? Math.round(1000 * trouves / total) / 10 : 0, ce_jour: ceJour };
   }
   return { situation: situation, estAdmin: estAdmin, verifierSaisie: verifierSaisie, reperer: reperer, planInjection: planInjection, invCle: invCle };

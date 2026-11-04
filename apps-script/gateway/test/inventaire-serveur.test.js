@@ -39,3 +39,8 @@ test('point de situation : retrouvés / total / restants / % / retrouvés ce jou
   assert.deepStrictEqual(I.situation(arts, histo, '2026', '2026-11-02'), { annee: '2026', total: 4, trouves: 2, restants: 2, pct: 50, ce_jour: 1 });
   assert.strictEqual(I.situation({}, [], '2026', '2026-11-02').total, 0);
 });
+test('point de situation : un article trouvé à la MÊME position (statut levé, sans historique) compte comme trouvé ; un article du fichier global jamais marqué non trouvé n\'entre pas dans le décompte', () => {
+  const arts = { A: { inv: 'A', nonTrouve: { 2026: true } }, B: { inv: 'B', nonTrouve: {} }, G: { inv: 'G', nonTrouve: {} }, H: { inv: 'H', nonTrouve: {} } };
+  const histo = [{ inv: 'G', source: 'Import positions', motif: 'Article créé', date: '2026-10-28' }, { inv: 'H', source: 'Import positions', motif: 'Article créé', date: '2026-10-28' }, { inv: 'H', source: 'Article retrouvé', date: '2026-11-03T08:00:00Z' }];
+  assert.deepStrictEqual(I.situation(arts, histo, '2026', '2026-11-03'), { annee: '2026', total: 3, trouves: 2, restants: 1, pct: 66.7, ce_jour: 1 });
+});

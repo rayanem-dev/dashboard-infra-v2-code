@@ -93,3 +93,11 @@ test('exports : inventaire avec ancienne position et date, historique, positions
   const l = t.inventaire.find(x => x[0] === 'RR2'); assert.equal(l[6], 'HANGAR 4'); assert.equal(l[7], 'ATELIER N°1 TRAVAUX NEUFS BASE DE VIE'); assert.equal(l[8], '2026-11-02');
   assert.equal(t.historique.length, 1 + 7); assert.ok(t.positions.length > 1);
 });
+
+test('trouvé à la même position : le statut « non trouvé » est levé ET une ligne d\'historique « Article retrouvé » est gardée (sans ancienne position)', () => {
+  const M = require('../../../js/inventaire-moteur.js');
+  let e = M.nouvelEtat(); e = M.appliquerImport(e, [{ inv: 'X1', designation: 'PC', position: 'Bureau 1' }], {}, { mode: 'ecarts', annee: 2026, date: '2026-11-01T08:00:00Z' }).etat;
+  const n0 = e.historique.length; e = M.marquerTrouve(e, 'X1', 'Bureau 1', 2026, '2026-11-03T08:00:00Z');
+  const h = e.historique.slice(n0); assert.strictEqual(h.length, 1); assert.strictEqual(h[0].source, 'Article retrouvé'); assert.strictEqual(h[0].de, ''); assert.strictEqual(h[0].vers, 'Bureau 1');
+  assert.deepStrictEqual(e.articles.X1.nonTrouve, {});
+});
