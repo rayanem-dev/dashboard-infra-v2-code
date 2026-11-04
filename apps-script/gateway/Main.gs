@@ -776,7 +776,7 @@ function consolideGenererCore_(date, parNom, parEmail) {
     return { consolide: consolideDe_({ date: date, version: version, genere_par: ligne[2], genere_le: maintenant, nb_chantiers: ligne[4], nb_rapports: nbR, p1: p[0], p2: p[1], p3: p[2], p4: p[3] }), remplace: !!ex };
   } finally { lock.releaseLock(); }
 }
-var CONSOLIDE_GROUPES_ = ['secretariat', 'chef_service', 'chef_division'];
+var CONSOLIDE_GROUPES_ = ['secretariat', 'chef_service', 'chef_division', 'chef_atelier'];
 function groupesNettoyes_(g) { var o = {}; CONSOLIDE_GROUPES_.forEach(function (k) { o[k] = !!(g && (g[k] === true || g[k] === 'true' || g[k] === 1)); }); return o; }
 /** Génération, aperçu, envoi et réglage automatique du consolidé : réservés au rôle secrétariat (décision du propriétaire). */
 function niveauConsolide_(u) {
@@ -818,14 +818,16 @@ function consolideEnvoyerCore_(date, groupes, parEmail, personnes, toute, copies
   var nbCopies = 0;
   if (copiesActives) {
     try {
-      var groupesCopie = Rapports.copiesAgents(cons.donnees, Store.table('Utilisateurs'), visavisCarte_(), dest), total = groupesCopie.reduce(function (n, g) { return n + g.emails.length; }, 0);
-      if (total && MailApp.getRemainingDailyQuota() < total) { Store.journal('consolide_copies_echec', parEmail, 'quota d\'e-mails insuffisant (' + total + ' copies)'); }
-      else groupesCopie.forEach(function (g) {
+      var groupesCopie = Rapports.copiesAgents(cons.donnees, Store.table('Utilisateurs'), visavisCarte_(), dest), total = groupesCopie.reduce(function (n, g) { return n + g.emails.length; }, 0), manque = 0;
+      groupesCopie.forEach(function (g) {
+        var restant = MailApp.getRemainingDailyQuota() - 3;   // on garde une petite réserve pour les envois manuels
+        var cibles = g.emails.slice(0, Math.max(0, restant)); manque += g.emails.length - cibles.length; if (!cibles.length) return;
         var sub = { date: cons.donnees.date, chantiers: cons.donnees.chantiers.filter(function (ch) { return g.chantiers.indexOf(ch.id) >= 0; }) }, r = rendu(sub);
-        g.emails.forEach(function (a) { MailApp.sendEmail({ to: a, name: 'Division Infrastructure RNS', subject: 'Copie de votre rapport — ' + r.m.sujet.replace(/^Rapport journalier consolidé — /, ''), htmlBody: r.m.html, inlineImages: r.blobs, attachments: r.pieces }); nbCopies += 1; });
+        for (var k = 0; k < cibles.length; k += 40) { MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(), bcc: cibles.slice(k, k + 40).join(','), name: 'Division Infrastructure RNS', subject: 'Votre rapport journalier — ' + r.m.sujet.replace(/^Rapport journalier consolidé — /, ''), htmlBody: r.m.html, inlineImages: r.blobs, attachments: r.pieces }); nbCopies += Math.min(40, cibles.length - k); }
       });
+      if (manque) Store.journal('consolide_copies_echec', parEmail, 'quota d\'e-mails insuffisant : ' + manque + ' copie(s) sur ' + total + ' non envoyée(s)');
     } catch (e) { Store.journal('consolide_copies_echec', parEmail, e.message); }
-    if (nbCopies) Store.journal('consolide_copies', parEmail, date + ' → ' + nbCopies + ' copie(s) aux agents et à leurs vis-à-vis');
+    if (nbCopies) Store.journal('consolide_copies', parEmail, date + ' → ' + nbCopies + ' copie(s) : rapport de leur service (ou de ce qu\'ils ont écrit)');
   }
   return { destinataires: dest.length, copies: nbCopies, version: cons.version };
 }
@@ -840,6 +842,7 @@ function personnesNettoyees_(l) { var o = [], vus = {}; (Array.isArray(l) ? l : 
 /** Boîtes des groupes cochés + personnes cochées (seulement celles qui sont bien dans la liste des comptes proposés : jamais une adresse libre). */
 function consoDestinatairesTous_(groupes, personnes, toute) {
   var out = Rapports.boitesDestinataires(groupes, boitesParametrees_()), vus = {}; out.forEach(function (b) { vus[b.email] = 1; });
+  if (groupes && groupes.chef_atelier) Rapports.destinatairesDetail(Store.table('Utilisateurs'), { chef_atelier: true }).forEach(function (d) { if (!vus[d.email]) { vus[d.email] = 1; out.push({ nom: Annuaire.nomAffichable(d.nom, d.email), email: d.email, role: 'chef_atelier', libelle: 'Chef d\'atelier' }); } });
   if (toute) Rapports.tousLesComptes(Store.table('Utilisateurs')).forEach(function (d) { if (!vus[d.email]) { vus[d.email] = 1; out.push({ nom: Annuaire.nomAffichable(d.nom, d.email), email: d.email, role: d.role, libelle: d.role + (d.service ? ', ' + d.service : '') }); } });
   var voulues = personnesNettoyees_(personnes);
   if (voulues.length) consoPersonnesListe_().forEach(function (p) { if (voulues.indexOf(p.email) >= 0 && !vus[p.email]) { vus[p.email] = 1; out.push({ nom: p.nom, email: p.email, role: p.role, libelle: p.role }); } });

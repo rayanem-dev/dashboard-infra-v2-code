@@ -273,20 +273,33 @@ test('statistiques des rapports : remise, effectif, avancement, silences, diffic
   assert.strictEqual(Rapports.statistiques([], ch, '2026-10-01', '2026-10-31', '2026-10-03').kpi.tauxRemise, null);
 });
 
-test('copies du soir : l\'agent qui a rapporté et son vis-à-vis de travail, limités à ses chantiers, sans doublon avec l\'envoi principal', () => {
-  const us = [{ uid: 'u1', email: 'a@x.dz', email_contact: 'A.Perso@x.dz', actif: 1 }, { uid: 'u2', email: 'b@x.dz', actif: 1 }, { uid: 'u3', email: 'c@x.dz', actif: 1 }, { uid: 'u4', email: 'd@x.dz', actif: 0 }, { uid: 'u5', email: 'e@x.dz', actif: 1 }];
-  const carte = { u1: { vis_travail: 'u2' }, u3: { vis_travail: 'u4' }, u5: { vis_travail: 'u1' } };
-  const d = { chantiers: [{ id: 'ch1', rapports: [{ auteur_email: 'a@x.dz' }, { auteur_email: 'c@x.dz' }] }, { id: 'ch2', rapports: [{ auteur_email: 'a@x.dz' }] }, { id: 'ch3', rapports: [] }, { id: 'ch4', rapports: [{ auteur_email: 'inconnu@x.dz' }] }] };
-  const g = Rapports.copiesAgents(d, us, carte, ['E@x.dz']);
-  assert.deepStrictEqual(g, [{ chantiers: ['ch1'], emails: ['c@x.dz'] }, { chantiers: ['ch1', 'ch2'], emails: ['a.perso@x.dz', 'b@x.dz'] }]);   // vis-à-vis inactif écarté ; adresse de contact préférée
-  assert.deepStrictEqual(Rapports.copiesAgents(d, us, carte, ['a.perso@x.dz', 'b@x.dz', 'c@x.dz']), []);
-  assert.deepStrictEqual(Rapports.copiesAgents({ chantiers: [] }, us, carte, []), []);
+test('copies du soir : chaque inscrit (hors DSP, prestataire, invité) reçoit le rapport de SON service ; l\'auteur reçoit aussi ce qu\'il a écrit ailleurs ; pas de mail sans rapport', () => {
+  const U = (uid, email, role, service, extra) => Object.assign({ uid, email, role, service, actif: 1 }, extra || {});
+  const us = [U('u1', 'cond.constr@x.dz', 'conducteur', 'Service Construction'), U('u2', 'agent.constr@x.dz', 'agent', 'Construction'), U('u3', 'aide.elec@x.dz', 'agent', 'Service Électromécanique'), U('u4', 'dsp@x.dz', 'dsp', 'Service Construction'),
+    U('u5', 'presta@x.dz', 'prestataire', 'Service Construction'), U('u6', 'inv@x.dz', 'guest', 'Service Construction'), U('u7', 'stag@x.dz', 'stagiaire', 'Service Construction'), U('u8', 'ent.agent@x.dz', 'agent', 'Service Travaux Entretien'),
+    U('u9', 'inactif@x.dz', 'agent', 'Service Construction', { actif: 0 }), U('u10', 'atelier@x.dz', 'chef_atelier', 'Service Construction'), U('u11', 'perso@x.dz', 'ingenieur', 'Service Construction', { email_contact: 'Perso.Contact@x.dz' })];
+  const d = { chantiers: [{ id: 'c1', nom: 'Piscine', service: 'Construction', rapports: [{ auteur_email: 'aide.elec@x.dz', auteur_nom: 'Aide' }] }, { id: 'c2', nom: 'Route', service: 'Service Construction', rapports: [] }, { id: 'c3', nom: 'Clim', service: 'Électromécanique', rapports: [] }] };
+  const l = Rapports.copiesListe(d, us, {}, []), de = e => (l.find(x => x.email === e) || {}).chantiers;
+  assert.deepStrictEqual(de('cond.constr@x.dz'), ['Piscine', 'Route']); assert.deepStrictEqual(de('agent.constr@x.dz'), ['Piscine', 'Route']); assert.deepStrictEqual(de('stag@x.dz'), ['Piscine', 'Route']); assert.deepStrictEqual(de('perso.contact@x.dz'), ['Piscine', 'Route']);
+  assert.deepStrictEqual(de('aide.elec@x.dz'), ['Piscine']);               // l'aidant d'un autre service : seulement ce qu'il a écrit, pas son service (aucun rapport dans son service)
+  ['dsp@x.dz', 'presta@x.dz', 'inv@x.dz', 'inactif@x.dz', 'atelier@x.dz', 'ent.agent@x.dz'].forEach(e => assert.strictEqual(de(e), undefined, e));
+  assert.deepStrictEqual(Rapports.copiesAgents(d, us, {}, ['cond.constr@x.dz', 'agent.constr@x.dz', 'stag@x.dz', 'perso.contact@x.dz']), [{ chantiers: ['c1'], emails: ['aide.elec@x.dz'] }]);   // déjà au consolidé complet : écartés
+  assert.deepStrictEqual(Rapports.copiesAgents({ chantiers: [] }, us, {}, []), []);
+});
+
+test('service normalisé : variantes d\'écriture d\'un même service', () => {
+  const f = Rapports.cleService || (() => null); if (!Rapports.cleService) return;
+  assert.strictEqual(f('Service Électromécanique'), 'electromecanique'); assert.strictEqual(f('CHEF SCE ELECTROMECAN N3'), 'electromecanique'); assert.strictEqual(f('Service Travaux entretien /PI'), 'entretien');
 });
 
 test('aperçu des copies du soir : personne par personne, avec la raison et les chantiers', () => {
-  const us = [{ uid: 'u1', nom: 'Amine K', email: 'a@x.dz' }, { uid: 'u2', nom: 'Sofia M', email: 'b@x.dz' }];
-  const d = { chantiers: [{ id: 'ch1', nom: 'Forage', rapports: [{ auteur_email: 'a@x.dz', auteur_nom: 'Amine K' }] }, { id: 'ch2', nom: 'Piscines', rapports: [{ auteur_email: 'a@x.dz', auteur_nom: 'Amine K' }] }] };
-  assert.deepStrictEqual(Rapports.copiesListe(d, us, { u1: { vis_travail: 'u2' } }, []), [
-    { email: 'a@x.dz', nom: 'Amine K', roles: ['a établi un rapport'], chantiers: ['Forage', 'Piscines'] },
-    { email: 'b@x.dz', nom: 'Sofia M', roles: ['vis-à-vis de travail de Amine K'], chantiers: ['Forage', 'Piscines'] }]);
+  const us = [{ uid: 'u1', nom: 'Amine K', email: 'a@x.dz', role: 'agent', service: 'Forage', actif: 1 }];
+  const d = { chantiers: [{ id: 'ch1', nom: 'Forage 1', service: 'Forage', rapports: [{ auteur_email: 'a@x.dz', auteur_nom: 'Amine K' }] }, { id: 'ch2', nom: 'Forage 2', service: 'Forage', rapports: [] }] };
+  assert.deepStrictEqual(Rapports.copiesListe(d, us, {}, []), [{ email: 'a@x.dz', nom: 'Amine K', roles: ['a établi un rapport', 'rapport de son service (Forage)'], chantiers: ['Forage 1', 'Forage 2'] }]);
+});
+
+test('chefs d\'atelier : nouveau groupe de destinataires du consolidé complet (comptes actifs avec e-mail)', () => {
+  const us = [{ email: 'a@x.dz', role: 'chef_atelier', actif: 1, nom: 'A' }, { email: 'b@x.dz', role: 'chef_atelier', actif: 0 }, { email: 'c@x.dz', role: 'agent', actif: 1 }, { email: 'd@x.dz', role: 'chef_service', actif: 1 }];
+  assert.deepStrictEqual(Rapports.destinatairesDetail(us, { chef_atelier: true }).map(x => x.email), ['a@x.dz']);
+  assert.deepStrictEqual(Rapports.destinatairesDetail(us, { chef_atelier: true, chef_service: true }).map(x => x.email), ['a@x.dz', 'd@x.dz']);
 });

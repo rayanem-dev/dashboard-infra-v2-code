@@ -346,7 +346,7 @@ var Rapports = (function () {
       { nom: 'Service Électromécanique INFRA - RNS', email: 'infra_electromec.rns@sonatrach.dz' }, { nom: 'CPM INFRA RNS', email: 'rns.cpm_infra@sonatrach.dz' }],
     chef_division: [{ nom: 'Chef Division INFRA - RNS', email: 'cdd_infra.rns@sonatrach.dz' }]
   };
-  var ROLES_BOITES = { secretariat: 'Secrétariat', chef_service: 'Boîte de service', chef_division: 'Chef de division' };
+  var ROLES_BOITES = { secretariat: 'Secrétariat', chef_service: 'Boîte de service', chef_division: 'Chef de division', chef_atelier: 'Chef d\'atelier' };
   /** boites = { secretariat: [{ nom, email }], chef_service: […], chef_division: […] } (réglages de la page Paramètres) ; à défaut, les boîtes d'origine ci-dessus. */
   function boitesDestinataires(groupes, boites) {
     var vus = {}, out = [];
@@ -411,25 +411,33 @@ var Rapports = (function () {
       difficultes: diff.sort(function (a, b) { return a.date < b.date ? 1 : -1; }).slice(0, 10)
     };
   }
+  /** Service normalisé (« Service Construction », « Construction », « CHEF SCE ELECTROMECAN »… → une clé commune) ; '' si inconnu. */
+  function cleService(s) {
+    var t = norm(String(s || '')).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!t) return '';
+    if (/electromec/.test(t)) return 'electromecanique'; if (/entretien/.test(t)) return 'entretien'; if (/construction|genie civil/.test(t)) return 'construction'; if (/cpm|passation/.test(t)) return 'cpm';
+    return t.replace(/^(service|sce|section|division)\s+/, '');
+  }
+  /** Rôles des inscrits de la division qui reçoivent, chaque soir, le rapport de LEUR SERVICE (présents ou en congé) ; prestataires, DSP et invités n'en font pas partie. */
+  var ROLES_COPIE = ['ingenieur', 'dessinateur', 'conducteur', 'agent', 'stagiaire'];
   /**
-   * Copies du soir : chaque agent qui a établi un rapport ce jour-là, et son vis-à-vis de TRAVAIL, reçoivent le consolidé restreint aux chantiers pour lesquels l'agent a rapporté.
-   * donnees = synthèse du jour ; utilisateurs = comptes ; carte = { uid: { vis_travail } } ; deja = adresses qui reçoivent déjà le consolidé complet (écartées).
-   * Retourne [{ chantiers: [ids], emails: [adresses] }] : une entrée par ensemble de chantiers identique (le message est préparé une fois par ensemble).
+   * Copies du soir (envoi automatique) : règle simple, par service du chantier.
+   *  - chaque inscrit de la division (ingénieur, dessinateur, conducteur, agent, stagiaire), présent ou en congé, reçoit les chantiers de SON service (le service du chantier décide, pas celui de l'auteur du rapport) ;
+   *  - celui qui a établi un rapport reçoit aussi les chantiers pour lesquels il a rapporté (aide sur un chantier d'un autre service) ;
+   *  - personne ne reçoit d'e-mail si son service n'a aucun rapport ce jour-là et s'il n'a rien rapporté ; ceux qui reçoivent déjà le consolidé complet (deja) sont écartés.
+   * donnees = synthèse du jour ; utilisateurs = comptes ; carte : ancien paramètre (vis-à-vis), plus utilisé.
+   * Retourne { destin: { adresse: { idChantier: nom } }, info: { adresse: { nom, roles } } }.
    */
   function calculerCopies(donnees, utilisateurs, carte, deja) {
-    var parEmail = {}, parUid = {}, ecart = {}, destin = {}, info = {};
-    (utilisateurs || []).forEach(function (u) { var m = norm(u.email_contact || u.email); if (!m || String(u.actif) === '0' || u.actif === false) return; parUid[String(u.uid)] = { mail: m, nom: String(u.nom || '') }; parEmail[norm(u.email)] = { uid: String(u.uid), mail: m, nom: String(u.nom || '') }; });
+    var parEmail = {}, ecart = {}, destin = {}, info = {}, chantiers = (donnees && donnees.chantiers) || [];
+    (utilisateurs || []).forEach(function (u) { var m = norm(u.email_contact || u.email); if (!m || String(u.actif) === '0' || u.actif === false) return; parEmail[norm(u.email)] = { mail: m, nom: String(u.nom || '') }; });
     (deja || []).forEach(function (m) { ecart[norm(m)] = 1; });
-    ((donnees && donnees.chantiers) || []).forEach(function (c) {
-      (c.rapports || []).forEach(function (r) {
-        var a = parEmail[norm(r.auteur_email)]; if (!a) return;
-        var cibles = [{ m: a.mail, nom: a.nom, role: 'a établi un rapport' }], vis = carte && carte[a.uid] && carte[a.uid].vis_travail;
-        if (vis && parUid[String(vis)]) cibles.push({ m: parUid[String(vis)].mail, nom: parUid[String(vis)].nom, role: 'vis-à-vis de travail de ' + (r.auteur_nom || a.nom) });
-        cibles.forEach(function (x) {
-          if (ecart[x.m]) return; (destin[x.m] = destin[x.m] || {})[c.id] = c.nom || c.id;
-          var f = info[x.m] = info[x.m] || { nom: x.nom, roles: [] }; if (f.roles.indexOf(x.role) < 0) f.roles.push(x.role);
-        });
-      });
+    function ajouter(m, nom, c, raison) { if (ecart[m]) return; (destin[m] = destin[m] || {})[c.id] = c.nom || c.id; var f = info[m] = info[m] || { nom: nom, roles: [] }; if (f.roles.indexOf(raison) < 0) f.roles.push(raison); }
+    chantiers.forEach(function (c) { (c.rapports || []).forEach(function (r) { var a = parEmail[norm(r.auteur_email)]; if (a) ajouter(a.mail, a.nom, c, 'a établi un rapport'); }); });
+    var servicesAvecRapport = {}; chantiers.forEach(function (c) { if ((c.rapports || []).length) servicesAvecRapport[cleService(c.service)] = 1; });
+    (utilisateurs || []).forEach(function (u) {
+      var m = norm(u.email_contact || u.email), k = cleService(u.service); if (!m || String(u.actif) === '0' || u.actif === false || ROLES_COPIE.indexOf(norm(u.role)) < 0 || !k || !servicesAvecRapport[k]) return;
+      chantiers.forEach(function (c) { if (cleService(c.service) === k) ajouter(m, String(u.nom || ''), c, 'rapport de son service (' + String(u.service || '') + ')'); });
     });
     return { destin: destin, info: info };
   }
@@ -459,6 +467,7 @@ var Rapports = (function () {
     if (groupes && groupes.secretariat) roles.push('secretariat');
     if (groupes && groupes.chef_service) roles.push('chef_service', 'interim_chef_service');
     if (groupes && groupes.chef_division) roles.push('chef_division');
+    if (groupes && groupes.chef_atelier) roles.push('chef_atelier');
     var vus = {}, out = [];
     (utilisateurs || []).forEach(function (u) {
       var m = norm(u.email_contact || u.email);
@@ -468,7 +477,7 @@ var Rapports = (function () {
     return out;
   }
 
-  return { copiesListe: copiesListe, copiesAgents: copiesAgents, statistiques: statistiques, tousLesComptes: tousLesComptes, texteLibreHtml: texteLibreHtml, boitesDestinataires: boitesDestinataires, BOITES: BOITES, destinatairesDetail: destinatairesDetail, peutCorriger: peutCorriger, corriger: corriger, idsSup: idsSup, consolideMail: consolideMail, destinataires: destinataires, tableau: tableau, valider: valider, lignesEnTexte: lignesEnTexte, cleService: cleService, servicePareil: servicePareil, chantiersVisibles: chantiersVisibles, chantiersDepuisCpm: chantiersDepuisCpm, PHASES: PHASES, horsExecution: horsExecution, jusquA: jusquA, ouvert: ouvert, etiquette: etiquette, ouvrirChantier: ouvrirChantier, slugContrat: slugContrat, filtrer: filtrer, synthese: synthese, peutViser: peutViser, dansLaPortee: dansLaPortee, cle: cle, nettoyer: nettoyer };
+  return { cleService: cleService, copiesListe: copiesListe, copiesAgents: copiesAgents, statistiques: statistiques, tousLesComptes: tousLesComptes, texteLibreHtml: texteLibreHtml, boitesDestinataires: boitesDestinataires, BOITES: BOITES, destinatairesDetail: destinatairesDetail, peutCorriger: peutCorriger, corriger: corriger, idsSup: idsSup, consolideMail: consolideMail, destinataires: destinataires, tableau: tableau, valider: valider, lignesEnTexte: lignesEnTexte, cleService: cleService, servicePareil: servicePareil, chantiersVisibles: chantiersVisibles, chantiersDepuisCpm: chantiersDepuisCpm, PHASES: PHASES, horsExecution: horsExecution, jusquA: jusquA, ouvert: ouvert, etiquette: etiquette, ouvrirChantier: ouvrirChantier, slugContrat: slugContrat, filtrer: filtrer, synthese: synthese, peutViser: peutViser, dansLaPortee: dansLaPortee, cle: cle, nettoyer: nettoyer };
 })();
 
 if (typeof module !== 'undefined') module.exports = Rapports;
