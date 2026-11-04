@@ -303,3 +303,9 @@ test('chefs d\'atelier : nouveau groupe de destinataires du consolidé complet (
   assert.deepStrictEqual(Rapports.destinatairesDetail(us, { chef_atelier: true }).map(x => x.email), ['a@x.dz']);
   assert.deepStrictEqual(Rapports.destinatairesDetail(us, { chef_atelier: true, chef_service: true }).map(x => x.email), ['a@x.dz', 'd@x.dz']);
 });
+
+test('cadres supérieurs, CPM, ordonnateurs et chefs de service par intérim : destinataires du consolidé complet (groupe « cadres »)', () => {
+  const us = ['cadre_sup', 'cpm', 'ordonnateur', 'interim_chef_service', 'agent', 'chef_atelier'].map((r, i) => ({ email: r + '@x.dz', role: r, actif: 1, nom: r }));
+  assert.deepStrictEqual(Rapports.destinatairesDetail(us, { cadres: true }).map(x => x.role), ['cadre_sup', 'cpm', 'ordonnateur', 'interim_chef_service']);
+  assert.deepStrictEqual(Rapports.destinatairesDetail(us, { cadres: false, chef_atelier: true }).map(x => x.role), ['chef_atelier']);
+});

@@ -776,8 +776,8 @@ function consolideGenererCore_(date, parNom, parEmail) {
     return { consolide: consolideDe_({ date: date, version: version, genere_par: ligne[2], genere_le: maintenant, nb_chantiers: ligne[4], nb_rapports: nbR, p1: p[0], p2: p[1], p3: p[2], p4: p[3] }), remplace: !!ex };
   } finally { lock.releaseLock(); }
 }
-var CONSOLIDE_GROUPES_ = ['secretariat', 'chef_service', 'chef_division', 'chef_atelier'];
-function groupesNettoyes_(g) { var o = {}; CONSOLIDE_GROUPES_.forEach(function (k) { o[k] = !!(g && (g[k] === true || g[k] === 'true' || g[k] === 1)); }); return o; }
+var CONSOLIDE_GROUPES_ = ['secretariat', 'chef_service', 'chef_division', 'chef_atelier', 'cadres'];
+function groupesNettoyes_(g) { var o = {}; CONSOLIDE_GROUPES_.forEach(function (k) { o[k] = k === 'cadres' && g && g[k] === undefined ? true : !!(g && (g[k] === true || g[k] === 'true' || g[k] === 1)); }); return o; }
 /** Génération, aperçu, envoi et réglage automatique du consolidé : réservés au rôle secrétariat (décision du propriétaire). */
 function niveauConsolide_(u) {
   var n = niveauRapports_(u, 3);
@@ -842,7 +842,8 @@ function personnesNettoyees_(l) { var o = [], vus = {}; (Array.isArray(l) ? l : 
 /** Boîtes des groupes cochés + personnes cochées (seulement celles qui sont bien dans la liste des comptes proposés : jamais une adresse libre). */
 function consoDestinatairesTous_(groupes, personnes, toute) {
   var out = Rapports.boitesDestinataires(groupes, boitesParametrees_()), vus = {}; out.forEach(function (b) { vus[b.email] = 1; });
-  if (groupes && groupes.chef_atelier) Rapports.destinatairesDetail(Store.table('Utilisateurs'), { chef_atelier: true }).forEach(function (d) { if (!vus[d.email]) { vus[d.email] = 1; out.push({ nom: Annuaire.nomAffichable(d.nom, d.email), email: d.email, role: 'chef_atelier', libelle: 'Chef d\'atelier' }); } });
+  var LIB_G = { chef_atelier: 'Chef d\'atelier', cadre_sup: 'Cadre supérieur', cpm: 'Cellule Passation de marché', ordonnateur: 'Ordonnateur', interim_chef_service: 'Chef de service (intérim)' };
+  ['chef_atelier', 'cadres'].forEach(function (g) { if (groupes && groupes[g]) { var q = {}; q[g] = true; Rapports.destinatairesDetail(Store.table('Utilisateurs'), q).forEach(function (d) { if (!vus[d.email]) { vus[d.email] = 1; out.push({ nom: Annuaire.nomAffichable(d.nom, d.email), email: d.email, role: d.role, libelle: LIB_G[d.role] || d.role }); } }); } });
   if (toute) Rapports.tousLesComptes(Store.table('Utilisateurs')).forEach(function (d) { if (!vus[d.email]) { vus[d.email] = 1; out.push({ nom: Annuaire.nomAffichable(d.nom, d.email), email: d.email, role: d.role, libelle: d.role + (d.service ? ', ' + d.service : '') }); } });
   var voulues = personnesNettoyees_(personnes);
   if (voulues.length) consoPersonnesListe_().forEach(function (p) { if (voulues.indexOf(p.email) >= 0 && !vus[p.email]) { vus[p.email] = 1; out.push({ nom: p.nom, email: p.email, role: p.role, libelle: p.role }); } });

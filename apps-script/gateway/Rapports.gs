@@ -346,7 +346,7 @@ var Rapports = (function () {
       { nom: 'Service Électromécanique INFRA - RNS', email: 'infra_electromec.rns@sonatrach.dz' }, { nom: 'CPM INFRA RNS', email: 'rns.cpm_infra@sonatrach.dz' }],
     chef_division: [{ nom: 'Chef Division INFRA - RNS', email: 'cdd_infra.rns@sonatrach.dz' }]
   };
-  var ROLES_BOITES = { secretariat: 'Secrétariat', chef_service: 'Boîte de service', chef_division: 'Chef de division', chef_atelier: 'Chef d\'atelier' };
+  var ROLES_BOITES = { secretariat: 'Secrétariat', chef_service: 'Boîte de service', chef_division: 'Chef de division', chef_atelier: 'Chef d\'atelier', cadres: 'Cadre / CPM / ordonnateur / intérim' };
   /** boites = { secretariat: [{ nom, email }], chef_service: […], chef_division: […] } (réglages de la page Paramètres) ; à défaut, les boîtes d'origine ci-dessus. */
   function boitesDestinataires(groupes, boites) {
     var vus = {}, out = [];
@@ -468,6 +468,7 @@ var Rapports = (function () {
     if (groupes && groupes.chef_service) roles.push('chef_service', 'interim_chef_service');
     if (groupes && groupes.chef_division) roles.push('chef_division');
     if (groupes && groupes.chef_atelier) roles.push('chef_atelier');
+    if (groupes && groupes.cadres) roles.push('cadre_sup', 'cpm', 'ordonnateur', 'interim_chef_service');
     var vus = {}, out = [];
     (utilisateurs || []).forEach(function (u) {
       var m = norm(u.email_contact || u.email);
