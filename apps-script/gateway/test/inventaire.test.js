@@ -101,3 +101,9 @@ test('trouvé à la même position : le statut « non trouvé » est levé ET un
   const h = e.historique.slice(n0); assert.strictEqual(h.length, 1); assert.strictEqual(h[0].source, 'Article retrouvé'); assert.strictEqual(h[0].de, ''); assert.strictEqual(h[0].vers, 'Bureau 1');
   assert.deepStrictEqual(e.articles.X1.nonTrouve, {});
 });
+test('résumé : « Trouvés » = statut « non trouvé AAAA » levé, hors articles du seul fichier global', () => {
+  const M = require('../../../js/inventaire-moteur.js');
+  let e = M.nouvelEtat(); e = M.appliquerImport(e, [{ inv: 'A', position: 'P1' }, { inv: 'B', position: 'P2' }], {}, { mode: 'ecarts', annee: 2026, date: '2026-11-01T08:00:00Z' }).etat;
+  e = M.marquerTrouve(e, 'A', 'P1', 2026, '2026-11-03T08:00:00Z');
+  const r = M.resume(e, 2026); assert.deepStrictEqual([r.articles, r.trouves, r.nonTrouves], [2, 1, 1]);
+});
