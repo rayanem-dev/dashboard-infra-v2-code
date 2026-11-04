@@ -189,6 +189,14 @@ var SEED_APPS = [
   1
  ],
  [
+  "logistique",
+  "Fiche de dépôt des déchets industriels",
+  "Fiche de la cellule Environnement (HSE) à remplir avant tout dépôt au parc de stockage des déchets : types de déchets, désignation, origine, quantité, poids. À remplir en ligne, imprimer ou envoyer au secrétariat.",
+  "♻️",
+  "fiche-dechets.html",
+  1
+ ],
+ [
   "interim",
   "Note d'intérim",
   "Établissez votre note d'intérim avant un congé : choisissez le poste, la personne qui assure l'intérim et les dates ; le code fonction et le format sont ceux des modèles de la division. Ensuite : modifier, imprimer, envoyer au secrétariat.",
@@ -676,6 +684,14 @@ function ajouterCarteEpi_() {
     props.setProperty('CARTE_EPI_V1', '1');
     try { CacheService.getScriptCache().removeAll(['TBL_Applications', 'TBL_Modules', 'TBL_DroitsRole']); } catch (e) {}
   } catch (e) { /* on réessaiera à la requête suivante */ }
+}
+
+
+/** Une seule fois : ajoute au catalogue la carte « Fiche de dépôt des déchets industriels » (module logistique, niveau 1). */
+function ajouterCarteDechets_() {
+  var props = PropertiesService.getScriptProperties();
+  if (props.getProperty('CARTE_DECHETS_V1') === '1') return;
+  try { ajouterApplicationsManquantes(); props.setProperty('CARTE_DECHETS_V1', '1'); try { CacheService.getScriptCache().remove('TBL_Applications'); } catch (e) {} } catch (e) { /* on réessaiera à la requête suivante */ }
 }
 
 
