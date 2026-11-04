@@ -203,6 +203,9 @@ function route_(req) {
     case 'inv_exercices': return invExercicesLire_(req);
     case 'inv_lire': return invLire_(req);
     case 'inv_creer': return invCreer_(req);
+    case 'inv_photo': return invPhotoEnvoyer_(req);
+    case 'inv_photo_lire': return invPhotoLire_(req);
+    case 'inv_photo_suppr': return invPhotoSuppr_(req);
     case 'inv_ecrire': return invEcrire_(req);
     case 'inv_supprimer': return invSupprimer_(req);
     case 'inv_cloturer': return invCloturer_(req);

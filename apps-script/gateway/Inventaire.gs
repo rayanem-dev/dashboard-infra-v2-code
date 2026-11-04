@@ -87,8 +87,8 @@ var Inventaire = (function () {
 if (typeof module !== 'undefined') module.exports = Inventaire;
 
 // ---------- passerelle ----------
-var INV_ENT_ = { exercices: ['annee', 'statut', 'cree_par', 'cree_le', 'cloture_le', 'injecte_le', 'injecte_par', 'note'], articles: ['annee', 'cle', 'json', 'maj_le'], positions: ['annee', 'cle', 'json', 'maj_le'], histo: ['annee', 'cle', 'json', 'maj_le'] };
-var INV_ONGLETS_ = { exercices: 'InvExercices', articles: 'InvArticles', positions: 'InvPositions', histo: 'InvHisto' };
+var INV_ENT_ = { exercices: ['annee', 'statut', 'cree_par', 'cree_le', 'cloture_le', 'injecte_le', 'injecte_par', 'note'], articles: ['annee', 'cle', 'json', 'maj_le'], positions: ['annee', 'cle', 'json', 'maj_le'], histo: ['annee', 'cle', 'json', 'maj_le'], photos: ['annee', 'cle', 'file_id', 'par', 'le'] };
+var INV_ONGLETS_ = { exercices: 'InvExercices', articles: 'InvArticles', positions: 'InvPositions', histo: 'InvHisto', photos: 'InvPhotos' };
 function invFeuille_(t) { return cpmFeuille_(INV_ONGLETS_[t], INV_ENT_[t]); }
 function invUtilisateur_(req) {
   var u = Auth.userFromToken(req.token); if (badgesPortee_(u) !== null) throw Object.assign(new Error('L\'inventaire n\'est pas ouvert aux comptes prestataires'), { code: 'DROITS' });
@@ -143,7 +143,8 @@ function invExercicesLire_(req) {
 }
 function invLire_(req) {
   var c = invUtilisateur_(req), annee = invAnnee_(req.annee), e = invExercice_(annee);
-  return { admin: c.admin, exercice: { annee: e.annee, statut: e.statut, injecte_le: e.injecte_le }, etat: invEtat_(annee) };
+  var ph = invPhotos_(annee), photos = {}; Object.keys(ph).forEach(function (k) { photos[k] = { par: ph[k].par, le: ph[k].le }; });
+  return { admin: c.admin, exercice: { annee: e.annee, statut: e.statut, injecte_le: e.injecte_le }, etat: invEtat_(annee), photos: photos };
 }
 function invCreer_(req) {
   var c = invAdmin_(req), annee = invAnnee_(req.annee), lock = LockService.getScriptLock(); lock.waitLock(30000);
@@ -182,6 +183,7 @@ function invSupprimer_(req) {
   try {
     var e = invExercice_(annee); if (String(req.confirmer) !== annee) throw new Error('Confirmation : retapez l\'année de l\'exercice');
     ['articles', 'positions', 'histo'].forEach(function (t) { invAppliquerDocs_(t, annee, {}, invDocs_(t, annee).map(function (d) { return d.cle; })); });
+    invPhotosVider_(annee);
     invFeuille_('exercices').deleteRow(e.ligne); Store.journal('inv_supprimer', c.u.email, annee);
   } finally { lock.releaseLock(); }
   return invExercicesLire_(req);
@@ -263,4 +265,49 @@ function invSituationAccueil_(u) {
     if (c !== null && c !== undefined) return c === '0' ? null : JSON.parse(c);
     var r = invSituation_(j, 'inventaire.accueil'); cache.put(k, r ? JSON.stringify(r) : '0', 90); return r;
   } catch (e) { return null; }
+}
+
+// ----- photos des articles trouvés (facultatives) : une photo JPEG réduite par article, dans le Drive du portail (dossier « Inventaire — photos / AAAA »)
+var INV_PHOTO_MAX_ = 900000;
+function invPhotos_(annee) {
+  var v = invFeuille_('photos').getDataRange().getValues(), out = {};
+  for (var i = 1; i < v.length; i += 1) if (String(v[i][0]) === annee) out[String(v[i][1])] = { ligne: i + 1, file_id: String(v[i][2]), par: String(v[i][3] || ''), le: String(v[i][4] || '') };
+  return out;
+}
+function invDossierPhotos_(annee) {
+  var p = PropertiesService.getScriptProperties(), id = p.getProperty('INV_PHOTOS_ID'), racine = null;
+  if (id) { try { racine = DriveApp.getFolderById(id); } catch (e) { racine = null; } }
+  if (!racine) { racine = DriveApp.createFolder('Inventaire — photos'); p.setProperty('INV_PHOTOS_ID', racine.getId()); }
+  var it = racine.getFoldersByName(annee); return it.hasNext() ? it.next() : racine.createFolder(annee);
+}
+function invPhotoEnvoyer_(req) {
+  var c = invUtilisateur_(req), annee = invAnnee_(req.annee), e = invExercice_(annee);
+  if (!c.admin && e.statut !== 'ouvert') throw new Error('Cet exercice est clôturé : plus de photo possible.');
+  var cle = Inventaire.invCle(req.inv), art = invDocs_('articles', annee).filter(function (d) { return d.cle === cle; })[0]; if (!art) throw new Error('Article inconnu');
+  var data = String(req.data || ''); if (!/^[A-Za-z0-9+\/=]+$/.test(data) || data.length > INV_PHOTO_MAX_) throw new Error('Photo invalide ou trop lourde (réduisez-la)');
+  var octets = Utilities.base64Decode(data); if (octets.length < 100 || octets[0] !== -1 || octets[1] !== -40) throw new Error('Seules les photos JPEG sont acceptées');
+  var lock = LockService.getScriptLock(); lock.waitLock(30000);
+  try {
+    var sh = invFeuille_('photos'), ex = invPhotos_(annee)[cle];
+    if (ex) { try { DriveApp.getFileById(ex.file_id).setTrashed(true); } catch (x) { /* déjà supprimée */ } sh.deleteRow(ex.ligne); }
+    var f = invDossierPhotos_(annee).createFile(Utilities.newBlob(octets, 'image/jpeg', annee + '_' + cle + '.jpg')), par = Annuaire.nomAffichable(c.u.nom, c.u.email), now = new Date().toISOString();
+    var r = sh.getRange(sh.getLastRow() + 1, 1, 1, 5); r.setNumberFormat('@'); r.setValues([[annee, cle, f.getId(), par, now]]);
+    Store.journal('inv_photo', c.u.email, annee + ' ' + cle);
+    return { ok: true, par: par, le: now };
+  } finally { lock.releaseLock(); }
+}
+function invPhotoLire_(req) {
+  invUtilisateur_(req); var annee = invAnnee_(req.annee), p = invPhotos_(annee)[Inventaire.invCle(req.inv)];
+  if (!p) return { photo: false };
+  var f = DriveApp.getFileById(p.file_id); return { photo: true, data: Utilities.base64Encode(f.getBlob().getBytes()), par: p.par, le: p.le };
+}
+function invPhotoSuppr_(req) {
+  var c = invAdmin_(req), annee = invAnnee_(req.annee), cle = Inventaire.invCle(req.inv), p = invPhotos_(annee)[cle]; if (!p) return { ok: true };
+  try { DriveApp.getFileById(p.file_id).setTrashed(true); } catch (x) { /* déjà supprimée */ }
+  invFeuille_('photos').deleteRow(p.ligne); Store.journal('inv_photo_suppr', c.u.email, annee + ' ' + cle); return { ok: true };
+}
+function invPhotosVider_(annee) {
+  var ph = invPhotos_(annee), sh = invFeuille_('photos'), lignes = [];
+  Object.keys(ph).forEach(function (k) { try { DriveApp.getFileById(ph[k].file_id).setTrashed(true); } catch (x) { /* déjà supprimée */ } lignes.push(ph[k].ligne); });
+  lignes.sort(function (a, b) { return b - a; }).forEach(function (n) { sh.deleteRow(n); });
 }
