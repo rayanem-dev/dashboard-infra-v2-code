@@ -1,0 +1,36 @@
+/**
+ * Envois faits par les applications SÉPARÉES (requête de transport, dotation, bon de sortie, fiche d'évaluation) : elles préviennent la passerelle, qui note l'envoi dans son journal
+ * pour que l'encadré « Activité du secrétariat » du rapport journalier compte aussi ces documents. Rien n'est envoyé ici : c'est seulement un compteur.
+ * Sécurité : une clé partagée (Paramètres › Réglages › « Clé de notification des applications séparées ») ; sans clé configurée, ou clé fausse, la demande est refusée.
+ * Partie PURE testée en Node (test/envoiexterne.test.js).
+ */
+var EnvoiExterne = (function () {
+  /** Applications connues (identifiant → libellé affiché dans le rapport). */
+  var APPS = { 'requete-transport': 'Requête de transport', 'dotation': 'Dotation', 'bon-sortie': 'Bon de sortie', 'fiche-evaluation': 'Fiche d\'évaluation', 'commande-pieces': 'Commande de pièces' };
+  /** Comparaison en temps constant (pas de fuite par le temps de réponse). */
+  function memeCle(a, b) {
+    a = String(a == null ? '' : a); b = String(b == null ? '' : b); if (!a || a.length !== b.length) return false;
+    var r = 0; for (var i = 0; i < a.length; i += 1) r |= a.charCodeAt(i) ^ b.charCodeAt(i); return r === 0;
+  }
+  function propre(s, n) { return String(s == null ? '' : s).replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n); }
+  /** Contrôle la demande ; retourne { app, sujet, dest } ou { erreur }. */
+  function valider(req, cleConfiguree) {
+    if (!cleConfiguree) return { erreur: 'Notification non configurée' };
+    if (!memeCle(cleConfiguree, req && req.cle)) return { erreur: 'Clé refusée' };
+    var app = String(req.app || ''); if (!APPS[app]) return { erreur: 'Application inconnue' };
+    var sujet = propre(req.sujet, 150); if (!sujet) return { erreur: 'Sujet manquant' };
+    var dest = (Array.isArray(req.dest) ? req.dest : String(req.dest || '').split(/[,;\s]+/)).map(function (x) { return propre(x, 120).toLowerCase(); }).filter(function (x) { return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x); }).slice(0, 20);
+    if (!dest.length) return { erreur: 'Destinataire manquant' };
+    return { app: app, sujet: sujet, dest: dest };
+  }
+  return { APPS: APPS, memeCle: memeCle, valider: valider };
+})();
+if (typeof module !== 'undefined') module.exports = EnvoiExterne;
+
+/** Action « envoi_externe » (sans session : la clé partagée fait foi). */
+function envoiExterne_(req) {
+  var v = EnvoiExterne.valider(req, parametre_('envoi_externe.cle'));
+  if (v.erreur) throw Object.assign(new Error(v.erreur), { code: 'DROITS' });
+  Store.journal('diffusion_externe', v.app, v.sujet + ' → ' + v.dest.join(', '));
+  return { ok: true };
+}

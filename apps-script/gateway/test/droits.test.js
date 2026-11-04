@@ -177,3 +177,8 @@ test('niveau de vision : une carte n\'est vue que par le rôle-seuil et les rôl
   const ordre = Object.keys(Droits.RANGS).sort((a, b) => Droits.RANGS[a] - Droits.RANGS[b]);
   assert.deepStrictEqual(ordre.slice(0, 8), ['secretariat', 'chef_division', 'cadre_sup', 'chef_service', 'interim_chef_service', 'cpm', 'ordonnateur', 'chef_atelier']);
 });
+
+test('menu : une application renommée (colonne « nom ») s\'affiche sous son nouveau nom, vide = nom d\'origine', () => {
+  const cat = [{ id: 'logistique', titre: 'Logistique', actif: 1 }], apps = [{ module: 'logistique', titre: 'Inventaire', nom: 'Inventaire annuel', url: 'a.html', niveau_min: 1 }, { module: 'logistique', titre: 'Repas à emporter', nom: '', url: 'b.html', niveau_min: 1 }, { module: 'logistique', titre: 'Radio', url: 'c.html', niveau_min: 1 }];
+  assert.deepStrictEqual(Droits.menu({ logistique: 1 }, cat, apps, 'agent')[0].apps.map(a => a.titre), ['Inventaire annuel', 'Repas à emporter', 'Radio']);
+});

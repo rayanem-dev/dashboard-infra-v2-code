@@ -101,6 +101,7 @@ function envoyerVersSecretariat(fileId) {
       body: "Veuillez trouver ci-joint la requête transport générée automatiquement.",
       attachments: [pdfBlob]
     });
+    prevenirPortail_("Requête Transport - " + file.getName(), [EMAIL_SECRETARIAT]);
 
     return { success: true };
   } catch (error) {
@@ -153,4 +154,17 @@ function supprimerToutesLesRequetes() {
   } catch (error) {
     return { success: false, error: error.toString() };
   }
+}
+
+/**
+ * Prévient le portail qu'un document vient d'être envoyé au secrétariat (pour le rapport journalier : « Activité du secrétariat »). Ne bloque JAMAIS l'envoi.
+ * Réglage : propriété de script ENVOI_CLE = la clé saisie dans le portail (Paramètres › Réglages › « Clé de notification des applications séparées ») ; sans elle, rien n'est envoyé.
+ * Facultatif : propriété PORTAIL_URL pour changer l'adresse de la passerelle.
+ */
+function prevenirPortail_(sujet, destinataires) {
+  try {
+    const p = PropertiesService.getScriptProperties(), cle = p.getProperty('ENVOI_CLE'); if (!cle) return;
+    UrlFetchApp.fetch(p.getProperty('PORTAIL_URL') || 'https://script.google.com/macros/s/AKfycbzrXkomfA6HRzetFiOkLXT_lGr8Sl2BBfG4quM4-UFerramO3hgGM0iR4UH4p5TM2je/exec', { method: 'post', contentType: 'application/json', muteHttpExceptions: true, followRedirects: true,
+      payload: JSON.stringify({ action: 'envoi_externe', cle: cle, app: 'requete-transport', sujet: String(sujet || ''), dest: destinataires }) });
+  } catch (e) { /* le portail n'est pas joignable : tant pis, l'envoi du document n'est pas affecté */ }
 }

@@ -302,11 +302,11 @@ var Rapports = (function () {
       }
       if (sc.autorisations) lignesSc += L('Autorisations d\'accès et macarons', '<b>' + sc.autorisations.demandes + '</b> demande(s) · <b>' + sc.autorisations.vehicules + '</b> véhicule(s)');
       if (sc.recus) {
-        var TY = { pec: ['prise en charge', 'prises en charge'], autorisations: ['autorisation', 'autorisations'], macarons: ['macaron', 'macarons'], autres: ['autre document', 'autres documents'] }, rcv = sc.recus;
-        lignesSc += L('Documents reçus au secrétariat', '<b>' + rcv.total + '</b> (prestataires : ' + rcv.prestataires + ' · division : ' + rcv.division + ')');
+        var TY = { pec: ['prise en charge', 'prises en charge'], autorisations: ['autorisation', 'autorisations'], macarons: ['macaron', 'macarons'], requetes: ['requête de transport', 'requêtes de transport'], dotations: ['dotation', 'dotations'], bons: ['bon de sortie', 'bons de sortie'], fiches: ["fiche d'évaluation", "fiches d'évaluation"], autres: ['autre document', 'autres documents'] }, rcv = sc.recus;
+        lignesSc += L('Documents reçus au secrétariat', '<b>' + rcv.total + '</b> (prestataires : ' + rcv.prestataires + ' · division : ' + rcv.division + ')' + (rcv.total ? ' — ' + [['pec', 'prises en charge'], ['autorisations', 'autorisations'], ['macarons', 'macarons'], ['requetes', 'requêtes de transport'], ['dotations', 'dotations'], ['bons', 'bons de sortie'], ['fiches', 'fiches d\'évaluation'], ['autres', 'autres']].filter(function (t) { return rcv[t[0]]; }).map(function (t) { return t[1] + ' ' + rcv[t[0]]; }).join(' · ') : ''));
         (rcv.liste || []).forEach(function (x) {
           var det = x.docs.map(function (d) { var ent = d.entreprise && esc(d.entreprise).toLowerCase() !== esc(x.nom).toLowerCase() && !(x.prestataire && esc(x.detail).toLowerCase() === esc(d.entreprise).toLowerCase()) ? ' <span style="color:#555">(' + esc(d.entreprise) + ')</span>' : ''; return d.n + ' ' + TY[d.type][d.n > 1 ? 1 : 0] + ent; }).join(' · ');
-          lignesSc += L(x.nom + ' — ' + (x.prestataire ? 'prestataire' + (x.detail && x.detail !== 'prestataire' ? ' ' + x.detail : '') : x.detail), det, true);
+          lignesSc += L(x.nom + ' — ' + (x.application ? 'application' : x.prestataire ? 'prestataire' + (x.detail && x.detail !== 'prestataire' ? ' ' + x.detail : '') : x.detail), det, true);
         });
       }
       if (lignesSc) h += '<div style="border:1px solid #999;margin:0 0 10px;font-size:12.5px"><div style="background:#E6EEF8;padding:4px 8px;font-weight:bold">🗂️ Activité du secrétariat — aujourd\'hui</div><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="font-size:12.5px">' + lignesSc + '</table></div>';

@@ -28,7 +28,7 @@ test('autorisations du jour : demandes et véhicules distincts', () => {
 });
 test('documents reçus : seulement les envois au secrétariat du jour, prestataires / division, par type', () => {
   const r = S.calculer(pec, envois, '2026-11-03', o).recus; delete r.liste;
-  assert.deepStrictEqual(r, { total: 3, prestataires: 1, division: 2, pec: 1, autorisations: 1, macarons: 0, autres: 1 });
+  assert.deepStrictEqual(r, { total: 3, prestataires: 1, division: 2, pec: 1, autorisations: 1, macarons: 0, requetes: 0, dotations: 0, bons: 0, fiches: 0, autres: 1 });
 });
 test('toujours calculé, même à zéro ; une ligne coupée n\'est pas calculée', () => {
   const z = S.calculer([E], [], '2026-11-03', o); assert.deepStrictEqual([z.pec.total, z.autorisations.demandes, z.recus.total], [0, 0, 0]);

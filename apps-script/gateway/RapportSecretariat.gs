@@ -30,17 +30,19 @@ var RapportSecretariat = (function () {
       r.autorisations = { demandes: nb, vehicules: Object.keys(veh).length };
     }
     if (l.recus) {
-      var rc = { total: 0, prestataires: 0, division: 0, pec: 0, autorisations: 0, macarons: 0, autres: 0, liste: [] }, bo = (o.boites || []).map(function (b) { return String(b).toLowerCase(); }), par = {};
+      var rc = { total: 0, prestataires: 0, division: 0, pec: 0, autorisations: 0, macarons: 0, requetes: 0, dotations: 0, bons: 0, fiches: 0, autres: 0, liste: [] }, bo = (o.boites || []).map(function (b) { return String(b).toLowerCase(); }), par = {}, APPS = o.apps || {};
       (envois || []).forEach(function (e) {
-        if (!e || e.action !== 'diffusion' || String(e.date).slice(0, 10) !== jour) return;
+        if (!e || (e.action !== 'diffusion' && e.action !== 'diffusion_externe') || String(e.date).slice(0, 10) !== jour) return;
         var det = String(e.detail || '').toLowerCase(); if (!bo.some(function (b) { return det.indexOf(b) >= 0; })) return;
-        var nom = String(e.detail || '').split(' → ')[0].replace(/^.*—\s*/, '').trim(), id = (o.identifier && o.identifier(e.email)) || { nom: e.email, service: '', prestataire: !!(o.estPrestataire && o.estPrestataire(e.email)), entreprise: '' };
-        var type = /^PEC_/i.test(nom) ? 'pec' : /^Autorisation_/i.test(nom) ? 'autorisations' : /^Macaron_/i.test(nom) ? 'macarons' : 'autres', m = /^(?:PEC|Autorisation|Macaron)_(.+?)_\d{2}-\d{2}-\d{4}/i.exec(nom), conc = m ? m[1].replace(/_/g, ' ') : '';
+        var ext = e.action === 'diffusion_externe', sujet = String(e.detail || '').split(' → ')[0], nom = sujet.replace(/^.*?—\s*/, '').trim();
+        var id = ext ? { nom: APPS[e.email] || e.email, service: '', prestataire: false, entreprise: '', application: true } : ((o.identifier && o.identifier(e.email)) || { nom: e.email, service: '', prestataire: !!(o.estPrestataire && o.estPrestataire(e.email)), entreprise: '' });
+        var type = ext ? (/^requ[eê]te transport/i.test(sujet) ? 'requetes' : /^dotation/i.test(sujet) ? 'dotations' : /^bon de sortie/i.test(sujet) ? 'bons' : /^fiche d.[ée]valuation/i.test(sujet) ? 'fiches' : 'autres')
+          : /^PEC_/i.test(nom) ? 'pec' : /^Autorisation_/i.test(nom) ? 'autorisations' : /^Macaron_/i.test(nom) ? 'macarons' : 'autres', m = ext ? null : /^(?:PEC|Autorisation|Macaron)_(.+?)_\d{2}-\d{2}-\d{4}/i.exec(nom), conc = m ? m[1].replace(/_/g, ' ') : '';
         rc.total += 1; if (id.prestataire) rc.prestataires += 1; else rc.division += 1; rc[type] += 1;
-        var k = String(e.email).toLowerCase(), x = par[k] || (par[k] = { nom: id.nom || e.email, prestataire: !!id.prestataire, detail: id.prestataire ? (id.entreprise || 'prestataire') : (id.service || 'Division'), n: 0, docs: {} });
+        var k = (ext ? 'app:' : '') + String(e.email).toLowerCase(), x = par[k] || (par[k] = { nom: id.nom || e.email, prestataire: !!id.prestataire, application: !!id.application, detail: id.application ? 'application' : id.prestataire ? (id.entreprise || 'prestataire') : (id.service || 'Division'), n: 0, docs: {} });
         x.n += 1; var kd = type + '|' + conc; x.docs[kd] = x.docs[kd] || { type: type, entreprise: conc, n: 0 }; x.docs[kd].n += 1;
       });
-      rc.liste = Object.keys(par).map(function (k) { var x = par[k]; return { nom: x.nom, prestataire: x.prestataire, detail: x.detail, n: x.n, docs: Object.keys(x.docs).map(function (d) { return x.docs[d]; }).sort(function (a, b) { return b.n - a.n; }) }; })
+      rc.liste = Object.keys(par).map(function (k) { var x = par[k]; return { nom: x.nom, prestataire: x.prestataire, application: x.application, detail: x.detail, n: x.n, docs: Object.keys(x.docs).map(function (d) { return x.docs[d]; }).sort(function (a, b) { return b.n - a.n; }) }; })
         .sort(function (a, b) { return b.n - a.n || a.nom.localeCompare(b.nom, 'fr'); });
       r.recus = rc;
     }
@@ -58,10 +60,10 @@ function secretariatActivite_(jour) {
     if (!l.pec && !l.autorisations && !l.recus) return null;
     var pec = [], shp = SpreadsheetApp.openById(PEC_SS_ID).getSheetByName('Journal_PEC'); if (shp && shp.getLastRow() > 1) pec = shp.getDataRange().getDisplayValues();
     var envois = [], shj = SpreadsheetApp.openById(prop_('DB_ID')).getSheetByName('Journal');
-    if (shj && shj.getLastRow() > 1) { var debut = Math.max(2, shj.getLastRow() - 3999); shj.getRange(debut, 1, shj.getLastRow() - debut + 1, 4).getValues().forEach(function (x) { if (x[1] === 'diffusion') envois.push({ date: x[0] instanceof Date ? Utilities.formatDate(x[0], 'Africa/Algiers', 'yyyy-MM-dd') : String(x[0]).slice(0, 10), action: 'diffusion', email: String(x[2] || '').toLowerCase(), detail: String(x[3] || '') }); }); }
+    if (shj && shj.getLastRow() > 1) { var debut = Math.max(2, shj.getLastRow() - 3999); shj.getRange(debut, 1, shj.getLastRow() - debut + 1, 4).getValues().forEach(function (x) { if (x[1] === 'diffusion' || x[1] === 'diffusion_externe') envois.push({ date: x[0] instanceof Date ? Utilities.formatDate(x[0], 'Africa/Algiers', 'yyyy-MM-dd') : String(x[0]).slice(0, 10), action: String(x[1]), email: String(x[2] || '').toLowerCase(), detail: String(x[3] || '') }); }); }
     var comptes = {}; Store.table('Utilisateurs').forEach(function (u) { var em = String(u.email || '').toLowerCase(), p = Droits.roleCanon(u.role) === 'prestataire'; comptes[em] = { nom: Annuaire.nomAffichable(u.nom, u.email), service: String(u.service || ''), prestataire: p, entreprise: p ? String(u.portee || u.dependance || '').split(/[;\n]+/)[0].trim() : '' }; });
     diffusionConfig_();
     var boites = Diffusion.SECRETARIAT.map(function (b) { return b.email; }).concat(parametreAdresses_('rapports.boites_secretariat').map(function (b) { return b.email; }));
-    return RapportSecretariat.calculer(pec, envois, jour, { boites: boites, estPrestataire: function (e) { return !!(comptes[String(e).toLowerCase()] || {}).prestataire; }, identifier: function (e) { return comptes[String(e).toLowerCase()] || { nom: e, service: '', prestataire: false, entreprise: '' }; }, lignes: l });
+    return RapportSecretariat.calculer(pec, envois, jour, { boites: boites, apps: EnvoiExterne.APPS, estPrestataire: function (e) { return !!(comptes[String(e).toLowerCase()] || {}).prestataire; }, identifier: function (e) { return comptes[String(e).toLowerCase()] || { nom: e, service: '', prestataire: false, entreprise: '' }; }, lignes: l });
   } catch (e) { return null; }
 }

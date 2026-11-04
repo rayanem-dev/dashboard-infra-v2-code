@@ -1,0 +1,31 @@
+// node --test apps-script/gateway/test/envoiexterne.test.js
+const test = require('node:test');
+const assert = require('node:assert');
+const E = require('../EnvoiExterne.gs'), S = require('../RapportSecretariat.gs'), Rapports = require('../Rapports.gs');
+
+const CLE = 'cle-secrete-de-test-123';
+const ok = { cle: CLE, app: 'requete-transport', sujet: 'Requête Transport - Requête_Service_Travaux_Entretien_04/11/2026.pdf', dest: ['sec.infra.rns@gmail.com'] };
+test('notification d\'une application séparée : clé obligatoire et exacte, application connue, sujet et destinataire valides', () => {
+  assert.deepStrictEqual(E.valider(ok, CLE), { app: 'requete-transport', sujet: ok.sujet, dest: ['sec.infra.rns@gmail.com'] });
+  assert.match(E.valider(ok, '').erreur, /non configurée/);                         // sans clé configurée : tout est refusé
+  assert.match(E.valider(Object.assign({}, ok, { cle: 'autre' }), CLE).erreur, /refusée/); assert.match(E.valider({ app: ok.app, sujet: 'x', dest: ['a@b.dz'] }, CLE).erreur, /refusée/);
+  assert.match(E.valider(Object.assign({}, ok, { app: 'pirate' }), CLE).erreur, /inconnue/); assert.match(E.valider(Object.assign({}, ok, { sujet: ' ' }), CLE).erreur, /Sujet/);
+  assert.match(E.valider(Object.assign({}, ok, { dest: ['pas-une-adresse'] }), CLE).erreur, /Destinataire/);
+  assert.deepStrictEqual(E.valider(Object.assign({}, ok, { dest: 'A@x.dz; b@y.dz' }), CLE).dest, ['a@x.dz', 'b@y.dz']);
+  assert.ok(E.memeCle('abc', 'abc') && !E.memeCle('abc', 'abd') && !E.memeCle('abc', 'ab'));
+});
+test('rapport du secrétariat : les envois des applications séparées sont comptés avec leur type', () => {
+  const j = '2026-11-04', env = [
+    { date: j, action: 'diffusion_externe', email: 'requete-transport', detail: 'Requête Transport - Requête_Service_Travaux_Entretien_04/11/2026.pdf → sec.infra.rns@gmail.com' },
+    { date: j, action: 'diffusion_externe', email: 'dotation', detail: 'Dotation — DOTATION_Service_X → sec.infra.rns@gmail.com, autre@x.dz' },
+    { date: j, action: 'diffusion_externe', email: 'bon-sortie', detail: 'Bon de sortie matériel — BON_12 → sec.infra.rns@gmail.com' },
+    { date: j, action: 'diffusion_externe', email: 'fiche-evaluation', detail: 'Fiche d\'évaluation - FICHE_2026-10 → sec.infra.rns@gmail.com' },
+    { date: j, action: 'diffusion_externe', email: 'dotation', detail: 'Dotation — DOTATION_Y → autre@x.dz' },            // pas au secrétariat : ignoré
+    { date: '2026-11-03', action: 'diffusion_externe', email: 'dotation', detail: 'Dotation — Z → sec.infra.rns@gmail.com' }];       // hier : ignoré
+  const r = S.calculer([['date']], env, j, { boites: ['sec.infra.rns@gmail.com'], apps: E.APPS }).recus;
+  assert.deepStrictEqual([r.total, r.requetes, r.dotations, r.bons, r.fiches, r.division, r.prestataires], [4, 1, 1, 1, 1, 4, 0]);
+  assert.deepStrictEqual(r.liste.map(x => [x.nom, x.application]), [['Bon de sortie', true], ['Dotation', true], ['Fiche d\'évaluation', true], ['Requête de transport', true]]);
+  const ch = [{ id: 'a', nom: 'A', service: 'S', effectif: 1, rapports: [{ id: 'r', effectif: 1, auteur_nom: 'X', travaux: 't' }] }];
+  const h = Rapports.consolideMail({ date: j, chantiers: ch, secretariat: S.calculer([['date']], env, j, { boites: ['sec.infra.rns@gmail.com'], apps: E.APPS }) }, 1, {}).html;
+  assert.ok(/requêtes de transport 1/.test(h) && /Requête de transport — application/.test(h) && /1 requête de transport/.test(h));
+});

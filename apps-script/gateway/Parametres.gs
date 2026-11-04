@@ -74,6 +74,7 @@ var Parametres = (function () {
     { id: 'inventaire.administrateurs', groupe: 'Inventaire', libelle: 'Administrateur(s) de l\'inventaire', aide: 'Ces comptes (adresse e-mail du portail, une par ligne) chargent l\'exercice, corrigent, sauvegardent, suppriment, clôturent et lancent l\'injection dans le fichier global, comme le secrétariat. Tous les autres comptes (hors prestataires) saisissent « trouvé + nouvel emplacement ».', type: 'emails', defaut: '' },
     { id: 'inventaire.responsable', groupe: 'Inventaire', libelle: 'Responsable de l\'opération d\'inventaire', aide: 'Nom affiché dans le point de situation du rapport journalier (coordinateur principal de l\'opération).', type: 'texte', defaut: 'Fekhar Abdelmadjid' },
     { id: 'note_interim.modele_id', groupe: 'Note d\'intérim', libelle: 'Identifiant du modèle Google Docs de la note d\'intérim', aide: 'Déposez le fichier « modele-note-interim.docx » dans le Drive, ouvrez-le avec Google Docs (Fichier › Enregistrer en tant que Google Docs), puis collez ici l\'identifiant du document (la partie entre /d/ et /edit dans son adresse). Chaque note est une copie de ce modèle ; les zones {{…}} sont remplies automatiquement.', type: 'texte', defaut: '' },
+    { id: 'envoi_externe.cle', groupe: 'Applications séparées', libelle: 'Clé de notification des applications séparées', aide: 'Les applications séparées (requête de transport, dotation, bon de sortie, fiche d\'évaluation) préviennent le portail à chaque envoi au secrétariat, pour que le rapport journalier les compte. Inventez ici une longue clé secrète (au moins 16 caractères) et collez la MÊME dans la propriété de script « ENVOI_CLE » de chacune de ces applications. Vide = aucun envoi n\'est compté.', type: 'texte', mini: 16, defaut: '' },
     { id: 'portail.site_url', groupe: 'Portail', libelle: 'Adresse du portail (liens des e-mails)', aide: 'Utilisée dans les e-mails d\'invitation et de notification.', type: 'url', defaut: 'https://rayanem-dev.github.io/DashBoard-Infra-v2/', legacy: 'SITE_URL' }
   ];
   OPTIONS.forEach(function (o) {
@@ -104,7 +105,7 @@ var Parametres = (function () {
       if (n < d.min || n > d.max) return { erreur: 'La valeur doit être comprise entre ' + d.min + ' et ' + d.max };
       return { valeur: String(Math.round(n * 1000) / 1000) };
     }
-    if (d.type === 'texte') return (t || !d.defaut) && t.length <= 80 && !/^[=+@<>]/.test(t) ? { valeur: t } : { erreur: 'Texte de 1 à 80 caractères' };
+    if (d.type === 'texte') return (t || !d.defaut) && t.length <= 80 && t.length >= (t ? (d.mini || 1) : 0) && !/^[=+@<>]/.test(t) ? { valeur: t } : { erreur: d.mini ? 'Texte de ' + d.mini + ' à 80 caractères' : 'Texte de 1 à 80 caractères' };
     if (d.type === 'choix') return d.choix.indexOf(t) >= 0 ? { valeur: t } : { erreur: 'Choix invalide' };
     if (d.type === 'email') return EMAIL.test(t) && t.length <= 120 ? { valeur: t } : { erreur: 'Adresse e-mail invalide' };
     if (d.type === 'url') return /^https:\/\/[^\s]+$/.test(t) && t.length <= 200 ? { valeur: t.slice(-1) === '/' ? t : t + '/' } : { erreur: 'Adresse invalide : elle doit commencer par https://' };
