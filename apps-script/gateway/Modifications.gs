@@ -57,6 +57,7 @@ function correctionsParEmail_(approuveesSeulement) {
       var k = String(r.email).toLowerCase();
       out[k] = (out[k] || []).filter(function (c) { return c.date < m.debut; }).concat(Simulation.corrections(m));
     });
+  if (typeof tcFusionnerCorrections_ === 'function') tcFusionnerCorrections_(out);   // congés (titres de congé validés) : absences posées en dernier, elles priment
   return out;
 }
 /**

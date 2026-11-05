@@ -47,3 +47,8 @@ test('titre de congé : nom et prénom séparés, nombre de jours calculé, mise
   const t = D.rendre(m, v).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   assert.ok(/Titre de Congé/.test(t) && /Nom : SAHEB Prénom : Abd Erraouf/.test(t) && /\(03\) Jours/.test(t) && /Destination relève : OUARGLA/.test(t) && /LE CHEF DE DIVISION INFRASTRUCTURES/.test(t));
 });
+
+test('titre de congé visible dans la liste (catégorie Attestations & divers) ; le modèle transport reste caché', () => {
+  assert.ok(D.modeles.some(m => m.id === 'titre_conge' && !m.cache && m.categorie === 'divers'));
+  assert.ok(D.modeles.some(m => m.id === 'transport' && m.cache));
+});

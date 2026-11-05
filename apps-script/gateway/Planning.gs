@@ -62,10 +62,10 @@ var Planning = (function () {
 
   /** Compte une liste de situations (Planning.situation) : { travail, repos, retours: arrivées en poste dans les 7 prochains jours }. */
   function compter(situations, aujourdhui) {
-    var o = { travail: 0, repos: 0, retours: 0 }, lim = Dates.addDays(aujourdhui, 7);
+    var o = { travail: 0, repos: 0, conge: 0, retours: 0 }, lim = Dates.addDays(aujourdhui, 7);
     (situations || []).forEach(function (s) {
       if (!s || s.avant) return;
-      if (s.statut === 'T') o.travail += 1; else if (s.statut === 'R') { o.repos += 1; if (s.prochain && s.prochain.statut === 'T' && s.prochain.date <= lim) o.retours += 1; }
+      if (s.statut === 'ABS') o.conge += 1; else if (s.statut === 'T') o.travail += 1; else if (s.statut === 'R') { o.repos += 1; if (s.prochain && s.prochain.statut === 'T' && s.prochain.date <= lim) o.retours += 1; }
     });
     return o;
   }

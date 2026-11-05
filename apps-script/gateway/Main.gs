@@ -64,7 +64,7 @@ function route_(req) {
       if (typeof preparerJournalCpm_ === 'function') preparerJournalCpm_();
       if (typeof coordSynchroniser_ === 'function' && !Auth.estUsurpation(req.token)) coordSynchroniser_(u);   // chambre et vis-à-vis de l'agent → BDDORGA, à sa connexion (jamais bloquant ; pas en mode support)
       var usage = usagePourMenu_(u);   // « Mes applications » : compteurs de la personne (suivent son compte, pas son navigateur) et applications populaires de son rôle
-      return { user: pubUser_(u), mdp_par_defaut: Auth.estParDefaut(u.email), epi_manquants: epiRappel_(u), accueil_message: (function () { try { return String(parametre_('accueil.message') || ''); } catch (e) { return ''; } })(), inventaire: (typeof invSituationAccueil_ === 'function' ? invSituationAccueil_(u) : null), vis_propositions: (function () { try { return visavisPropositions_(visavisCarte_(), String(u.uid)).length; } catch (e) { return 0; } })(), menu: Droits.menu(acces_(u), Store.table('Modules'), Store.table('Applications'), u.role), rubriques: orgRubriques_(), organiser: peutOrganiser_(u), usages: usage.usages, populaires: usage.populaires };
+      return { user: pubUser_(u), mdp_par_defaut: Auth.estParDefaut(u.email), epi_manquants: epiRappel_(u), accueil_message: (function () { try { return String(parametre_('accueil.message') || ''); } catch (e) { return ''; } })(), tc_attente: (typeof tcAttente_ === 'function' ? tcAttente_(u) : 0), inventaire: (typeof invSituationAccueil_ === 'function' ? invSituationAccueil_(u) : null), vis_propositions: (function () { try { return visavisPropositions_(visavisCarte_(), String(u.uid)).length; } catch (e) { return 0; } })(), menu: Droits.menu(acces_(u), Store.table('Modules'), Store.table('Applications'), u.role), rubriques: orgRubriques_(), organiser: peutOrganiser_(u), usages: usage.usages, populaires: usage.populaires };
     }
     case 'emettreCode': {
       var admin = Auth.userFromToken(req.token);
@@ -196,6 +196,11 @@ function route_(req) {
     case 'admin_test_mail': return connexionsTestMail_(req);
     case 'annuaire_personnes': return annuairePersonnes_(req);
     case 'transport_telephone': return transportTelephone_(req);
+    case 'tc_liste': return tcListe_(req);
+    case 'tc_enregistrer': return tcEnregistrer_(req);
+    case 'tc_demander': return tcDemander_(req);
+    case 'tc_decider': return tcDecider_(req);
+    case 'tc_supprimer': return tcSupprimer_(req);
     case 'ni_options': return niOptions_(req);
     case 'ni_liste': return niListe_(req);
     case 'ni_generer': return niGenerer_(req);
@@ -447,7 +452,7 @@ function planningDivisionBloc_(u, a, auj) {
       sit.push(Planning.situation(rx, cx, auj));
       var g = Planning.grille(rx, cx, auj, 14); for (i = 0; i < 14; i += 1) if (g.charAt(i) === 'T') serie[i] += 1;
     });
-    var r = Planning.compter(sit, auj); if (!(r.travail + r.repos)) return null;
+    var r = Planning.compter(sit, auj); if (!(r.travail + r.repos + r.conge)) return null;
     r.serie = serie; r.portee = tous ? 'la division' : 'votre équipe'; r.debut = auj;
     try { cache.put(k, JSON.stringify(r), 600); } catch (e) { /* pas de cache */ }
     return r;
