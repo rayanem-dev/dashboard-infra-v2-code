@@ -616,3 +616,6 @@ function diagnostiquerCompte(email) {
   Logger.log(l.join('\n'));
 }
 if (typeof module !== 'undefined') module.exports = { lienActuel_: lienActuel_, carteBadgesAFaire_: carteBadgesAFaire_, carteManquante_: carteManquante_ };
+
+/** À lancer depuis l'éditeur Apps Script (▶ Exécuter) : affiche dans le journal d'exécution le nombre de destinataires d'e-mails encore disponibles aujourd'hui. */
+function quotaMailRestant() { Logger.log('Quota d\'e-mails restant aujourd\'hui : ' + MailApp.getRemainingDailyQuota() + ' destinataire(s) (100 par jour pour un compte Gmail gratuit, 1 500 pour Google Workspace)'); }
