@@ -4,9 +4,9 @@ const assert = require('node:assert');
 const D = require('../../../js/documents-modeles.js');
 const user = { nom: 'HADJADJ <b>Lamine</b>', matricule: '90856S', fonction: 'CHEF DIVISION INFRA', service: 'INFRASTRUCTURE', date_integration: '2005-03-01' };
 
-test('25 modèles, identifiants uniques, catégories connues', () => {
-  assert.strictEqual(D.modeles.length, 29);
-  assert.strictEqual(new Set(D.modeles.map(m => m.id)).size, 29);
+test('30 modèles, identifiants uniques, catégories connues', () => {
+  assert.strictEqual(D.modeles.length, 30);
+  assert.strictEqual(new Set(D.modeles.map(m => m.id)).size, 30);
   const cats = D.categories.map(c => c.id);
   D.modeles.forEach(m => assert.ok(cats.includes(m.categorie), m.id));
 });
@@ -38,4 +38,12 @@ test('compte rendu : génération jour par jour', () => {
   assert.deepStrictEqual(c.generer({}), []);
   const h = D.rendre(D.trouver('compte-rendu-mission'), { jours: [{ date: '2025-09-13', detail: 'x', heb: 'Avec prise en charge' }] });
   assert.ok(h.includes('13/09/2025'));
+});
+
+test('titre de congé : nom et prénom séparés, nombre de jours calculé, mise en page de l\'original', () => {
+  const D = require('../../../js/documents-modeles.js'), m = D.trouver('titre_conge');
+  assert.ok(m); assert.deepStrictEqual(D.scinderNom('BEN MESSAOUD Elfarouk'), { nom: 'BEN MESSAOUD', prenom: 'Elfarouk' });
+  const v = Object.assign(D.valeursInitiales(m, { nom: 'SAHEB Abd Erraouf', fonction: 'TECHNICIEN PREPARATION' }, '2026-06-05'), { depart: '2026-06-08', retour: '2026-06-11' });
+  const t = D.rendre(m, v).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  assert.ok(/Titre de Congé/.test(t) && /Nom : SAHEB Prénom : Abd Erraouf/.test(t) && /\(03\) Jours/.test(t) && /Destination relève : OUARGLA/.test(t) && /LE CHEF DE DIVISION INFRASTRUCTURES/.test(t));
 });
