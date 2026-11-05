@@ -30,6 +30,7 @@ jobs:
           cp -r *.html *.json *.png sw.js css js img badges _site/
           printf 'User-agent: *\nDisallow: /\n' > _site/robots.txt   # site interne : à ne pas indexer
           touch _site/.nojekyll
+          echo "${GITHUB_SHA} $(date -u +%Y-%m-%dT%H:%M:%SZ)" > _site/build.txt   # horodatage : chaque exécution crée un nouveau commit public, donc une nouvelle publication GitHub Pages (même sans changement de fichier)
           rm -f _site/js/annuaire-data.js   # garde-fou : les fiches contact ne sont servies que par la passerelle, après connexion
           rm -f _site/*-ancien.html         # anciennes pages (données non protégées) : non publiées
           # version.json = version de js/version.js (comparée par le pied de page : ✓ à jour / ⚠ à déployer)
