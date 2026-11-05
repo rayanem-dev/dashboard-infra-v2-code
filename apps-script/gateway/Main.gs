@@ -280,6 +280,14 @@ function route_(req) {
         utilisateurs: us.map(function (u) { return { email: u.email, nom: Annuaire.nomAffichable(u.nom, u.email), service: u.service, fonction: u.fonction, dependance: u.dependance || '', role: Droits.roleCanon(u.role), actif: String(u.actif) !== '0', portee: String(u.portee || ''), section: String(u.section || ''), telephone: String(u.telephone || ''), matricule: String(u.matricule || ''), sap: String(u.sap || ''), sona: String(u.sona || ''), civilite: String(u.civilite || ''), wifi_user: String(u.wifi_user || ''), date_integration: String(u.date_integration || ''), hors: !!u.horsBDDORGA }; })
       };
     }
+    case 'admin_utilisateurs_export': {
+      // Extraction complète (Excel côté page) : toutes les colonnes des comptes, sans secrets ni NIN ; le rôle est complété de son libellé
+      var ue = admin_(req), ex = Annuaire.extractionComptes(Store.table('Utilisateurs')), lib = {}; ROLES_INFO_.forEach(function (r) { lib[r.id] = r.libelle; });
+      ex.lignes.forEach(function (l) { l.role_libelle = lib[Droits.roleCanon(l.role)] || ''; });
+      if (ex.colonnes.indexOf('role_libelle') < 0) ex.colonnes.push('role_libelle');
+      Store.journal('export_utilisateurs', ue.email, ex.lignes.length + ' comptes');
+      return ex;
+    }
     case 'rapports_chantiers_admin': return rapportsChantiersAdmin_(req);
     case 'rapports_chantier_maj': return rapportsChantierMaj_(req);
     case 'chantiers_tableau': return chantiersTableau_(req);

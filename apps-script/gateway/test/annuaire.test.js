@@ -226,3 +226,10 @@ test('la colonne « Section » de BDDORGA est lue, reprise dans Utilisateurs et 
   const plan = U.planEcriture(sans, 'j.dupont@sonatrach.dz', { section: 'Section Électricité' }, {});
   assert.strictEqual(plan.ecritures[0].entete, 'Section'); assert.strictEqual(plan.ecritures[0].valeur, 'Section Électricité');
 });
+
+test('extraction complète des comptes : toutes les colonnes, sans secrets ni NIN', () => {
+  const A = require('../Annuaire.gs');
+  const r = A.extractionComptes([{ email: 'a@x.dz', nom: 'A', mdp_hash: 'zz', sel: 's', nin: '123', telephone: '055', code_invitation: 'c' }, { email: 'b@x.dz', nom: 'B', section: 'Froid', actif: 1 }]);
+  assert.deepStrictEqual(r.colonnes, ['email', 'nom', 'telephone', 'section', 'actif']);
+  assert.deepStrictEqual(r.lignes[1], { email: 'b@x.dz', nom: 'B', telephone: '', section: 'Froid', actif: '1' });
+});

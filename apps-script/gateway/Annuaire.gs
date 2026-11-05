@@ -268,7 +268,17 @@ var Annuaire = (function () {
     return { erreur: 'Adresse absente de BDDORGA : ' + mail };
   }
 
-  return { fantomes: fantomes, nettoyerEmail: nettoyerEmail, analyserEmail: analyserEmail, planAffectation: planAffectation, horsPlanning: horsPlanning, SECTIONS_HORS_PLANNING: SECTIONS_HORS_PLANNING, nin: nin, planEcriture: planEcriture, lire: lire, fusionner: fusionner, colonnes: colonnes, ressembleNom: ressembleNom, nomAffichable: nomAffichable, dateIso: dateIso, norm: n, ressembleNumero: ressembleNumero, depuisEmail: depuisEmail, CHAMPS: CHAMPS };
+  /**
+   * Extraction complète des comptes : toutes les colonnes présentes (dans l'ordre d'apparition), sauf celles qui sont des secrets (mots de passe, codes, jetons, sel)
+   * et le NIN, qui ne sort jamais en entier. Retourne { colonnes: [..], lignes: [{ colonne: valeur }] } ; les valeurs sont du texte.
+   */
+  function extractionComptes(utilisateurs) {
+    var secret = /(mdp|motdepasse|mot_de_passe|password|passe|hash|salt|^sel$|_sel$|code|token|jeton|secret|cle_api|session|nin)/i, cols = [], vus = {};
+    (utilisateurs || []).forEach(function (u) { Object.keys(u || {}).forEach(function (k) { if (!vus[k] && !secret.test(k)) { vus[k] = 1; cols.push(k); } }); });
+    var lignes = (utilisateurs || []).map(function (u) { var r = {}; cols.forEach(function (k) { var v = u[k]; r[k] = v == null ? '' : (typeof v === 'object' ? JSON.stringify(v) : String(v)); }); return r; });
+    return { colonnes: cols, lignes: lignes };
+  }
+  return { extractionComptes: extractionComptes, fantomes: fantomes, nettoyerEmail: nettoyerEmail, analyserEmail: analyserEmail, planAffectation: planAffectation, horsPlanning: horsPlanning, SECTIONS_HORS_PLANNING: SECTIONS_HORS_PLANNING, nin: nin, planEcriture: planEcriture, lire: lire, fusionner: fusionner, colonnes: colonnes, ressembleNom: ressembleNom, nomAffichable: nomAffichable, dateIso: dateIso, norm: n, ressembleNumero: ressembleNumero, depuisEmail: depuisEmail, CHAMPS: CHAMPS };
 })();
 
 if (typeof module !== 'undefined') module.exports = Annuaire;
