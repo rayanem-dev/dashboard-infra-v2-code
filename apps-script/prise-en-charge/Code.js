@@ -1345,6 +1345,10 @@ function genererAutorisations(ss, silencieux) {
     });
   });
 
+  // Sites concernés : ceux mémorisés pour ce contrat par le secrétariat (bouton « Sites ») ; sans choix mémorisé, le modèle reste tel quel
+  const sitesMemo = sitesDuContrat_(numContrat);
+  if (sitesMemo) { try { appliquerSitesAutorisation_(bodyAutorisations, sitesMemo); appliquerSitesMacaron_(bodyMacarons, sitesMemo); } catch (e) { Logger.log("Sites non appliqués : " + e.message); } }
+
   // Supprimer le paragraphe vide de départ créé par DocumentApp.create()
   try {
     if (bodyAutorisations.getNumChildren() > 1) bodyAutorisations.removeChild(bodyAutorisations.getChild(0));
@@ -1704,4 +1708,118 @@ function supprimerFichierGenere(fileId) {
 /** À lancer UNE FOIS dans l'éditeur Apps Script (▶ Exécuter) pour autoriser l'envoi d'e-mails par l'application. */
 function autoriserEnvoiMail() { Logger.log("Quota d'e-mails restant aujourd'hui : " + MailApp.getRemainingDailyQuota()); }
 
-if (typeof module !== 'undefined') module.exports = { repartirParBase_, typeFichier_, dateLue_, finContrat_, departManuel_, datesFin_, nomAvecTiret_, largeursColonnes_ };
+
+/******************************
+ *  SITES CONCERNÉS PAR L'ACCÈS (fenêtre OUI / NON de l'autorisation, ligne des sites du macaron)
+ *  Le macaron suit l'autorisation. Choix fait par le secrétariat (bouton « Sites »), mémorisé par contrat et repris aux générations suivantes.
+ ******************************/
+const SITES_AUTORISATION = ["Base de vie centrale", "Base de vie annexe 01", "Base de vie annexe 02", "Direction Régionale", "Aéroport", "UTG Phase A", "CSC", "GPL", "POSTE BLINDÉ", "CTH"];
+// site de l'autorisation → nom écrit sur le macaron (Aéroport et Poste blindé n'y figurent pas ; CPF n'a pas d'équivalent : laissé tel quel)
+const SITES_MACARON = { "Base de vie centrale": "Base de vie centrale", "Base de vie annexe 01": "Base annexe I", "Base de vie annexe 02": "Base annexe II", "Direction Régionale": "Direction Régionale", "UTG Phase A": "PHASE A", "CSC": "CSC", "GPL": "GPL", "CTH": "CTH" };
+/** Clé de comparaison d'un nom de site : sans case cochée, accents, casse ni espaces en trop. */
+function cleSite_(t) { return String(t == null ? "" : t).replace(/[☒☐]/g, "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim(); }
+/** Liste des sites cochés → { site: true|false } pour les 10 sites de l'autorisation (ce qui n'est pas dans la liste est « NON »). */
+function sitesNormaliser_(coches) {
+  const l = Array.isArray(coches) ? coches.map(cleSite_) : [], r = {};
+  SITES_AUTORISATION.forEach(s => { r[s] = l.indexOf(cleSite_(s)) !== -1; });
+  return r;
+}
+/** Texte d'une case : « ☒ OUI » / « ☐ NON »… */
+function texteCase_(coche, mot) { return (coche ? "☒ " : "☐ ") + mot; }
+function sitesParContrat_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty("SITES_PAR_CONTRAT") || "{}"); } catch (e) { return {}; } }
+function sitesDuContrat_(numContrat) { const k = String(numContrat == null ? "" : numContrat).trim(); const m = sitesParContrat_(); return k && Array.isArray(m[k]) ? m[k] : null; }
+function retenirSitesContrat_(numContrat, coches) {
+  try {
+    const k = String(numContrat == null ? "" : numContrat).trim(); if (!k) return;
+    const m = sitesParContrat_(); m[k] = SITES_AUTORISATION.filter(s => sitesNormaliser_(coches)[s]);
+    PropertiesService.getScriptProperties().setProperty("SITES_PAR_CONTRAT", JSON.stringify(m));
+  } catch (e) { Logger.log("Sites du contrat non mémorisés : " + e.message); }
+}
+/** Autorisation : pour chaque site, « ☒ OUI » (gras) + « ☐ NON » si autorisé, « ☐ OUI » + « ☒ NON » (gras) sinon. Retourne le nombre de lignes modifiées. */
+function appliquerSitesAutorisation_(body, coches) {
+  const etat = sitesNormaliser_(coches), parCle = {}; SITES_AUTORISATION.forEach(s => { parCle[cleSite_(s)] = s; });
+  let n = 0;
+  body.getTables().forEach(t => {
+    for (let i = 0; i < t.getNumRows(); i++) {
+      const ligne = t.getRow(i); if (ligne.getNumCells() < 3) continue;
+      const site = parCle[cleSite_(ligne.getCell(0).getText())]; if (!site) continue;
+      if (!/OUI/i.test(ligne.getCell(1).getText()) || !/NON/i.test(ligne.getCell(2).getText())) continue;
+      const oui = ligne.getCell(1).editAsText(), non = ligne.getCell(2).editAsText(), ok = etat[site];
+      oui.setText(texteCase_(ok, "OUI")); non.setText(texteCase_(!ok, "NON"));
+      oui.setBold(ok); non.setBold(!ok); n += 1;
+    }
+  });
+  return n;
+}
+/** Sites actuellement cochés dans une autorisation : { site: true|false } (aucune case posée = tout à false). */
+function lireSitesAutorisation_(body) {
+  const parCle = {}, r = {}; SITES_AUTORISATION.forEach(s => { parCle[cleSite_(s)] = s; r[s] = false; });
+  body.getTables().forEach(t => {
+    for (let i = 0; i < t.getNumRows(); i++) {
+      const ligne = t.getRow(i); if (ligne.getNumCells() < 3) continue;
+      const site = parCle[cleSite_(ligne.getCell(0).getText())]; if (site && /☒\s*OUI/.test(ligne.getCell(1).getText())) r[site] = true;
+    }
+  });
+  return r;
+}
+/** Macaron : ☒ / ☐ devant chaque nom de site correspondant (le texte du nom reste tel quel, en gras comme le modèle). */
+function appliquerSitesMacaron_(body, coches) {
+  const etat = sitesNormaliser_(coches), parCle = {}; Object.keys(SITES_MACARON).forEach(s => { parCle[cleSite_(SITES_MACARON[s])] = s; });
+  let n = 0;
+  body.getTables().forEach(t => {
+    for (let i = 0; i < t.getNumRows(); i++) {
+      const ligne = t.getRow(i);
+      for (let j = 0; j < ligne.getNumCells(); j++) {
+        const cel = ligne.getCell(j), site = parCle[cleSite_(cel.getText())]; if (!site) continue;
+        const tx = cel.editAsText(); tx.replaceText("^[☒☐] ", ""); tx.insertText(0, texteCase_(etat[site], "")); n += 1;
+      }
+    }
+  });
+  return n;
+}
+/** Contrat inscrit dans l'autorisation (« CONTRAT : N° - Entreprise »). */
+function contratDeAutorisation_(body) { const m = /CONTRAT\s*:\s*([^\s-][^\n]*?)\s+-\s+/.exec(body.getText()); return m ? m[1].trim() : ""; }
+/** Refait le PDF d'un document généré (même nom, nouvel identifiant), l'ancien va à la corbeille. */
+function refairePdfDepuisDoc_(pdf, doc) {
+  const dossier = dossierPdfGeneres_(), nom = pdf.getName();
+  const neuf = dossier.createFile(doc.getAs("application/pdf")).setName(nom); pdf.setTrashed(true);
+  return { id: neuf.getId(), ancienId: pdf.getId(), nom: nom.replace(/\.pdf$/i, "") };
+}
+/** Fenêtre « Sites » : état actuel d'une autorisation générée. */
+function lireSitesFichier(fileId) {
+  try {
+    const pdf = fichierGenere_(fileId); if (typeFichier_(pdf.getName()) !== "AUTORISATION") return { success: false, error: "Les sites ne concernent que les autorisations d'accès." };
+    const doc = docDuPdf_(pdf); if (!doc) return { success: false, error: "Le document modifiable n'existe plus : générez l'autorisation à nouveau." };
+    const body = DocumentApp.openById(doc.getId()).getBody();
+    return { success: true, liste: SITES_AUTORISATION, coches: lireSitesAutorisation_(body), nom: pdf.getName().replace(/\.pdf$/i, "") };
+  } catch (err) { return { success: false, error: err.message }; }
+}
+/** Applique les sites à l'autorisation ET au macaron de même série, refait les deux PDF, mémorise le choix pour le contrat. Retourne { success, maj: [{ id, ancienId, nom }] }. */
+function definirSitesFichier(fileId, sites) {
+  try {
+    const pdf = fichierGenere_(fileId); if (typeFichier_(pdf.getName()) !== "AUTORISATION") return { success: false, error: "Les sites ne concernent que les autorisations d'accès." };
+    const doc = docDuPdf_(pdf); if (!doc) return { success: false, error: "Le document modifiable n'existe plus : générez l'autorisation à nouveau." };
+    const liste = (Array.isArray(sites) ? sites : []).map(String).filter(s => SITES_AUTORISATION.some(x => cleSite_(x) === cleSite_(s)));
+    const dA = DocumentApp.openById(doc.getId()), bA = dA.getBody(), contrat = contratDeAutorisation_(bA);
+    if (!appliquerSitesAutorisation_(bA, liste)) { dA.saveAndClose(); return { success: false, error: "Les lignes de sites n'ont pas été trouvées dans ce document." }; }
+    dA.saveAndClose();
+    const maj = [refairePdfDepuisDoc_(pdf, DriveApp.getFileById(doc.getId()))];
+    // macaron de la même série : même nom avec « Macaron_ » à la place de « Autorisation_ »
+    let macaron = false;
+    const nomMac = pdf.getName().replace(/^Autorisation_/i, "Macaron_"), dossierPdf = dossierPdfGeneres_(), dossierDoc = dossierDocGeneres_();
+    if (nomMac !== pdf.getName() && dossierDoc) {
+      const itD = dossierDoc.getFilesByName(nomMac.replace(/\.pdf$/i, ""));
+      while (itD.hasNext() && !macaron) {
+        const dm = itD.next(); if (dm.getMimeType() !== MimeType.GOOGLE_DOCS) continue;
+        const dM = DocumentApp.openById(dm.getId()); appliquerSitesMacaron_(dM.getBody(), liste); dM.saveAndClose();
+        const itP = dossierPdf.getFilesByName(nomMac);
+        if (itP.hasNext()) { maj.push(refairePdfDepuisDoc_(itP.next(), DriveApp.getFileById(dm.getId()))); }
+        macaron = true;
+      }
+    }
+    retenirSitesContrat_(contrat, liste);
+    return { success: true, maj: maj, macaron: macaron, contrat: contrat };
+  } catch (err) { return { success: false, error: err.message }; }
+}
+
+if (typeof module !== 'undefined') module.exports = { appliquerSitesAutorisation_, appliquerSitesMacaron_, lireSitesAutorisation_, contratDeAutorisation_, cleSite_, sitesNormaliser_, texteCase_, SITES_AUTORISATION, SITES_MACARON, repartirParBase_, typeFichier_, dateLue_, finContrat_, departManuel_, datesFin_, nomAvecTiret_, largeursColonnes_ };

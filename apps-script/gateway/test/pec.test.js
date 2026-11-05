@@ -42,6 +42,8 @@ function monde(role, portee) {
     cpmFeuille_: () => feuille, optionActive_: id => coupees.indexOf(id) < 0, optionPermise_: (u, id) => coupees.indexOf(id) < 0, parametre_: () => 'compte', parametreAdresses_: id => id === 'pec.copie_boites' ? [{ nom: 'Sec', email: 'sec@x.dz' }] : [],
     MailApp: { sendEmail: m => appels.push('mail ' + m.to + ' ' + (m.attachments || []).length) }, DriveApp: { getFileById: id => ({ getBlob: () => 'blob-' + id }) },
     pecw_ouvrirDocPourModification: (id, o) => { appels.push('ouvrir ' + id + ' ' + o.email + ' ' + o.acces); return { success: true, url: 'https://docs.google.com/x', nom: 'N' }; },
+    pecw_lireSitesFichier: id => ({ success: true, liste: ['CTH'], coches: { CTH: true }, nom: id }),
+    pecw_definirSitesFichier: (id, s) => { appels.push('sites ' + id + ' ' + s.join('|')); return { success: true, maj: [{ id: 'NEUFAUT123456789', ancienId: id }], macaron: true, contrat: '30.INFRA.24' }; },
     pecw_actualiserPdfDepuisDoc: id => { appels.push('maj ' + id); return { success: true, id: 'NOUVELID1234567', ancienId: id, nom: 'N' }; },
     console, Badges, Droits: require('../Droits.gs'),
     Auth: { userFromToken: () => ({ email: 'x@y.dz', uid: 'u1', role, portee }) },
@@ -200,4 +202,14 @@ test('aides pures : créateurs, lignes d\'un document, suppression due une fois 
   assert.strictEqual(P.pecSuppressionDue_({ actif: true, heure: 23 }, 23, '2026-11-02', ''), true);
   assert.strictEqual(P.pecSuppressionDue_({ actif: true, heure: 23 }, 23, '2026-11-02', '2026-11-02'), false);
   assert.strictEqual(P.pecSuppressionDue_({ actif: false, heure: 0 }, 5, '2026-11-02', ''), false);
+});
+
+test('sites de l\'autorisation : personnel seulement, journalisé, nouvel identifiant renvoyé', () => {
+  const m = monde('secretariat', null);
+  assert.strictEqual(m.appeler('lireSitesFichier', ['ABCDEFGHIJKL1234']).coches.CTH, true);
+  const r = m.appeler('definirSitesFichier', ['ABCDEFGHIJKL1234', ['CTH', 'GPL']]);
+  assert.strictEqual(r.id, 'NEUFAUT123456789'); assert.ok(m.appels.includes('sites ABCDEFGHIJKL1234 CTH|GPL'));
+  assert.ok(m.journal.some(j => j[0] === 'pec_sites'));
+  const pr = monde('prestataire', 'ETB Zatout Abdenacer');
+  assert.throws(() => pr.appeler('definirSitesFichier', ['ABCDEFGHIJKL1234', ['CTH']]), /Réservé au personnel/);
 });

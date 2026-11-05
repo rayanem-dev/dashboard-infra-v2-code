@@ -21,6 +21,8 @@ var PEC_APPELS_ = {
   supprimerFichierGenere: { moteur: 'pecw_supprimerFichierGenere', niveau: 1, fichier: true },
   ouvrirDocPourModification: { moteur: 'pecw_ouvrirDocPourModification', niveau: 1, fichier: true },
   actualiserPdfDepuisDoc: { moteur: 'pecw_actualiserPdfDepuisDoc', niveau: 1, fichier: true },
+  lireSitesFichier: { moteur: 'pecw_lireSitesFichier', niveau: 2, admin: true, fichier: true },
+  definirSitesFichier: { moteur: 'pecw_definirSitesFichier', niveau: 2, admin: true, fichier: true, verrou: true },
   ajouterOrganisme: { moteur: 'pecw_ajouterOrganisme', niveau: 2, admin: true },
   actualiserPrestatairesWeb: { moteur: 'pecw_actualiserPrestatairesWeb', niveau: 2, admin: true, verrou: true },
   effacerToutWeb: { moteur: 'pecw_effacerToutWeb', niveau: 2, admin: true },
@@ -190,6 +192,10 @@ function pecAppeler_(req) {
   if (req.fn === 'soumettreFormulairePEC' && r && r.success && r.liens) {   // tous les profils : le créateur est noté (copie, retrouver ses documents, suppression par personne)
     var idsNeufs = pecIdsDeLiens_(r.liens); pecRetenirFichiers_(u, idsNeufs);
     var nbCopie = pecCopieCreateur_(u, idsNeufs, 'Prise en charge / autorisation — ' + String(args[0] && args[0].prestataire || '').slice(0, 80)); if (nbCopie) r.copie_envoyee = nbCopie;
+  }
+  if (req.fn === 'definirSitesFichier' && r && r.success) {   // l'autorisation et le macaron ont de nouveaux PDF : les propriétaires (prestataires) suivent le nouvel identifiant
+    (r.maj || []).forEach(function (m) { try { var shS = cpmFeuille_('PecFichiers', PEC_FICHIERS_ENTETES_), nl = pecLignesDe_(pecFichiersLignes_(), m.ancienId); nl.forEach(function (n) { var cS = shS.getRange(n, 2); cS.setNumberFormat('@'); cS.setValue(m.id); }); } catch (e4) { /* l'identifiant reste dans la réponse */ } });
+    r.id = r.maj && r.maj[0] ? r.maj[0].id : ''; Store.journal('pec_sites', u.email, String(r.contrat || '').slice(0, 60) + ' → ' + (Array.isArray(args[1]) ? args[1].join(', ') : '').slice(0, 150));
   }
   if (req.fn === 'actualiserPdfDepuisDoc' && r && r.success && r.id) {
     try {
