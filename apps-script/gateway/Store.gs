@@ -36,7 +36,7 @@ var Store = (function () {
   function majBddorga_(email, valeurs) {
     var props = PropertiesService.getScriptProperties(), id = props.getProperty('ORGA_ID') || ORGA_ID_DEFAUT;
     var sh = SpreadsheetApp.openById(id).getSheetByName('BDDORGA');
-    var plan = UBD.planEcriture(sh.getDataRange().getValues(), email, valeurs, { nin: props.getProperty('ORGA_ECRIRE_NIN') === '1' });
+    var plan = UBD.planEcriture(sh.getDataRange().getValues(), email, valeurs, { nin: (typeof ninVersBddorga_ === 'function' ? ninVersBddorga_() : props.getProperty('ORGA_ECRIRE_NIN') === '1') });
     if (plan.erreur) return null;
     plan.ecritures.forEach(function (e) {
       if (e.entete) sh.getRange(e.ligneEntete, e.col).setValue(e.entete);

@@ -152,11 +152,12 @@ function route_(req) {
     case 'admin_utilisateur_modifier': {
       // Modifie les champs d'un compte : écrits dans BDDORGA quand la colonne existe, sinon dans Gateway_DB. Les champs que BDDORGA impose (ex. le nom) sont signalés.
       var a12 = admin_(req); cible_(req.email);
-      var LONG12 = { nom: 120, service: 120, fonction: 120, dependance: 120, section: 60, telephone: 40, matricule: 30, sap: 30, sona: 30, civilite: 20, wifi_user: 60, date_integration: 10 };
+      var LONG12 = { nom: 120, service: 120, fonction: 120, dependance: 120, section: 60, telephone: 40, matricule: 30, sap: 30, sona: 30, civilite: 20, wifi_user: 60, date_integration: 10, nin: 18 };
       var ch12 = req.champs || {}, v12 = {};
       Object.keys(LONG12).forEach(function (k) { if (ch12[k] !== undefined) v12[k] = String(ch12[k]).replace(/\s+/g, ' ').trim().slice(0, LONG12[k]); });
       if (v12.nom !== undefined && !v12.nom) throw new Error('Le nom est obligatoire');
       if (v12.date_integration && !/^\d{4}-\d{2}-\d{2}$/.test(v12.date_integration)) throw new Error('Date d\'intégration : AAAA-MM-JJ');
+      if (v12.nin !== undefined) { v12.nin = v12.nin.replace(/\s+/g, ''); if (v12.nin && !/^\d{18}$/.test(v12.nin)) throw new Error('NIN : 18 chiffres'); }
       Object.keys(v12).forEach(function (k) { if (/^[=+@<>]/.test(v12[k])) throw new Error('Valeur invalide pour « ' + k + ' »'); });
       // Compte prestataire : « portee » (ses entreprises, tous contrats confondus) pilote ce qu'il voit ; « dépendance » en est le reflet affiché. Les deux restent alignées.
       var cib12 = Store.utilisateur(req.email) || {};
@@ -335,9 +336,10 @@ function route_(req) {
       if (rl === 'prestataire' && !dep) throw new Error('Choisissez l\'entreprise du prestataire (champ « Dépendance / entreprise »)');
       if (Store.utilisateur(em)) throw new Error('Un compte existe déjà avec cette adresse');
       // champs facultatifs (les mêmes que « Modifier ») : mêmes longueurs et mêmes contrôles
-      var LONG7 = { telephone: 40, matricule: 30, sap: 30, sona: 30, civilite: 20, wifi_user: 60, date_integration: 10 }, sup7 = {};
+      var LONG7 = { telephone: 40, matricule: 30, sap: 30, sona: 30, civilite: 20, wifi_user: 60, date_integration: 10, nin: 18 }, sup7 = {};
       Object.keys(LONG7).forEach(function (k) { var x = String(req[k] == null ? '' : req[k]).replace(/\s+/g, ' ').trim().slice(0, LONG7[k]); if (/^[=+@<>]/.test(x)) throw new Error('Valeur invalide pour « ' + k + ' »'); if (x) sup7[k] = x; });
       if (sup7.date_integration && !/^\d{4}-\d{2}-\d{2}$/.test(sup7.date_integration)) throw new Error('Date d\'intégration : AAAA-MM-JJ');
+      if (sup7.nin && !/^\d{18}$/.test(sup7.nin)) throw new Error('NIN : 18 chiffres');
       var base7 = { uid: uidPour_(em), nom: nm.slice(0, 120), service: String(req.service || '').trim().slice(0, 120), fonction: String(req.fonction || '').trim().slice(0, 120), dependance: dep.slice(0, 120), portee: rl === 'prestataire' ? dep.slice(0, 120) : '', section: String(req.section || '').trim().slice(0, 60), role: rl, actif: 1, email_contact: em };
       Object.keys(sup7).forEach(function (k) { base7[k] = sup7[k]; });
       Store.maj('Utilisateurs', { email: em }, base7);

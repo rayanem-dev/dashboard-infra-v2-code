@@ -81,7 +81,7 @@ function ecrireDansBddorga_(email, champs, etendu, coord) {
   var props = PropertiesService.getScriptProperties(); var id = props.getProperty('ORGA_ID') || ORGA_ID_DEFAUT;
   var sh = SpreadsheetApp.openById(id).getSheetByName('BDDORGA');
   if (!sh) throw new Error('Onglet BDDORGA introuvable');
-  var plan = Annuaire.planEcriture(sh.getDataRange().getValues(), email, champs, { nin: props.getProperty('ORGA_ECRIRE_NIN') === '1', etendu: etendu === true, coord: coord === true });
+  var plan = Annuaire.planEcriture(sh.getDataRange().getValues(), email, champs, { nin: (typeof ninVersBddorga_ === 'function' ? ninVersBddorga_() : props.getProperty('ORGA_ECRIRE_NIN') === '1'), etendu: etendu === true, coord: coord === true });
   if (plan.erreur) throw new Error(plan.erreur);
   plan.ecritures.forEach(function (e) {
     if (e.entete) sh.getRange(e.ligneEntete, e.col).setValue(e.entete);
