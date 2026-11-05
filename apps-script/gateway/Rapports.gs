@@ -441,6 +441,12 @@ var Rapports = (function () {
       var m = norm(u.email_contact || u.email), k = cleService(u.service); if (!m || String(u.actif) === '0' || u.actif === false || rolesCopie.indexOf(rolDe(u)) < 0 || !k || !servicesAvecRapport[k]) return;
       chantiers.forEach(function (c) { if (cleService(c.service) === k) ajouter(m, String(u.nom || ''), c, 'rapport de son service (' + String(u.service || '') + ')'); });
     });
+    // Tout rôle réglé « Rapport de son service » reçoit quelque chose dès qu'il y a eu des rapports ce jour-là : sans rapport dans son service (ou sans service renseigné), il reçoit le rapport de la division, pour voir ce que font ses collègues.
+    var avecRapport = chantiers.filter(function (c) { return (c.rapports || []).length; });
+    if (avecRapport.length) (utilisateurs || []).forEach(function (u) {
+      var m = norm(u.email_contact || u.email); if (!m || String(u.actif) === '0' || u.actif === false || rolesCopie.indexOf(rolDe(u)) < 0 || destin[m] || ecart[m]) return;
+      avecRapport.forEach(function (c) { ajouter(m, String(u.nom || ''), c, 'rapport de la division (pas de rapport dans son service)'); });
+    });
     return { destin: destin, info: info };
   }
   function copiesAgents(donnees, utilisateurs, carte, deja, roles) {
@@ -462,8 +468,7 @@ var Rapports = (function () {
       var m = norm(u.email_contact || u.email), nom = String(u.nom || u.email || ''), role = rolDe(u);
       if (!m || m.indexOf('@') < 1) { out.push({ nom: nom, email: '', role: role, raison: 'pas d\'adresse e-mail valide' }); return; }
       if (ecart[m] || c.destin[m]) return;
-      var k = cleService(u.service);
-      out.push({ nom: nom, email: m, role: role, raison: !String(u.service || '').trim() ? 'service non renseigné dans son compte (il ne reçoit que ce qu\'il a écrit)' : !services[k] ? 'aucun rapport saisi ce jour-là dans son service (' + String(u.service) + ')' : 'service non reconnu (' + String(u.service) + ')' });
+      out.push({ nom: nom, email: m, role: role, raison: 'aucun rapport saisi ce jour-là dans la division' });
     });
     return out;
   }

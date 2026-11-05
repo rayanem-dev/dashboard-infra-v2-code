@@ -282,8 +282,9 @@ test('copies du soir : chaque inscrit (hors DSP, prestataire, invité) reçoit l
   const l = Rapports.copiesListe(d, us, {}, []), de = e => (l.find(x => x.email === e) || {}).chantiers;
   assert.deepStrictEqual(de('cond.constr@x.dz'), ['Piscine', 'Route']); assert.deepStrictEqual(de('agent.constr@x.dz'), ['Piscine', 'Route']); assert.deepStrictEqual(de('stag@x.dz'), ['Piscine', 'Route']); assert.deepStrictEqual(de('perso.contact@x.dz'), ['Piscine', 'Route']);
   assert.deepStrictEqual(de('aide.elec@x.dz'), ['Piscine']);               // l'aidant d'un autre service : seulement ce qu'il a écrit, pas son service (aucun rapport dans son service)
-  ['dsp@x.dz', 'presta@x.dz', 'inv@x.dz', 'inactif@x.dz', 'atelier@x.dz', 'ent.agent@x.dz'].forEach(e => assert.strictEqual(de(e), undefined, e));
-  assert.deepStrictEqual(Rapports.copiesAgents(d, us, {}, ['cond.constr@x.dz', 'agent.constr@x.dz', 'stag@x.dz', 'perso.contact@x.dz']), [{ chantiers: ['c1'], emails: ['aide.elec@x.dz'] }]);   // déjà au consolidé complet : écartés
+  ['dsp@x.dz', 'presta@x.dz', 'inv@x.dz', 'inactif@x.dz', 'atelier@x.dz'].forEach(e => assert.strictEqual(de(e), undefined, e));
+  assert.deepStrictEqual(de('ent.agent@x.dz'), ['Piscine']);   // aucun rapport dans son service : il reçoit le rapport de la division (voir ce que font ses collègues)
+  assert.deepStrictEqual(Rapports.copiesAgents(d, us, {}, ['cond.constr@x.dz', 'agent.constr@x.dz', 'stag@x.dz', 'perso.contact@x.dz']), [{ chantiers: ['c1'], emails: ['aide.elec@x.dz', 'ent.agent@x.dz'] }]);   // déjà au consolidé complet : écartés
   assert.deepStrictEqual(Rapports.copiesAgents({ chantiers: [] }, us, {}, []), []);
 });
 
@@ -328,9 +329,9 @@ test('rôles saisis de travers (Ordonateur, Cadre_Sup…) reconnus comme le rôl
   const us = [{ email: 'a@x.dz', nom: 'A', role: 'Agent', service: 'Service Construction', actif: 1 }, { email: 'b@x.dz', nom: 'B', role: 'AGENT', service: '', actif: 1 }, { email: 'c@x.dz', nom: 'C', role: 'ordonateur', service: 'Service Construction', actif: 1 }, { email: 'd@x.dz', nom: 'D', role: 'agent', service: 'Service Travaux Entretien', actif: 1 }];
   const donnees = { date: '2026-11-04', chantiers: [{ id: 'c1', nom: 'Ch1', service: 'Construction', rapports: [{ auteur_email: 'z@x.dz' }] }] };
   const l = Rapports.copiesListe(donnees, us, null, [], ['agent']);
-  assert.deepStrictEqual(l.map(x => x.email), ['a@x.dz']);
-  const ex = Rapports.copiesExclus(donnees, us, [], ['agent']);
-  assert.strictEqual(ex.length, 2); assert.ok(/service non renseigné/.test(ex.find(x => x.email === 'b@x.dz').raison)); assert.ok(/aucun rapport/.test(ex.find(x => x.email === 'd@x.dz').raison));
+  assert.deepStrictEqual(l.map(x => x.email), ['a@x.dz', 'b@x.dz', 'd@x.dz']);   // b (sans service) et d (service sans rapport) reçoivent le rapport de la division
+  assert.deepStrictEqual(Rapports.copiesExclus(donnees, us, [], ['agent']), []);
+  assert.strictEqual(Rapports.copiesExclus({ date: 'x', chantiers: [] }, us, [], ['agent']).length, 3);   // aucun rapport du tout : personne ne reçoit rien (et la liste le dit)
   assert.deepStrictEqual(Rapports.destinatairesDetail(us, { roles: ['ordonnateur'] }).map(x => x.email), ['c@x.dz']);
   const envoyes = [];
   const r = Rapports.envoyerParPaquets(['ok1@x.dz', 'mauvaise', 'ko@x.dz', 'ok2@x.dz', 'OK1@x.dz'], 4, lot => { if (lot.indexOf('ko@x.dz') >= 0) throw new Error('refusée'); envoyes.push(lot.join(',')); });
