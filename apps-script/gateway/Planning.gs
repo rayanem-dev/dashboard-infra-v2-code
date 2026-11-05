@@ -60,7 +60,34 @@ var Planning = (function () {
     return '';
   }
 
-  return { situation: situation, grille: grille, valider: valider };
+  /**
+   * Petite stat de l'accueil : où j'en suis dans ma rotation, 28 jours en ruban (T travail, R repos, A absence), et le bilan de l'année (jours sur site / à la maison).
+   * Retourne null si la rotation est invalide ou pas encore commencée.
+   */
+  function accueil(rot, corrections, aujourdhui) {
+    var s = situation(rot, corrections, aujourdhui); if (!s || s.avant) return null;
+    var debutRuban = Dates.addDays(aujourdhui, -6), annee = aujourdhui.slice(0, 4), debutAnnee = annee + '-01-01';
+    if (debutAnnee < rot.depuis) debutAnnee = rot.depuis;
+    var nAnnee = Dates.diffDays(debutAnnee, aujourdhui) + 1, g = nAnnee > 0 ? grille(rot, corrections, debutAnnee, nAnnee) : '';
+    var t = (g.match(/T/g) || []).length, r = (g.match(/R/g) || []).length;
+    return { statut: s.statut, jour: s.jour, total: s.total, restants: s.restants, prochain: s.prochain, pct: s.total ? Math.round(100 * s.jour / s.total) : 0,
+      ruban: grille(rot, corrections, debutRuban, 28), ruban_debut: debutRuban, annee: annee, annee_travail: t, annee_repos: r };
+  }
+  /** Compte une liste de situations (Planning.situation) : { travail, repos, retours: arrivées en poste dans les 7 prochains jours }. */
+  function compter(situations, aujourdhui) {
+    var o = { travail: 0, repos: 0, retours: 0 }, lim = Dates.addDays(aujourdhui, 7);
+    (situations || []).forEach(function (s) {
+      if (!s || s.avant) return;
+      if (s.statut === 'T') o.travail += 1; else if (s.statut === 'R') { o.repos += 1; if (s.prochain && s.prochain.statut === 'T' && s.prochain.date <= lim) o.retours += 1; }
+    });
+    return o;
+  }
+
+  /** Remplace {jour} {total} {restants} {date} dans un modèle de texte (la date est écrite JJ/MM). */
+  function remplir(modele, vars) {
+    return String(modele == null ? '' : modele).replace(/\{(jour|total|restants|date)\}/g, function (m, k) { var v = vars && vars[k]; return v == null ? '' : String(v); });
+  }
+  return { situation: situation, grille: grille, valider: valider, accueil: accueil, compter: compter, remplir: remplir };
 })();
 
 if (typeof module !== 'undefined') module.exports = Planning;

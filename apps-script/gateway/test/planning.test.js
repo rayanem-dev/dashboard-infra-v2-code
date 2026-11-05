@@ -52,3 +52,16 @@ test('validation', () => {
   assert.match(Planning.valider({ ...ok, jours_travail: 0 }, '2026-10-10'), /Rotation invalide/);
   assert.match(Planning.valider({ ...ok, jours_repos: 1.5 }, '2026-10-10'), /Rotation invalide/);
 });
+
+test('stat d\'accueil : jour, pourcentage, ruban de 28 jours et bilan de l\'année', () => {
+  const a = Planning.accueil(rot, [], '2026-10-10');
+  assert.strictEqual(a.statut, 'T'); assert.strictEqual(a.jour, 10); assert.strictEqual(a.pct, 36); assert.strictEqual(a.ruban.length, 28);
+  assert.strictEqual(a.ruban_debut, '2026-10-04'); assert.strictEqual(a.ruban[6], 'T');
+  assert.strictEqual(a.annee_travail, 10); assert.strictEqual(a.annee_repos, 0);   // rotation commencée le 1er octobre : bilan depuis cette date
+  assert.strictEqual(Planning.accueil(rot, [], '2026-09-01'), null);
+});
+test('photo du périmètre : en poste, au repos, retours dans la semaine', () => {
+  const l = ['2026-10-10', '2026-11-01', '2026-11-20'].map(d => Planning.situation({ statut: 'R', depuis: d, jours_travail: 28, jours_repos: 28 }, [], '2026-11-25'));
+  const c = Planning.compter([Planning.situation(rot, [], '2026-10-10'), ...l, null], '2026-10-10');
+  assert.ok(c.travail >= 1 && typeof c.retours === 'number');
+});

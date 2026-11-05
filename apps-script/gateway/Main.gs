@@ -64,7 +64,7 @@ function route_(req) {
       if (typeof preparerJournalCpm_ === 'function') preparerJournalCpm_();
       if (typeof coordSynchroniser_ === 'function' && !Auth.estUsurpation(req.token)) coordSynchroniser_(u);   // chambre et vis-à-vis de l'agent → BDDORGA, à sa connexion (jamais bloquant ; pas en mode support)
       var usage = usagePourMenu_(u);   // « Mes applications » : compteurs de la personne (suivent son compte, pas son navigateur) et applications populaires de son rôle
-      return { user: pubUser_(u), mdp_par_defaut: Auth.estParDefaut(u.email), epi_manquants: epiRappel_(u), inventaire: (typeof invSituationAccueil_ === 'function' ? invSituationAccueil_(u) : null), vis_propositions: (function () { try { return visavisPropositions_(visavisCarte_(), String(u.uid)).length; } catch (e) { return 0; } })(), menu: Droits.menu(acces_(u), Store.table('Modules'), Store.table('Applications'), u.role), rubriques: orgRubriques_(), organiser: peutOrganiser_(u), usages: usage.usages, populaires: usage.populaires };
+      return { user: pubUser_(u), mdp_par_defaut: Auth.estParDefaut(u.email), epi_manquants: epiRappel_(u), planning_stat: planningAccueil_(u), accueil_message: (function () { try { return String(parametre_('accueil.message') || ''); } catch (e) { return ''; } })(), inventaire: (typeof invSituationAccueil_ === 'function' ? invSituationAccueil_(u) : null), vis_propositions: (function () { try { return visavisPropositions_(visavisCarte_(), String(u.uid)).length; } catch (e) { return 0; } })(), menu: Droits.menu(acces_(u), Store.table('Modules'), Store.table('Applications'), u.role), rubriques: orgRubriques_(), organiser: peutOrganiser_(u), usages: usage.usages, populaires: usage.populaires };
     }
     case 'emettreCode': {
       var admin = Auth.userFromToken(req.token);
@@ -433,6 +433,32 @@ function rotationDe_(email) {
     return { statut: String(l[i].statut), depuis: jour_(l[i].depuis), jours_travail: Number(l[i].jours_travail), jours_repos: Number(l[i].jours_repos), reliquat: (rq === '' || rq == null || isNaN(Number(rq))) ? null : Number(rq) };
   }
   return null;
+}
+/** Stat de planning de l'accueil : ma rotation en bref et, avec le droit « équipes » (niveau 2), la photo du périmètre aujourd'hui. Jamais bloquant. */
+function planningAccueil_(u) {
+  try {
+    var niv = acces_(u).planning || 0; if (niv < 1 || !optionActive_('accueil.planning')) return null;
+    var rot = rotationDe_(u.email); if (!rot) return null;
+    var auj = Dates.today(), r = Planning.accueil(rot, correctionsDe_(u.email), auj); if (!r) return null;
+    var vars = { jour: r.jour, total: r.total, restants: r.restants, date: r.prochain ? r.prochain.date.slice(8, 10) + '/' + r.prochain.date.slice(5, 7) : '' }, T = r.statut === 'T';
+    r.titre = Planning.remplir(parametre_(T ? 'accueil.planning_titre_travail' : 'accueil.planning_titre_repos'), vars);
+    r.texte = r.prochain ? Planning.remplir(parametre_(T ? 'accueil.planning_texte_travail' : 'accueil.planning_texte_repos'), vars) : '';
+    if (!optionActive_('accueil.planning_annee')) { delete r.annee_travail; delete r.annee_repos; }
+    if (niv >= 2 && optionActive_('accueil.planning_equipe')) {
+      var cache = CacheService.getScriptCache(), k = 'PLAN_EQ_' + String(u.uid) + '_' + auj, hit = cache.get(k);
+      if (hit) r.equipe = JSON.parse(hit);
+      else {
+        var tous = niv >= 3, mods = correctionsParEmail_(), sit = [];
+        Store.table('Utilisateurs').forEach(function (x) {
+          if (String(x.actif) === '0' || !x.email || !(tous || planningPortee_(u, x))) return;
+          var rx = rotationDe_(x.email); if (rx) sit.push(Planning.situation(rx, mods[String(x.email).toLowerCase()] || [], auj));
+        });
+        r.equipe = Planning.compter(sit, auj); r.equipe.portee = tous ? 'la division' : 'votre équipe';
+        try { cache.put(k, JSON.stringify(r.equipe), 600); } catch (e) { /* pas de cache */ }
+      }
+    }
+    return r;
+  } catch (e) { return null; }
 }
 function situationDe_(u) {
   if ((acces_(u).planning || 0) < 1) return { acces: false };
