@@ -876,7 +876,9 @@ function consolideEnvoyerCore_(date, groupes, parEmail, personnes, toute, copies
           var restant = MailApp.getRemainingDailyQuota() - 3;   // on garde une petite réserve pour les envois manuels
           var cibles = g.emails.slice(0, Math.max(0, restant)); manque += g.emails.length - cibles.length; if (!cibles.length) return;
           var sub = { date: cons.donnees.date, chantiers: cons.donnees.chantiers.filter(function (ch) { return g.chantiers.indexOf(ch.id) >= 0; }) }, r = rendu(sub);
-          var rc = Rapports.envoyerParPaquets(cibles, 40, function (lot) { MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(), bcc: lot.join(','), name: 'Division Infrastructure RNS', subject: 'Votre rapport journalier — ' + r.m.sujet.replace(/^Rapport journalier consolidé — /, ''), htmlBody: r.m.html, inlineImages: r.blobs, attachments: r.pieces }); });
+          var rc = Rapports.envoyerParPaquets(cibles, 40, function (lot) { var corps = { name: 'Division Infrastructure RNS', subject: 'Votre rapport journalier — ' + r.m.sujet.replace(/^Rapport journalier consolidé — /, ''), htmlBody: r.m.html, inlineImages: r.blobs, attachments: r.pieces }, tete = parametreAdresses_('rapports.boites_secretariat')[0];   // pas de Session.getEffectiveUser (autorisation « userinfo.email » absente du manifeste) : la boîte du secrétariat sert de destinataire visible, les agents sont en copie cachée
+            if (tete) { corps.to = tete.email; corps.bcc = lot.join(','); } else { corps.to = lot[0]; if (lot.length > 1) corps.bcc = lot.slice(1).join(','); }
+            MailApp.sendEmail(corps); });
           nbCopies += rc.ok; echecs = echecs.concat(rc.echecs);
         } catch (eg) { echecs.push({ email: (g.emails || []).join(' ; ').slice(0, 120), erreur: String(eg && eg.message || eg).slice(0, 100) }); }
       });
