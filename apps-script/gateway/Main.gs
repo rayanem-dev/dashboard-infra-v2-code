@@ -785,13 +785,13 @@ function niveauConsolide_(u) {
   return n;
 }
 /** Envoie par e-mail le consolidé enregistré d'un jour aux groupes choisis. Jamais appelée sans clic, ni sans l'option automatique cochée. */
-function consolideEnvoyerCore_(date, groupes, parEmail, personnes, toute, copies) {
+function consolideEnvoyerCore_(date, groupes, parEmail, personnes, toute, copies, rolesService) {
   var c = consolidesLignes_().filter(function (o) { return String(o.date) === date; }).pop();
   var cons = c ? consolideDe_(c) : null;
   if (!cons || !cons.donnees) throw new Error('Aucun consolidé enregistré pour le ' + date + ' : générez-le d\'abord.');
   var dest = consoDestinatairesTous_(groupes, personnes, toute).map(function (b) { return b.email; });
   var copiesActives = !!copies && parametre_('rapports.copie_agents') !== 'non';   // copies du soir : envoi automatique seulement, réglable dans Paramètres
-  if (!dest.length && !copiesActives) throw new Error('Aucun destinataire : cochez au moins un groupe ou une personne.');
+  if (!dest.length && !copiesActives) throw new Error('Aucun destinataire pour ce choix (voir le tableau dans Paramètres › Rapport journalier).');
   var quand = ''; try { quand = Utilities.formatDate(new Date(cons.genere_le), 'Africa/Algiers', 'dd/MM/yyyy HH:mm'); } catch (e) { quand = ''; }
   var meta = { genere_par: cons.genere_par, genere_le: quand }, mm = { plan: { cid: {} }, blobs: {}, data: {}, liens: {} };
   try { mm = mediasPourMail_(cons.donnees, parEmail); } catch (e) { Logger.log('Médias du consolidé : ' + e.message); }   // sans l'autorisation Drive, le consolidé part sans images
@@ -818,7 +818,7 @@ function consolideEnvoyerCore_(date, groupes, parEmail, personnes, toute, copies
   var nbCopies = 0;
   if (copiesActives) {
     try {
-      var groupesCopie = Rapports.copiesAgents(cons.donnees, Store.table('Utilisateurs'), visavisCarte_(), dest, rapportRegles_().service), total = groupesCopie.reduce(function (n, g) { return n + g.emails.length; }, 0), manque = 0;
+      var groupesCopie = Rapports.copiesAgents(cons.donnees, Store.table('Utilisateurs'), visavisCarte_(), dest, Array.isArray(rolesService) ? rolesService : rapportRegles_().service), total = groupesCopie.reduce(function (n, g) { return n + g.emails.length; }, 0), manque = 0;
       groupesCopie.forEach(function (g) {
         var restant = MailApp.getRemainingDailyQuota() - 3;   // on garde une petite réserve pour les envois manuels
         var cibles = g.emails.slice(0, Math.max(0, restant)); manque += g.emails.length - cibles.length; if (!cibles.length) return;
@@ -853,8 +853,14 @@ function consoDestinatairesTous_(groupes, personnes, toute) {
   return out;
 }
 /** Règles d'envoi en vigueur (Paramètres › Rapport journalier) : groupes de destinataires du consolidé complet, rôles qui reçoivent le rapport de leur service, adresses supplémentaires. */
-function rapportRegles_() {
-  var d = Rapports.groupesDepuisMatrice(rapportMatrice_()); return { groupes: d.groupes, service: d.service, extra: parametreAdresses_('rapport_envoi.extra').map(function (a) { return String(a.email).toLowerCase(); }) };
+function rapportRegles_(roles) {
+  var d = Rapports.groupesDepuisMatrice(rapportMatrice_()), g = d.groupes, service = d.service, extra = parametreAdresses_('rapport_envoi.extra').map(function (a) { return String(a.email).toLowerCase(); });
+  if (Array.isArray(roles) && roles.length) {   // un ou plusieurs rôles seulement (envoi manuel ou aperçu « par rôle ») : les adresses supplémentaires ne sont jointes que pour « extra »
+    var r = roles.map(String), dans = function (x) { return r.indexOf(x) >= 0; };
+    g = { secretariat: g.secretariat && dans('secretariat'), chef_division: g.chef_division && dans('chef_division'), chef_service: g.chef_service && dans('chef_service'), comptes: g.comptes.filter(dans) };
+    service = service.filter(dans); extra = dans('extra') ? extra : [];
+  }
+  return { groupes: g, service: service, extra: extra };
 }
 /** Migration unique : l'ancienne configuration de l'envoi automatique (propriété CONSO_AUTO : actif, heure, personnes) est reprise dans Paramètres sans jamais écraser une valeur déjà enregistrée. */
 function rapportEnvoiMigrer_() {
@@ -877,7 +883,7 @@ function consoPersonnes_(req) { var u = Auth.userFromToken(req.token); niveauCon
 function consoDestinataires_(req) {
   var u = Auth.userFromToken(req.token); niveauConsolide_(u);
   if (req.toute_division === true) toutDivisionPermise_(u);
-  var regles = rapportRegles_(), l = consoDestinatairesTous_(regles.groupes, regles.extra, req.toute_division === true).map(function (b) { return { nom: b.nom, email: b.email, role: b.libelle }; });
+  var regles = rapportRegles_(req.roles), l = consoDestinatairesTous_(regles.groupes, regles.extra, req.toute_division === true).map(function (b) { return { nom: b.nom, email: b.email, role: b.libelle }; });
   // copies du soir (envoi automatique) : agents qui ont rapporté ce jour-là et leurs vis-à-vis de travail, d'après les rapports actuels
   var date = Dates.isDate(req.date) ? req.date : Dates.today(), actives = parametre_('rapports.copie_agents') !== 'non', copies = [];
   if (actives) { try { copies = Rapports.copiesListe(Rapports.synthese(chantiersActifs_(), rapportsLus_(), date), Store.table('Utilisateurs'), visavisCarte_(), l.map(function (x) { return x.email; }), regles.service).map(function (x) { return { nom: Annuaire.nomAffichable(x.nom, x.email), email: x.email, role: x.roles.join(' + '), chantiers: x.chantiers }; }); } catch (e) { copies = []; } }
@@ -885,9 +891,12 @@ function consoDestinataires_(req) {
 }
 function rapportsConsolideEnvoyer_(req) {
   var u = Auth.userFromToken(req.token); niveauConsolide_(u);
-  var date = String(req.date || ''); if (!Dates.isDate(date)) throw new Error('Date invalide');
+  var date = Dates.isDate(req.date) ? String(req.date) : Dates.today(); if (!Dates.isDate(date)) throw new Error('Date invalide');
   if (req.toute_division === true) toutDivisionPermise_(u);
-  var regles = rapportRegles_(); return consolideEnvoyerCore_(date, regles.groupes, u.email, regles.extra, req.toute_division === true);
+  var regles = rapportRegles_(req.roles);
+  if (req.generer === true) consolideGenererCore_(date, Annuaire.nomAffichable(u.nom, u.email), u.email);   // depuis Paramètres : le consolidé du jour est régénéré avec les derniers rapports, puis envoyé
+  Store.journal('consolide_envoi_manuel', u.email, date + ' → ' + (Array.isArray(req.roles) && req.roles.length ? req.roles.join(', ') : 'tous les rôles du tableau') + (req.copies === true ? ' + copies par service' : ''));
+  return consolideEnvoyerCore_(date, regles.groupes, u.email, regles.extra, req.toute_division === true, req.copies === true, regles.service);
 }
 // ----- Envoi automatique du soir (option cochée dans Rapports journaliers ; désactivée par défaut)
 function consoAutoConfig_() {
