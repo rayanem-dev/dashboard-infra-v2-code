@@ -181,5 +181,7 @@ function tableauBord_(req) {
       res.blocs.presents = { total: auj_.total, serie: serie, entreprises: auj_.entreprises.map(function (g) { return { nom: g.entreprise, n: g.personnes.length }; }).sort(function (x, y) { return y.n - x.n; }).slice(0, 6) };
     } catch (e) { /* journal illisible : bloc absent */ }
   }
+  try { var pdv = planningDivisionBloc_(u, a, auj); if (pdv) res.blocs.planning = pdv; } catch (e) { /* carte absente */ }
+  try { var inv = typeof invSituationAccueil_ === 'function' ? invSituationAccueil_(u) : null; if (inv && inv.total) res.blocs.inventaire = inv; } catch (e) { /* carte absente */ }
   return res;
 }
