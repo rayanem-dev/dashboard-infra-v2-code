@@ -259,6 +259,7 @@ function route_(req) {
     case 'fiches_annuler': return fichesAnnuler_(req);
     case 'rapport_media_envoyer': return rapportMediaEnvoyer_(req);
     case 'rapport_media_lire': return rapportMediaLire_(req);
+    case 'mail_quota': { parametresSecretariat_(req); var qr = MailApp.getRemainingDailyQuota(); return { restant: qr, heure: Utilities.formatDate(new Date(), 'Africa/Algiers', 'HH:mm') }; }   // destinataires qu'on peut encore atteindre aujourd'hui (la limite dépend du compte : 100 pour un compte Gmail gratuit, 1 500 pour Google Workspace)
     case 'parametres_lire': return parametresLire_(req);
     case 'parametres_enregistrer': return parametresEnregistrer_(req);
     case 'enquetes_personnes': return enquetesPersonnes_(req);
