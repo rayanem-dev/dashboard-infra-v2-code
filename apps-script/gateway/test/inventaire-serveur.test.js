@@ -44,3 +44,14 @@ test('point de situation : un article trouvé à la MÊME position (statut levé
   const histo = [{ inv: 'G', source: 'Import positions', motif: 'Article créé', date: '2026-10-28' }, { inv: 'H', source: 'Import positions', motif: 'Article créé', date: '2026-10-28' }, { inv: 'H', source: 'Article retrouvé', date: '2026-11-03T08:00:00Z' }];
   assert.deepStrictEqual(I.situation(arts, histo, '2026', '2026-11-03'), { annee: '2026', total: 3, trouves: 2, restants: 1, pct: 66.7, ce_jour: 1 });
 });
+
+test('stats d\'accueil : série de 14 jours, meilleur jour, rythme, fin estimée, podium', () => {
+  const h = (d, par, annule) => ({ source: 'Article retrouvé', date: d + ' 10:00', inv: 'X' + Math.random(), par, annule });
+  const histo = [h('2026-11-04', 'A B'), h('2026-11-04', 'A B'), h('2026-11-04', 'C D'), h('2026-11-03', 'A B'), h('2026-11-03', 'E F', true), h('2026-10-20', 'C D'), { source: 'Import positions', date: '2026-11-04' }];
+  const s = I.stats(histo, '2026-11-04', 14);
+  assert.strictEqual(s.serie.length, 14); assert.strictEqual(s.serie[13], 3); assert.strictEqual(s.serie[12], 1);
+  assert.deepStrictEqual(s.meilleur, { date: '2026-11-04', n: 3 });
+  assert.strictEqual(s.rythme, 0.6); assert.strictEqual(s.fin, '2026-11-28');   // 4 retrouvés sur 7 jours = 0,6/j ; 14 restants → 24 jours
+  assert.deepStrictEqual(s.podium, [{ nom: 'A B', n: 3 }, { nom: 'C D', n: 2 }]);
+  assert.strictEqual(I.stats([], '2026-11-04', 5).fin, '');
+});

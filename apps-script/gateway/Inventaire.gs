@@ -82,7 +82,26 @@ var Inventaire = (function () {
     });
     return { annee: annee, total: total, trouves: trouves, restants: total - trouves, pct: total ? Math.round(1000 * trouves / total) / 10 : 0, ce_jour: ceJour };
   }
-  return { situation: situation, estAdmin: estAdmin, verifierSaisie: verifierSaisie, reperer: reperer, planInjection: planInjection, invCle: invCle };
+  /**
+   * Stats d'animation de l'accueil (à partir de l'historique des « Article retrouvé » non annulés) : retrouvés par jour sur 14 jours, meilleur jour, rythme des 7 derniers jours,
+   * fin estimée à ce rythme et podium des 3 personnes qui ont le plus retrouvé. date = AAAA-MM-JJ du jour ; restants = articles encore à retrouver.
+   */
+  function stats(histo, date, restants) {
+    var jours = {}, par = {}, ajouter = function (d, n) { var t = new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10) + n)); return t.toISOString().slice(0, 10); };
+    (histo || []).forEach(function (h) {
+      if (!h || h.annule || h.source !== 'Article retrouvé') return;
+      var d = String(h.date || '').slice(0, 10); if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
+      jours[d] = (jours[d] || 0) + 1; var p = String(h.par || '').trim(); if (p) par[p] = (par[p] || 0) + 1;
+    });
+    var serie = [], i, somme7 = 0, meilleur = null;
+    for (i = 13; i >= 0; i -= 1) { var dj = ajouter(date, -i), n = jours[dj] || 0; serie.push(n); if (i <= 6) somme7 += n; }
+    Object.keys(jours).forEach(function (d) { if (!meilleur || jours[d] > meilleur.n || (jours[d] === meilleur.n && d > meilleur.date)) meilleur = { date: d, n: jours[d] }; });
+    var rythme = Math.round(somme7 / 7 * 10) / 10, fin = '';
+    if (rythme > 0 && restants > 0) fin = ajouter(date, Math.ceil(restants / rythme));
+    var podium = Object.keys(par).map(function (k) { return { nom: k, n: par[k] }; }).sort(function (a, b) { return b.n - a.n || a.nom.localeCompare(b.nom); }).slice(0, 3);
+    return { serie: serie, meilleur: meilleur, rythme: rythme, fin: fin, podium: podium };
+  }
+  return { stats: stats, situation: situation, estAdmin: estAdmin, verifierSaisie: verifierSaisie, reperer: reperer, planInjection: planInjection, invCle: invCle };
 })();
 if (typeof module !== 'undefined') module.exports = Inventaire;
 
@@ -253,7 +272,9 @@ function invSituation_(date, option) {
     if (!optionActive_(option || 'inventaire.rapport')) return null;
     var ouverts = invExercices_().filter(function (e) { return e.statut === 'ouvert'; }).sort(function (a, b) { return b.annee.localeCompare(a.annee); }); if (!ouverts.length) return null;
     var annee = ouverts[0].annee, etat = invEtat_(annee), r = Inventaire.situation(etat.articles, etat.historique, annee, date);
-    if (!r.total) return null; r.responsable = parametre_('inventaire.responsable'); return r;
+    if (!r.total) return null; r.responsable = parametre_('inventaire.responsable');
+    if (option === 'inventaire.accueil' && optionActive_('inventaire.accueil_stats')) r.stats = Inventaire.stats(etat.historique, date, r.restants);
+    return r;
   } catch (e) { return null; }
 }
 
