@@ -334,7 +334,13 @@ function route_(req) {
       var dep = String(req.dependance || '').replace(/\s+/g, ' ').trim();
       if (rl === 'prestataire' && !dep) throw new Error('Choisissez l\'entreprise du prestataire (champ « Dépendance / entreprise »)');
       if (Store.utilisateur(em)) throw new Error('Un compte existe déjà avec cette adresse');
-      Store.maj('Utilisateurs', { email: em }, { uid: uidPour_(em), nom: nm.slice(0, 120), service: String(req.service || '').trim().slice(0, 120), fonction: String(req.fonction || '').trim().slice(0, 120), dependance: dep.slice(0, 120), portee: rl === 'prestataire' ? dep.slice(0, 120) : '', section: String(req.section || '').trim().slice(0, 60), role: rl, actif: 1, email_contact: em });
+      // champs facultatifs (les mêmes que « Modifier ») : mêmes longueurs et mêmes contrôles
+      var LONG7 = { telephone: 40, matricule: 30, sap: 30, sona: 30, civilite: 20, wifi_user: 60, date_integration: 10 }, sup7 = {};
+      Object.keys(LONG7).forEach(function (k) { var x = String(req[k] == null ? '' : req[k]).replace(/\s+/g, ' ').trim().slice(0, LONG7[k]); if (/^[=+@<>]/.test(x)) throw new Error('Valeur invalide pour « ' + k + ' »'); if (x) sup7[k] = x; });
+      if (sup7.date_integration && !/^\d{4}-\d{2}-\d{2}$/.test(sup7.date_integration)) throw new Error('Date d\'intégration : AAAA-MM-JJ');
+      var base7 = { uid: uidPour_(em), nom: nm.slice(0, 120), service: String(req.service || '').trim().slice(0, 120), fonction: String(req.fonction || '').trim().slice(0, 120), dependance: dep.slice(0, 120), portee: rl === 'prestataire' ? dep.slice(0, 120) : '', section: String(req.section || '').trim().slice(0, 60), role: rl, actif: 1, email_contact: em };
+      Object.keys(sup7).forEach(function (k) { base7[k] = sup7[k]; });
+      Store.maj('Utilisateurs', { email: em }, base7);
       Store.journal('utilisateur_ajout', a7.email, em + ' (' + rl + ')'); return { email: em };
     }
     case 'admin_portee': {
