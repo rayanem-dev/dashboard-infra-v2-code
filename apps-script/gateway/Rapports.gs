@@ -428,27 +428,27 @@ var Rapports = (function () {
    * donnees = synthèse du jour ; utilisateurs = comptes ; carte : ancien paramètre (vis-à-vis), plus utilisé.
    * Retourne { destin: { adresse: { idChantier: nom } }, info: { adresse: { nom, roles } } }.
    */
-  function calculerCopies(donnees, utilisateurs, carte, deja) {
-    var parEmail = {}, ecart = {}, destin = {}, info = {}, chantiers = (donnees && donnees.chantiers) || [];
+  function calculerCopies(donnees, utilisateurs, carte, deja, roles) {
+    var rolesCopie = Array.isArray(roles) ? roles.map(norm) : ROLES_COPIE, parEmail = {}, ecart = {}, destin = {}, info = {}, chantiers = (donnees && donnees.chantiers) || [];
     (utilisateurs || []).forEach(function (u) { var m = norm(u.email_contact || u.email); if (!m || String(u.actif) === '0' || u.actif === false) return; parEmail[norm(u.email)] = { mail: m, nom: String(u.nom || '') }; });
     (deja || []).forEach(function (m) { ecart[norm(m)] = 1; });
     function ajouter(m, nom, c, raison) { if (ecart[m]) return; (destin[m] = destin[m] || {})[c.id] = c.nom || c.id; var f = info[m] = info[m] || { nom: nom, roles: [] }; if (f.roles.indexOf(raison) < 0) f.roles.push(raison); }
     chantiers.forEach(function (c) { (c.rapports || []).forEach(function (r) { var a = parEmail[norm(r.auteur_email)]; if (a) ajouter(a.mail, a.nom, c, 'a établi un rapport'); }); });
     var servicesAvecRapport = {}; chantiers.forEach(function (c) { if ((c.rapports || []).length) servicesAvecRapport[cleService(c.service)] = 1; });
     (utilisateurs || []).forEach(function (u) {
-      var m = norm(u.email_contact || u.email), k = cleService(u.service); if (!m || String(u.actif) === '0' || u.actif === false || ROLES_COPIE.indexOf(norm(u.role)) < 0 || !k || !servicesAvecRapport[k]) return;
+      var m = norm(u.email_contact || u.email), k = cleService(u.service); if (!m || String(u.actif) === '0' || u.actif === false || rolesCopie.indexOf(norm(u.role)) < 0 || !k || !servicesAvecRapport[k]) return;
       chantiers.forEach(function (c) { if (cleService(c.service) === k) ajouter(m, String(u.nom || ''), c, 'rapport de son service (' + String(u.service || '') + ')'); });
     });
     return { destin: destin, info: info };
   }
-  function copiesAgents(donnees, utilisateurs, carte, deja) {
-    var d = calculerCopies(donnees, utilisateurs, carte, deja).destin, groupes = {};
+  function copiesAgents(donnees, utilisateurs, carte, deja, roles) {
+    var d = calculerCopies(donnees, utilisateurs, carte, deja, roles).destin, groupes = {};
     Object.keys(d).forEach(function (m) { var ids = Object.keys(d[m]).sort(), k = ids.join('|'); (groupes[k] = groupes[k] || { chantiers: ids, emails: [] }).emails.push(m); });
     return Object.keys(groupes).sort().map(function (k) { groupes[k].emails.sort(); return groupes[k]; });
   }
   /** Même calcul, personne par personne (aperçu « Voir les destinataires ») : [{ email, nom, roles, chantiers: [noms] }]. */
-  function copiesListe(donnees, utilisateurs, carte, deja) {
-    var c = calculerCopies(donnees, utilisateurs, carte, deja);
+  function copiesListe(donnees, utilisateurs, carte, deja, roles) {
+    var c = calculerCopies(donnees, utilisateurs, carte, deja, roles);
     return Object.keys(c.destin).sort().map(function (m) { return { email: m, nom: c.info[m].nom, roles: c.info[m].roles, chantiers: Object.keys(c.destin[m]).map(function (k) { return c.destin[m][k]; }) }; });
   }
   /** Tous les comptes actifs avec e-mail (SH, ACOSCO, GTP…) : [{ nom, email, role, service }]. Usage exceptionnel (envoi « toute la division »). */
@@ -463,7 +463,7 @@ var Rapports = (function () {
   }
   /** Même liste, avec le nom et le rôle de chacun : [{ nom, email, role }]. */
   function destinatairesDetail(utilisateurs, groupes) {
-    var roles = [];
+    var roles = (groupes && Array.isArray(groupes.roles)) ? groupes.roles.map(norm) : [];
     if (groupes && groupes.secretariat) roles.push('secretariat');
     if (groupes && groupes.chef_service) roles.push('chef_service', 'interim_chef_service');
     if (groupes && groupes.chef_division) roles.push('chef_division');
@@ -478,7 +478,14 @@ var Rapports = (function () {
     return out;
   }
 
-  return { cleService: cleService, copiesListe: copiesListe, copiesAgents: copiesAgents, statistiques: statistiques, tousLesComptes: tousLesComptes, texteLibreHtml: texteLibreHtml, boitesDestinataires: boitesDestinataires, BOITES: BOITES, destinatairesDetail: destinatairesDetail, peutCorriger: peutCorriger, corriger: corriger, idsSup: idsSup, consolideMail: consolideMail, destinataires: destinataires, tableau: tableau, valider: valider, lignesEnTexte: lignesEnTexte, cleService: cleService, servicePareil: servicePareil, chantiersVisibles: chantiersVisibles, chantiersDepuisCpm: chantiersDepuisCpm, PHASES: PHASES, horsExecution: horsExecution, jusquA: jusquA, ouvert: ouvert, etiquette: etiquette, ouvrirChantier: ouvrirChantier, slugContrat: slugContrat, filtrer: filtrer, synthese: synthese, peutViser: peutViser, dansLaPortee: dansLaPortee, cle: cle, nettoyer: nettoyer };
+  /** Tableau « qui reçoit quoi » (Paramètres › Rapport journalier) : choix par rôle = 'rien' | 'service' | 'complet'. Les rôles « boîtes » reçoivent le consolidé complet sur les boîtes fonctionnelles réglées dans Paramètres ; les autres, sur l'adresse de leur compte. */
+  var ROLES_BOITES_ENVOI = ['secretariat', 'chef_division', 'chef_service'];
+  function groupesDepuisMatrice(m) {
+    m = m || {}; var g = { secretariat: m.secretariat === 'complet', chef_division: m.chef_division === 'complet', chef_service: m.chef_service === 'complet', comptes: [] }, service = [];
+    Object.keys(m).forEach(function (r) { if (m[r] === 'complet' && ROLES_BOITES_ENVOI.indexOf(r) < 0) g.comptes.push(r); else if (m[r] === 'service') service.push(r); });
+    g.comptes.sort(); service.sort(); return { groupes: g, service: service };
+  }
+  return { groupesDepuisMatrice: groupesDepuisMatrice, ROLES_BOITES_ENVOI: ROLES_BOITES_ENVOI, cleService: cleService, copiesListe: copiesListe, copiesAgents: copiesAgents, statistiques: statistiques, tousLesComptes: tousLesComptes, texteLibreHtml: texteLibreHtml, boitesDestinataires: boitesDestinataires, BOITES: BOITES, destinatairesDetail: destinatairesDetail, peutCorriger: peutCorriger, corriger: corriger, idsSup: idsSup, consolideMail: consolideMail, destinataires: destinataires, tableau: tableau, valider: valider, lignesEnTexte: lignesEnTexte, cleService: cleService, servicePareil: servicePareil, chantiersVisibles: chantiersVisibles, chantiersDepuisCpm: chantiersDepuisCpm, PHASES: PHASES, horsExecution: horsExecution, jusquA: jusquA, ouvert: ouvert, etiquette: etiquette, ouvrirChantier: ouvrirChantier, slugContrat: slugContrat, filtrer: filtrer, synthese: synthese, peutViser: peutViser, dansLaPortee: dansLaPortee, cle: cle, nettoyer: nettoyer };
 })();
 
 if (typeof module !== 'undefined') module.exports = Rapports;

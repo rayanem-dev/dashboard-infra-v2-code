@@ -81,9 +81,19 @@ var Parametres = (function () {
     REGISTRE.push({ id: 'option.' + o.id + '.actif', groupe: o.groupe, libelle: o.libelle, aide: o.aide, type: 'choix', choix: ['oui', 'non'], defaut: 'oui', option: o.id, champ: 'actif', optionLibelle: o.libelle });
     if (o.role) REGISTRE.push({ id: 'option.' + o.id + '.role', groupe: o.groupe, libelle: o.libelle, aide: o.aide, type: 'choix', choix: ROLES.map(function (r) { return r[0]; }), choixLibelles: ROLES.reduce(function (m, r) { m[r[0]] = r[1]; return m; }, {}), defaut: o.role, option: o.id, champ: 'role', optionLibelle: o.libelle });
   });
+  /** Rapport journalier : qui reçoit quoi (tableau par rôle) + envoi automatique. Valeurs d'origine = ce qui existait. */
+  var ENVOI_CHOIX = ['rien', 'service', 'complet'], ENVOI_LIB = { rien: 'Ne reçoit rien', service: 'Rapport de son service', complet: 'Consolidé complet' };
+  var ENVOI_ROLES = [['secretariat', 'Secrétariat', 'complet', ['rien', 'complet'], 'Boîtes du secrétariat (réglées dans l\'onglet Adresses e-mail). Reçoit aussi l\'encadré « Activité du secrétariat ».'], ['chef_division', 'Chef de division', 'complet', ['rien', 'complet'], 'Boîte du chef de division.'],
+    ['chef_service', 'Chefs de service', 'complet', ['rien', 'complet'], 'Boîtes de chaque service (onglet Adresses e-mail).'], ['interim_chef_service', 'Chefs de service par intérim', 'complet', ENVOI_CHOIX, 'Sur l\'adresse de leur compte.'], ['cadre_sup', 'Cadres supérieurs', 'complet', ENVOI_CHOIX, ''], ['cpm', 'Cellule Passation de marché', 'complet', ENVOI_CHOIX, ''],
+    ['ordonnateur', 'Ordonnateurs', 'complet', ENVOI_CHOIX, ''], ['chef_atelier', 'Chefs d\'atelier', 'complet', ENVOI_CHOIX, ''], ['ingenieur', 'Ingénieurs', 'service', ENVOI_CHOIX, ''], ['dessinateur', 'Dessinateurs', 'service', ENVOI_CHOIX, ''], ['conducteur', 'Conducteurs des travaux', 'service', ENVOI_CHOIX, ''],
+    ['agent', 'Agents', 'service', ENVOI_CHOIX, ''], ['stagiaire', 'Stagiaires', 'service', ENVOI_CHOIX, ''], ['dsp', 'DSP', 'rien', ENVOI_CHOIX, ''], ['prestataire', 'Prestataires', 'rien', ['rien'], 'Jamais : le rapport est interne à la division.'], ['guest', 'Invités', 'rien', ['rien'], 'Jamais.']];
+  ENVOI_ROLES.forEach(function (r) { REGISTRE.push({ id: 'rapport_envoi.role.' + r[0], groupe: 'Rapport journalier — qui reçoit quoi', onglet: 'rapport', libelle: r[1], aide: r[4], type: 'choix', choix: r[3], choixLibelles: ENVOI_LIB, defaut: r[2], role: r[0] }); });
+  REGISTRE.push({ id: 'rapport_envoi.actif', groupe: 'Rapport journalier — envoi automatique', onglet: 'rapport', libelle: 'Envoi automatique du rapport chaque soir', aide: 'Quand il est activé, le consolidé du jour est régénéré (il remplace l\'ancien) puis envoyé selon le tableau « qui reçoit quoi », une fois par jour, à l\'heure réglée. Sans rapport ce jour-là, rien n\'est envoyé.', type: 'choix', choix: ['oui', 'non'], defaut: 'non' });
+  REGISTRE.push({ id: 'rapport_envoi.heure', groupe: 'Rapport journalier — envoi automatique', onglet: 'rapport', libelle: 'Heure de l\'envoi automatique', aide: 'Heure entière de 0 à 23 (heure d\'Alger) ; l\'envoi a lieu à partir de cette heure.', type: 'nombre', min: 0, max: 23, unite: 'h', defaut: '20' });
+  REGISTRE.push({ id: 'rapport_envoi.extra', groupe: 'Rapport journalier — envoi automatique', onglet: 'rapport', libelle: 'Adresses supplémentaires (consolidé complet)', aide: 'Adresses qui reçoivent aussi le consolidé complet, en plus du tableau ci-dessus. Une par ligne, vide = personne d\'autre.', type: 'emails', defaut: '' });
   var MAX_ADRESSES = 30, EMAIL = /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/;
   /** Onglet de la page : options (interrupteurs et niveaux d'accès), adresses (e-mail), reglages (le reste). */
-  function ongletDe(d) { return d.option ? 'options' : (d.type === 'email' || d.type === 'emails') ? 'adresses' : 'reglages'; }
+  function ongletDe(d) { return d.onglet ? d.onglet : d.option ? 'options' : (d.type === 'email' || d.type === 'emails') ? 'adresses' : 'reglages'; }
   function def(id) { return REGISTRE.filter(function (d) { return d.id === id; })[0] || null; }
   /** « Nom <adresse> » ou adresse seule, une par ligne (virgules et points-virgules acceptés) → [{ nom, email }] ou { erreur }. */
   function adresses(texte) {
@@ -135,7 +145,7 @@ var Parametres = (function () {
     if (!niv) return true;
     return rangDe(role) <= rangDe(niv.valeur);
   }
-  return { ROLES: ROLES, OPTIONS: OPTIONS, optionPermise: optionPermise, REGISTRE: REGISTRE, def: def, adresses: adresses, valider: valider, etat: etat, valeurDe: valeurDe, MAX_ADRESSES: MAX_ADRESSES };
+  return { ENVOI_ROLES: ENVOI_ROLES, ENVOI_LIB: ENVOI_LIB, ROLES: ROLES, OPTIONS: OPTIONS, optionPermise: optionPermise, REGISTRE: REGISTRE, def: def, adresses: adresses, valider: valider, etat: etat, valeurDe: valeurDe, MAX_ADRESSES: MAX_ADRESSES };
 })();
 if (typeof module !== 'undefined') module.exports = Parametres;
 
@@ -188,8 +198,21 @@ function parametresEnregistrer_(req) {
     else {
       var rng = ex ? sh.getRange(ex.ligne, 1, 1, 4) : sh.getRange(sh.getLastRow() + 1, 1, 1, 4); rng.setNumberFormat('@'); rng.setValues([[d.id, v.valeur, par, maintenant]]);
     }
+    if (/^rapport_envoi\./.test(d.id) && typeof consoAutoAssurerDeclencheur_ === 'function') { try { consoAutoAssurerDeclencheur_(true); } catch (e) { Store.journal('consolide_auto_declencheur_echec', u.email, String(e && e.message || e).slice(0, 150)); } }
     if (/^pec\.suppression_/.test(d.id) && typeof pecSuppressionAssurerDeclencheur_ === 'function') { try { pecSuppressionAssurerDeclencheur_(); } catch (e) { Store.journal('pec_suppression_declencheur_echec', u.email, String(e && e.message || e).slice(0, 150)); } }
     Store.journal(retablir ? 'parametre_retabli' : 'parametre_modifie', u.email, d.id + (retablir ? '' : ' = ' + String(v.valeur).replace(/\s+/g, ' ').slice(0, 120)));
   } finally { lock.releaseLock(); }
   return parametresLire_(req);
+}
+
+/** Écrit un réglage sans passer par la page (migration unique de l'ancienne configuration de l'envoi du rapport). N'écrase jamais une valeur déjà enregistrée. */
+function parametreEcrireSiAbsent_(id, valeur, par) {
+  var sh = parametresFeuille_(); if (parametresLignes_().some(function (l) { return l.cle === id; })) return false;
+  var r = sh.getRange(sh.getLastRow() + 1, 1, 1, 4); r.setNumberFormat('@'); r.setValues([[id, String(valeur), par || 'migration', new Date().toISOString()]]); return true;
+}
+/** Tous les choix du tableau « qui reçoit quoi » en une seule lecture : { role: 'rien' | 'service' | 'complet' }. */
+function rapportMatrice_() {
+  var lignes = []; try { lignes = parametresLignes_(); } catch (e) { lignes = []; }
+  var m = {}; Parametres.etat(lignes, parametresLegacy_).forEach(function (x) { if (/^rapport_envoi\.role\./.test(x.id)) m[x.id.slice('rapport_envoi.role.'.length)] = x.valeur; });
+  return m;
 }

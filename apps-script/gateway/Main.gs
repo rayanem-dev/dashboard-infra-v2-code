@@ -40,6 +40,7 @@ function route_(req) {
     if (up && Droits.roleCanon(up.role) === 'prestataire' && !ACTIONS_PRESTATAIRE_.test(String(req.action))) throw Object.assign(new Error('Droits insuffisants'), { code: 'DROITS' });
   }
   switch (req.action) {
+    case 'rapport_regles_lire': return rapportReglesLire_(req);
     case 'envoi_externe': return envoiExterne_(req);   // appels des applications séparées (clé partagée, sans session)
     case 'liste':        return Auth.liste(req.q);
     case 'demanderCode': return Auth.demanderCode(req.ident);
@@ -777,8 +778,6 @@ function consolideGenererCore_(date, parNom, parEmail) {
     return { consolide: consolideDe_({ date: date, version: version, genere_par: ligne[2], genere_le: maintenant, nb_chantiers: ligne[4], nb_rapports: nbR, p1: p[0], p2: p[1], p3: p[2], p4: p[3] }), remplace: !!ex };
   } finally { lock.releaseLock(); }
 }
-var CONSOLIDE_GROUPES_ = ['secretariat', 'chef_service', 'chef_division', 'chef_atelier', 'cadres'];
-function groupesNettoyes_(g) { var o = {}; CONSOLIDE_GROUPES_.forEach(function (k) { o[k] = k === 'cadres' && g && g[k] === undefined ? true : !!(g && (g[k] === true || g[k] === 'true' || g[k] === 1)); }); return o; }
 /** Génération, aperçu, envoi et réglage automatique du consolidé : réservés au rôle secrétariat (décision du propriétaire). */
 function niveauConsolide_(u) {
   var n = niveauRapports_(u, 3);
@@ -819,7 +818,7 @@ function consolideEnvoyerCore_(date, groupes, parEmail, personnes, toute, copies
   var nbCopies = 0;
   if (copiesActives) {
     try {
-      var groupesCopie = Rapports.copiesAgents(cons.donnees, Store.table('Utilisateurs'), visavisCarte_(), dest), total = groupesCopie.reduce(function (n, g) { return n + g.emails.length; }, 0), manque = 0;
+      var groupesCopie = Rapports.copiesAgents(cons.donnees, Store.table('Utilisateurs'), visavisCarte_(), dest, rapportRegles_().service), total = groupesCopie.reduce(function (n, g) { return n + g.emails.length; }, 0), manque = 0;
       groupesCopie.forEach(function (g) {
         var restant = MailApp.getRemainingDailyQuota() - 3;   // on garde une petite réserve pour les envois manuels
         var cibles = g.emails.slice(0, Math.max(0, restant)); manque += g.emails.length - cibles.length; if (!cibles.length) return;
@@ -840,15 +839,33 @@ function consoPersonnesListe_() {
   });
 }
 function personnesNettoyees_(l) { var o = [], vus = {}; (Array.isArray(l) ? l : []).forEach(function (e) { e = String(e || '').toLowerCase().trim(); if (e && e.length <= 120 && !vus[e]) { vus[e] = 1; o.push(e); } }); return o.slice(0, 60); }
-/** Boîtes des groupes cochés + personnes cochées (seulement celles qui sont bien dans la liste des comptes proposés : jamais une adresse libre). */
+/**
+ * Destinataires du consolidé COMPLET : boîtes des rôles « boîtes » (secrétariat, chef de division, chefs de service) cochés « Consolidé complet » dans Paramètres › Rapport journalier,
+ * comptes (adresse du compte) des autres rôles réglés « Consolidé complet », adresses supplémentaires du réglage, et — envoi manuel exceptionnel — toute la division.
+ * groupes = { secretariat, chef_service, chef_division, comptes: [rôles] } (voir Rapports.groupesDepuisMatrice) ; personnes = adresses supplémentaires déjà validées.
+ */
 function consoDestinatairesTous_(groupes, personnes, toute) {
   var out = Rapports.boitesDestinataires(groupes, boitesParametrees_()), vus = {}; out.forEach(function (b) { vus[b.email] = 1; });
-  var LIB_G = { chef_atelier: 'Chef d\'atelier', cadre_sup: 'Cadre supérieur', cpm: 'Cellule Passation de marché', ordonnateur: 'Ordonnateur', interim_chef_service: 'Chef de service (intérim)' };
-  ['chef_atelier', 'cadres'].forEach(function (g) { if (groupes && groupes[g]) { var q = {}; q[g] = true; Rapports.destinatairesDetail(Store.table('Utilisateurs'), q).forEach(function (d) { if (!vus[d.email]) { vus[d.email] = 1; out.push({ nom: Annuaire.nomAffichable(d.nom, d.email), email: d.email, role: d.role, libelle: LIB_G[d.role] || d.role }); } }); } });
+  var LIB_G = { chef_atelier: 'Chef d\'atelier', cadre_sup: 'Cadre supérieur', cpm: 'Cellule Passation de marché', ordonnateur: 'Ordonnateur', interim_chef_service: 'Chef de service (intérim)', ingenieur: 'Ingénieur', dessinateur: 'Dessinateur', conducteur: 'Conducteur des travaux', agent: 'Agent', stagiaire: 'Stagiaire', dsp: 'DSP' };
+  if (groupes && groupes.comptes && groupes.comptes.length) Rapports.destinatairesDetail(Store.table('Utilisateurs'), { roles: groupes.comptes }).forEach(function (d) { if (!vus[d.email]) { vus[d.email] = 1; out.push({ nom: Annuaire.nomAffichable(d.nom, d.email), email: d.email, role: d.role, libelle: LIB_G[d.role] || d.role, service: d.service }); } });
   if (toute) Rapports.tousLesComptes(Store.table('Utilisateurs')).forEach(function (d) { if (!vus[d.email]) { vus[d.email] = 1; out.push({ nom: Annuaire.nomAffichable(d.nom, d.email), email: d.email, role: d.role, libelle: d.role + (d.service ? ', ' + d.service : '') }); } });
-  var voulues = personnesNettoyees_(personnes);
-  if (voulues.length) consoPersonnesListe_().forEach(function (p) { if (voulues.indexOf(p.email) >= 0 && !vus[p.email]) { vus[p.email] = 1; out.push({ nom: p.nom, email: p.email, role: p.role, libelle: p.role }); } });
+  personnesNettoyees_(personnes).forEach(function (e) { if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) && !vus[e]) { vus[e] = 1; out.push({ nom: e, email: e, role: 'supplémentaire', libelle: 'Adresse supplémentaire (Paramètres)' }); } });
   return out;
+}
+/** Règles d'envoi en vigueur (Paramètres › Rapport journalier) : groupes de destinataires du consolidé complet, rôles qui reçoivent le rapport de leur service, adresses supplémentaires. */
+function rapportRegles_() {
+  var d = Rapports.groupesDepuisMatrice(rapportMatrice_()); return { groupes: d.groupes, service: d.service, extra: parametreAdresses_('rapport_envoi.extra').map(function (a) { return String(a.email).toLowerCase(); }) };
+}
+/** Migration unique : l'ancienne configuration de l'envoi automatique (propriété CONSO_AUTO : actif, heure, personnes) est reprise dans Paramètres sans jamais écraser une valeur déjà enregistrée. */
+function rapportEnvoiMigrer_() {
+  var props = PropertiesService.getScriptProperties(); if (props.getProperty('RAPPORT_ENVOI_MIGRE_V1') === '1') return;
+  try {
+    var c = JSON.parse(props.getProperty('CONSO_AUTO') || '{}');
+    if (c.actif) parametreEcrireSiAbsent_('rapport_envoi.actif', 'oui', 'migration');
+    if (Number(c.heure) >= 0 && Number(c.heure) <= 23) parametreEcrireSiAbsent_('rapport_envoi.heure', String(Math.floor(Number(c.heure))), 'migration');
+    var extra = personnesNettoyees_(c.personnes); if (extra.length) parametreEcrireSiAbsent_('rapport_envoi.extra', extra.join('\n'), 'migration');
+    props.setProperty('RAPPORT_ENVOI_MIGRE_V1', '1');
+  } catch (e) { /* on réessaiera à la prochaine lecture */ }
 }
 /** Boîtes des groupes d'envoi du consolidé, telles que réglées dans la page Paramètres (valeurs d'origine si rien n'est enregistré). */
 function boitesParametrees_() {
@@ -860,24 +877,26 @@ function consoPersonnes_(req) { var u = Auth.userFromToken(req.token); niveauCon
 function consoDestinataires_(req) {
   var u = Auth.userFromToken(req.token); niveauConsolide_(u);
   if (req.toute_division === true) toutDivisionPermise_(u);
-  var l = consoDestinatairesTous_(groupesNettoyes_(req.groupes), req.personnes, req.toute_division === true).map(function (b) { return { nom: b.nom, email: b.email, role: b.libelle }; });
+  var regles = rapportRegles_(), l = consoDestinatairesTous_(regles.groupes, regles.extra, req.toute_division === true).map(function (b) { return { nom: b.nom, email: b.email, role: b.libelle }; });
   // copies du soir (envoi automatique) : agents qui ont rapporté ce jour-là et leurs vis-à-vis de travail, d'après les rapports actuels
   var date = Dates.isDate(req.date) ? req.date : Dates.today(), actives = parametre_('rapports.copie_agents') !== 'non', copies = [];
-  if (actives) { try { copies = Rapports.copiesListe(Rapports.synthese(chantiersActifs_(), rapportsLus_(), date), Store.table('Utilisateurs'), visavisCarte_(), l.map(function (x) { return x.email; })).map(function (x) { return { nom: Annuaire.nomAffichable(x.nom, x.email), email: x.email, role: x.roles.join(' + '), chantiers: x.chantiers }; }); } catch (e) { copies = []; } }
+  if (actives) { try { copies = Rapports.copiesListe(Rapports.synthese(chantiersActifs_(), rapportsLus_(), date), Store.table('Utilisateurs'), visavisCarte_(), l.map(function (x) { return x.email; }), regles.service).map(function (x) { return { nom: Annuaire.nomAffichable(x.nom, x.email), email: x.email, role: x.roles.join(' + '), chantiers: x.chantiers }; }); } catch (e) { copies = []; } }
   return { destinataires: l, copies: copies, copies_actives: actives, date: date };
 }
 function rapportsConsolideEnvoyer_(req) {
   var u = Auth.userFromToken(req.token); niveauConsolide_(u);
   var date = String(req.date || ''); if (!Dates.isDate(date)) throw new Error('Date invalide');
   if (req.toute_division === true) toutDivisionPermise_(u);
-  return consolideEnvoyerCore_(date, groupesNettoyes_(req.groupes), u.email, req.personnes, req.toute_division === true);
+  var regles = rapportRegles_(); return consolideEnvoyerCore_(date, regles.groupes, u.email, regles.extra, req.toute_division === true);
 }
 // ----- Envoi automatique du soir (option cochée dans Rapports journaliers ; désactivée par défaut)
 function consoAutoConfig_() {
+  rapportEnvoiMigrer_();
   var c = {}; try { c = JSON.parse(PropertiesService.getScriptProperties().getProperty('CONSO_AUTO') || '{}'); } catch (e) { c = {}; }
-  var h = Number(c.heure); return { actif: !!c.actif, heure: h >= 0 && h <= 23 && Math.floor(h) === h ? h : 20, groupes: groupesNettoyes_(c.groupes), dernier: String(c.dernier || ''), essai: String(c.essai || ''), erreur: String(c.erreur || ''), personnes: personnesNettoyees_(c.personnes) };
+  var h = Number(parametre_('rapport_envoi.heure')), regles = rapportRegles_();
+  return { actif: parametre_('rapport_envoi.actif') === 'oui', heure: h >= 0 && h <= 23 && Math.floor(h) === h ? h : 20, groupes: regles.groupes, service: regles.service, dernier: String(c.dernier || ''), essai: String(c.essai || ''), erreur: String(c.erreur || ''), personnes: regles.extra };
 }
-function consoAutoEnregistrer_(c) { PropertiesService.getScriptProperties().setProperty('CONSO_AUTO', JSON.stringify(c)); }
+function consoAutoEnregistrer_(c) { var p = PropertiesService.getScriptProperties(), o = {}; try { o = JSON.parse(p.getProperty('CONSO_AUTO') || '{}'); } catch (e) { o = {}; } o.dernier = c.dernier; o.essai = c.essai; o.erreur = c.erreur; p.setProperty('CONSO_AUTO', JSON.stringify(o)); }   // seuls le dernier envoi et l'état sont gardés ici : le réglage est dans Paramètres
 /** Le déclencheur du soir doit exister (toutes les 15 minutes) tant que l'envoi automatique est coché ; recréé s'il a disparu ou s'il date de l'ancienne version (toutes les heures). */
 function consoAutoAssurerDeclencheur_(force) {
   var cache = CacheService.getScriptCache(); if (!force && cache.get('CONSO_TRIG_OK')) return false;   // vérifié il y a moins d'une demi-heure
@@ -893,16 +912,7 @@ function consoAutoLire_(req) {
   try { if (consoAutoAssurerDeclencheur_(true)) Store.journal('consolide_auto_declencheur', u.email, 'déclencheur recréé'); } catch (e) { /* lecture seule si l'autorisation manque */ }
   return consoAutoConfig_();
 }
-function consoAutoMaj_(req) {
-  var u = Auth.userFromToken(req.token); niveauConsolide_(u);
-  var h = Number(req.heure); if (!(h >= 0 && h <= 23) || Math.floor(h) !== h) throw new Error('Heure : nombre entier de 0 à 23');
-  var ancien = consoAutoConfig_(), c = { actif: !!req.actif, heure: h, groupes: groupesNettoyes_(req.groupes), personnes: personnesNettoyees_(req.personnes), dernier: ancien.dernier, essai: '', erreur: '' };
-  if (c.actif && !CONSOLIDE_GROUPES_.some(function (k) { return c.groupes[k]; }) && !c.personnes.length) throw new Error('Cochez au moins un destinataire pour l\'envoi automatique.');
-  consoAutoEnregistrer_(c);
-  consoAutoAssurerDeclencheur_(true);
-  Store.journal('consolide_auto_maj', u.email, (c.actif ? 'activé à ' + c.heure + ' h' : 'désactivé'));
-  return consoAutoConfig_();
-}
+function consoAutoMaj_(req) { throw new Error('Ce réglage se trouve maintenant dans Paramètres › Rapport journalier (secrétariat).'); }
 /** Déclencheur (toutes les 15 min) : à partir de l'heure réglée, une seule fois par jour, génère (écrase) le consolidé du jour et l'envoie. Sans rapport ce jour-là, rien n'est envoyé. Chaque échec est noté (journal + réglage affiché dans Rapports journaliers). */
 function consoAutoTick() {
   var c = consoAutoConfig_(); if (!c.actif) return;
@@ -1002,4 +1012,13 @@ function menuOrgEnregistrer_(req) {
     Store.journal('menu_organise', u.email, propres.length + ' catégories, ' + n + ' applications rangées');
     return { categories: propres.length, applications: n };
   } finally { lock.releaseLock(); }
+}
+
+/** Règles d'envoi du rapport journalier en lecture seule, pour le secrétariat, le chef de division, les cadres et les chefs de service (et intérims) : page « Règles d'envoi ». */
+function rapportReglesLire_(req) {
+  var u = Auth.userFromToken(req.token), rc = Droits.roleCanon(u.role);
+  if (Droits.rang(rc) > Droits.rang('interim_chef_service')) throw Object.assign(new Error('Réservé aux chefs de service et au-dessus'), { code: 'DROITS' });
+  var m = rapportMatrice_(), c = consoAutoConfig_();
+  return { peut_modifier: rc === 'secretariat', actif: c.actif, heure: c.heure, copies: parametre_('rapports.copie_agents') !== 'non', extra: c.personnes.length,
+    roles: Parametres.ENVOI_ROLES.map(function (r) { return { role: r[0], libelle: r[1], choix: m[r[0]] || r[2], note: r[4] }; }) };
 }

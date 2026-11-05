@@ -82,3 +82,13 @@ test('onglets : adresses, options, réglages ; nouveaux réglages de diffusion e
   assert.strictEqual(P.valider(P.def('diffusion.construction'), 'a@b.dz').valeur, 'a@b.dz');
   assert.strictEqual(P.optionPermise([], null, 'pec.copie_createur', 'agent', () => 0), true);
 });
+test('rapport journalier : tableau par rôle, envoi automatique, valeurs d\'origine = l\'existant', () => {
+  const P = require('../Parametres.gs'), e = P.etat([], null), v = id => e.find(x => x.id === id);
+  assert.deepStrictEqual(['secretariat', 'chef_division', 'chef_service', 'interim_chef_service', 'cadre_sup', 'cpm', 'ordonnateur', 'chef_atelier'].map(r => v('rapport_envoi.role.' + r).valeur), Array(8).fill('complet'));
+  assert.deepStrictEqual(['ingenieur', 'dessinateur', 'conducteur', 'agent', 'stagiaire'].map(r => v('rapport_envoi.role.' + r).valeur), Array(5).fill('service'));
+  assert.deepStrictEqual(['dsp', 'prestataire', 'guest'].map(r => v('rapport_envoi.role.' + r).valeur), ['rien', 'rien', 'rien']);
+  assert.strictEqual(v('rapport_envoi.actif').valeur, 'non'); assert.strictEqual(v('rapport_envoi.heure').valeur, '20'); assert.strictEqual(v('rapport_envoi.role.agent').onglet, 'rapport');
+  assert.ok(P.valider(P.def('rapport_envoi.role.prestataire'), 'complet').erreur);       // jamais de rapport pour un prestataire
+  assert.ok(P.valider(P.def('rapport_envoi.role.secretariat'), 'service').erreur);       // « rapport de son service » n'a pas de sens pour les boîtes
+  assert.strictEqual(P.valider(P.def('rapport_envoi.role.agent'), 'rien').valeur, 'rien'); assert.ok(P.valider(P.def('rapport_envoi.heure'), '24').erreur);
+});

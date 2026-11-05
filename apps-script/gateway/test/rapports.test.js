@@ -309,3 +309,16 @@ test('cadres supérieurs, CPM, ordonnateurs et chefs de service par intérim : d
   assert.deepStrictEqual(Rapports.destinatairesDetail(us, { cadres: true }).map(x => x.role), ['cadre_sup', 'cpm', 'ordonnateur', 'interim_chef_service']);
   assert.deepStrictEqual(Rapports.destinatairesDetail(us, { cadres: false, chef_atelier: true }).map(x => x.role), ['chef_atelier']);
 });
+
+test('tableau « qui reçoit quoi » : rôles boîtes, comptes en consolidé complet, rôles qui reçoivent le rapport de leur service', () => {
+  const r = Rapports.groupesDepuisMatrice({ secretariat: 'complet', chef_division: 'rien', chef_service: 'complet', cadre_sup: 'complet', chef_atelier: 'complet', ingenieur: 'service', agent: 'service', dsp: 'rien', prestataire: 'rien' });
+  assert.deepStrictEqual(r.groupes, { secretariat: true, chef_division: false, chef_service: true, comptes: ['cadre_sup', 'chef_atelier'] });
+  assert.deepStrictEqual(r.service, ['agent', 'ingenieur']);
+});
+test('destinataires par rôles (tableau) et copies par service pour les seuls rôles réglés « service »', () => {
+  const us = [{ uid: 'a', email: 'cadre@x.dz', role: 'cadre_sup', actif: 1, nom: 'C', service: 'X' }, { uid: 'b', email: 'agent@x.dz', role: 'agent', actif: 1, nom: 'A', service: 'Construction' }, { uid: 'c', email: 'ing@x.dz', role: 'ingenieur', actif: 1, nom: 'I', service: 'Construction' }];
+  assert.deepStrictEqual(Rapports.destinatairesDetail(us, { roles: ['cadre_sup', 'ingenieur'] }).map(x => x.email), ['cadre@x.dz', 'ing@x.dz']);
+  const d = { chantiers: [{ id: 'c1', nom: 'Piscine', service: 'Construction', rapports: [{ auteur_email: 'zz@x.dz' }] }] };
+  assert.deepStrictEqual(Rapports.copiesListe(d, us, {}, [], ['agent']).map(x => x.email), ['agent@x.dz']);      // seuls les agents : l'ingénieur est réglé autrement
+  assert.deepStrictEqual(Rapports.copiesListe(d, us, {}, [], []).map(x => x.email), []);
+});
