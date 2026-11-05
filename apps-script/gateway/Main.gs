@@ -259,6 +259,11 @@ function route_(req) {
     case 'fiches_annuler': return fichesAnnuler_(req);
     case 'rapport_media_envoyer': return rapportMediaEnvoyer_(req);
     case 'rapport_media_lire': return rapportMediaLire_(req);
+    case 'rapport_envois_journal': {
+      parametresSecretariat_(req); var shJ = SpreadsheetApp.openById(prop_('DB_ID')).getSheetByName('Journal'), nJ = shJ.getLastRow(), debutJ = Math.max(2, nJ - 1500), vJ = nJ >= 2 ? shJ.getRange(debutJ, 1, nJ - debutJ + 1, 4).getValues() : [];
+      var sortie = vJ.filter(function (r) { return /^consolide/.test(String(r[1])); }).slice(-60).reverse().map(function (r) { return { date: r[0] instanceof Date ? Utilities.formatDate(r[0], 'Africa/Algiers', 'dd/MM HH:mm') : String(r[0]), action: String(r[1]), par: String(r[2]), detail: String(r[3]) }; });
+      return { lignes: sortie, auto: consoAutoConfig_() };
+    }
     case 'mail_quota': { parametresSecretariat_(req); var qr = MailApp.getRemainingDailyQuota(); return { restant: qr, heure: Utilities.formatDate(new Date(), 'Africa/Algiers', 'HH:mm') }; }   // destinataires qu'on peut encore atteindre aujourd'hui (la limite dépend du compte : 100 pour un compte Gmail gratuit, 1 500 pour Google Workspace)
     case 'parametres_lire': return parametresLire_(req);
     case 'parametres_enregistrer': return parametresEnregistrer_(req);
@@ -830,7 +835,8 @@ function consolideEnvoyerCore_(date, groupes, parEmail, personnes, toute, copies
   var c = consolidesLignes_().filter(function (o) { return String(o.date) === date; }).pop();
   var cons = c ? consolideDe_(c) : null;
   if (!cons || !cons.donnees) throw new Error('Aucun consolidé enregistré pour le ' + date + ' : générez-le d\'abord.');
-  var dest = consoDestinatairesTous_(groupes, personnes, toute).map(function (b) { return b.email; });
+  var destObjs = consoDestinatairesTous_(groupes, personnes, toute), dest = destObjs.map(function (b) { return b.email; }), noms = {}, liste = [], exclus = [];
+  destObjs.forEach(function (b) { noms[String(b.email).toLowerCase()] = b.nom; liste.push({ email: b.email, nom: b.nom, type: 'consolidé complet' }); });
   var copiesActives = !!copies;   // le tableau Paramètres › Rapport journalier décide seul : un rôle réglé « Rapport de son service » reçoit sa copie (plus d'autre interrupteur)
   if (!dest.length && !copiesActives) throw new Error('Aucun destinataire pour ce choix (voir le tableau dans Paramètres › Rapport journalier).');
   var quand = ''; try { quand = Utilities.formatDate(new Date(cons.genere_le), 'Africa/Algiers', 'dd/MM/yyyy HH:mm'); } catch (e) { quand = ''; }
@@ -862,6 +868,9 @@ function consolideEnvoyerCore_(date, groupes, parEmail, personnes, toute, copies
   if (copiesActives) {
     try {
       var groupesCopie = Rapports.copiesAgents(cons.donnees, Store.table('Utilisateurs'), visavisCarte_(), dest, Array.isArray(rolesService) ? rolesService : rapportRegles_().service), total = groupesCopie.reduce(function (n, g) { return n + g.emails.length; }, 0), manque = 0;
+      var nomDe = {}; Store.table('Utilisateurs').forEach(function (x) { var k = String(x.email_contact || x.email).toLowerCase(); nomDe[k] = Annuaire.nomAffichable(x.nom, x.email); });
+      groupesCopie.forEach(function (g) { g.emails.forEach(function (e) { liste.push({ email: e, nom: nomDe[String(e).toLowerCase()] || e, type: 'rapport de son service' }); }); });
+      try { exclus = Rapports.copiesExclus(cons.donnees, Store.table('Utilisateurs'), dest, Array.isArray(rolesService) ? rolesService : rapportRegles_().service); } catch (e0) { exclus = []; }
       groupesCopie.forEach(function (g) {
         try {   // un groupe qui échoue (rendu, adresse refusée) ne prive jamais les groupes suivants
           var restant = MailApp.getRemainingDailyQuota() - 3;   // on garde une petite réserve pour les envois manuels
@@ -876,7 +885,12 @@ function consolideEnvoyerCore_(date, groupes, parEmail, personnes, toute, copies
     if (nbCopies) Store.journal('consolide_copies', parEmail, date + ' → ' + nbCopies + ' copie(s) : rapport de leur service (ou de ce qu\'ils ont écrit)');
   }
   if (echecs.length) Store.journal('consolide_adresses_refusees', parEmail, date + ' : ' + echecs.length + ' non envoyé(s) — ' + echecs.slice(0, 8).map(function (x) { return x.email + ' (' + x.erreur + ')'; }).join(' ; '));
-  return { destinataires: dest.length, copies: nbCopies, version: cons.version, echecs: echecs.length };
+  var refuses = {}; echecs.forEach(function (x) { String(x.email).split(' ; ').forEach(function (e) { refuses[e.toLowerCase()] = x.erreur; }); });
+  liste = liste.filter(function (x) { return !refuses[String(x.email).toLowerCase()]; });
+  var quota = -1; try { quota = MailApp.getRemainingDailyQuota(); } catch (eq) { /* illisible */ }
+  var raison = (dest.length + nbCopies) ? '' : (!dest.length && !copiesActives ? 'Aucun destinataire pour ce choix (voir le tableau).' : !dest.length && !(rolesService || []).length ? 'Aucun destinataire pour ce choix (voir le tableau).' : 'Personne n\'a de rapport à recevoir ce jour-là (aucun rapport dans leur service, ou service non renseigné dans leur compte).');
+  Store.journal('consolide_resultat', parEmail, date + ' : ' + (dest.length) + ' complet, ' + nbCopies + ' copie(s), ' + echecs.length + ' refusé(s), quota restant ' + quota + (raison ? ' — ' + raison : ''));
+  return { destinataires: dest.length, copies: nbCopies, version: cons.version, echecs: echecs.length, refuses: echecs.slice(0, 20), liste: liste.slice(0, 200), exclus: exclus.slice(0, 40), quota: quota, raison: raison, date: date };
 }
 /** Personnes (comptes actifs avec e-mail : secrétariat, chefs de service, chef de division) proposées à cocher en plus des boîtes. */
 function consoPersonnesListe_() {
