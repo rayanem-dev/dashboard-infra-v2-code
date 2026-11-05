@@ -122,7 +122,18 @@ var VH = (function () {
     (copies || []).forEach(function (c) { ajouter(c.nom, c.email); });
     return { destinataires: out, sans_compte: inconnus };
   }
-  return { estSonatrach: estSonatrach, etatVisite: etatVisite, destinatairesVisite: destinatairesVisite, joursEntre: joursEntre, norm: norm, immatNorm: immatNorm, CHAMPS: CHAMPS, LIBELLES: LIBELLES, ENTETES_NEUFS: ENTETES_NEUFS, colonnes: colonnes, lire: lire, fusionnerPersonne: fusionnerPersonne, planifier: planifier, finDeMois: finDeMois, prestataireDe: prestataireDe, depuisJournal: depuisJournal };
+  /** Date AAAA-MM-JJ d'une cellule (ISO ou JJ/MM/AAAA) ; '' si illisible. */
+  function dateIso(t) { var s = String(t == null ? '' : t).trim(), m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s); if (m) return m[1] + '-' + m[2] + '-' + m[3]; m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(s); return m ? m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2) : ''; }
+  /** Parmi les immatriculations demandées, celles qui ont DÉJÀ une autorisation valable aujourd'hui (colonne « Valable jusqu'au » ≥ auj) : [{ immat, modele, prestataire, contrat, date, valide }]. */
+  function autorisationsValides(lignes, immats, auj) {
+    var cles = {}, vus = {}, out = []; (immats || []).forEach(function (i) { var k = immatNorm(i); if (k) cles[k] = 1; });
+    (lignes || []).forEach(function (l) {
+      var k = immatNorm(l.immat); if (!k || !cles[k] || vus[k]) return; var fin = dateIso(l.valide);
+      if (fin && fin >= auj) { vus[k] = 1; out.push({ immat: String(l.immat), modele: String(l.modele || ''), prestataire: String(l.prestataire || ''), contrat: String(l.contrat || ''), date: dateIso(l.date), valide: fin }); }
+    });
+    return out;
+  }
+  return { autorisationsValides: autorisationsValides, dateIso: dateIso, estSonatrach: estSonatrach, etatVisite: etatVisite, destinatairesVisite: destinatairesVisite, joursEntre: joursEntre, norm: norm, immatNorm: immatNorm, CHAMPS: CHAMPS, LIBELLES: LIBELLES, ENTETES_NEUFS: ENTETES_NEUFS, colonnes: colonnes, lire: lire, fusionnerPersonne: fusionnerPersonne, planifier: planifier, finDeMois: finDeMois, prestataireDe: prestataireDe, depuisJournal: depuisJournal };
 })();
 if (typeof module !== 'undefined') module.exports = VH;
 

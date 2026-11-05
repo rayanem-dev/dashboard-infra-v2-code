@@ -21,6 +21,9 @@ var PEC_APPELS_ = {
   supprimerFichierGenere: { moteur: 'pecw_supprimerFichierGenere', niveau: 1, fichier: true },
   ouvrirDocPourModification: { moteur: 'pecw_ouvrirDocPourModification', niveau: 1, fichier: true },
   actualiserPdfDepuisDoc: { moteur: 'pecw_actualiserPdfDepuisDoc', niveau: 1, fichier: true },
+  lireSitesContrat: { moteur: 'pecw_lireSitesContrat', niveau: 2, admin: true },
+  definirSitesContrat: { moteur: 'pecw_definirSitesContrat', niveau: 2, admin: true },
+  verifierAutorisationsVehicules: { global: 'pecVerifierVehicules_', niveau: 1 },
   lireSitesFichier: { moteur: 'pecw_lireSitesFichier', niveau: 2, admin: true, fichier: true },
   definirSitesFichier: { moteur: 'pecw_definirSitesFichier', niveau: 2, admin: true, fichier: true, verrou: true },
   ajouterOrganisme: { moteur: 'pecw_ajouterOrganisme', niveau: 2, admin: true },
@@ -143,6 +146,13 @@ function pecCopieCreateur_(u, ids, motif) {
     return dest.length;
   } catch (e) { try { Store.journal('pec_copie_echec', u.email, String(e && e.message || e).slice(0, 150)); } catch (e2) { /* rien */ } return 0; }
 }
+/** Avant de générer une autorisation : les véhicules de la demande qui ont déjà une autorisation valable aujourd'hui (tableau SUIVI VH, colonne « Valable jusqu'au »). Jamais bloquant : sans tableau, liste vide. */
+function pecVerifierVehicules_(d) {
+  try {
+    var immats = ((d && d.personnes) || []).map(function (x) { return x && x.immatriculation; }).filter(Boolean); if (!immats.length) return { success: true, vehicules: [] };
+    var t = vhLireOnglet_(); return { success: true, vehicules: VH.autorisationsValides(t.lignes, immats, Dates.today()) };
+  } catch (e) { return { success: true, vehicules: [], indisponible: true }; }
+}
 function pecGlobale_(nom) { var g = (typeof globalThis !== 'undefined') ? globalThis : this; return g[nom]; }
 
 /** Point d'entrée unique : { fn, args: [...] } → résultat de la fonction d'origine (même forme que dans l'ancienne application). */
@@ -186,6 +196,7 @@ function pecAppeler_(req) {
   // filtres de sortie pour un prestataire
   if (portee !== null && r) {
     if (req.fn === 'obtenirOptionsFormulaire') { r = pecOptionsPourPortee_(r, portee); r.imputation_fixe = true; r.sans_organisme = true; r.peut_envoi = optionActive_('pec.prestataire_envoi'); r.peut_suppression = optionActive_('pec.prestataire_suppression'); }
+    else if (req.fn === 'verifierAutorisationsVehicules' && r.vehicules) r.vehicules = r.vehicules.map(function (x) { return { immat: x.immat, modele: x.modele, valide: x.valide }; });   // un prestataire ne voit ni le nom ni le contrat d'un autre
     else if (req.fn === 'rechercherPersonnes' && r.personnes) r.personnes = r.personnes.filter(function (p) { return badgesDansPortee_(portee, p.entreprise); });
     else if (req.fn === 'listerFichiersGeneres' && r.fichiers) { var mes = pecMesFichiers_(u); r.fichiers = r.fichiers.filter(function (x) { return mes.indexOf(x.id) !== -1; }); }
   }

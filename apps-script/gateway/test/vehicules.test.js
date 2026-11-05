@@ -75,3 +75,9 @@ test('relance de visite : chauffeur retrouvé dans les comptes (ordre des mots l
   assert.deepStrictEqual(r.sans_compte, ['Inconnu Total']);
   assert.deepStrictEqual(VH.destinatairesVisite('Vehicule en attente', comptes, null, []).destinataires, []);
 });
+
+test('autorisations déjà valides : seules les immatriculations demandées, valables aujourd\'hui ou plus', () => {
+  const l = [{ immat: '00164-216-30', modele: 'HILUX', prestataire: 'ETB X', contrat: '53', date: '2026-11-01', valide: '2026-11-30' }, { immat: '01307-316-30', valide: '2026-10-31' }, { immat: '00555-100-30', valide: '30/11/2026' }, { immat: '00999-100-30', valide: '' }];
+  const r = VH.autorisationsValides(l, ['00164 216 30', '01307-316-30', '00555-100-30', '00999-100-30', 'AB'], '2026-11-05');
+  assert.deepStrictEqual(r.map(x => x.immat), ['00164-216-30', '00555-100-30']); assert.strictEqual(r[1].valide, '2026-11-30'); assert.strictEqual(r[0].prestataire, 'ETB X');
+});

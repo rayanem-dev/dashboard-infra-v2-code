@@ -1,6 +1,7 @@
 // Sites concernés par l'accès : cases OUI / NON de l'autorisation, ligne des sites du macaron (maquettes de tableaux Google Docs).
 const test = require('node:test');
 const assert = require('node:assert');
+global.pecSansContrat_ = o => String(o || '').trim().indexOf('Visite sur site') === 0;
 const C = require('../Code.js');
 function cellule(t, gras) { const o = { t, gras: !!gras }; return { getText: () => o.t, editAsText: () => ({ setText(x) { o.t = x; return this; }, setBold(b) { o.gras = b; return this; }, replaceText(re, r) { o.t = o.t.replace(new RegExp(re), r); return this; }, insertText(i, x) { o.t = o.t.slice(0, i) + x + o.t.slice(i); return this; } }), _o: o }; }
 function tableau(lignes) { return { getNumRows: () => lignes.length, getRow: i => ({ getNumCells: () => lignes[i].length, getCell: j => lignes[i][j] }) }; }
@@ -28,4 +29,11 @@ test('macaron : ☒ / ☐ devant les noms, sans doublon, sites sans équivalent 
 test('contrat lu dans l\'autorisation et clé de site', () => {
   assert.strictEqual(C.contratDeAutorisation_(corps([])), '30.INFRA.24');
   assert.strictEqual(C.cleSite_('☒ POSTE  blindé'), 'poste blinde');
+});
+
+test('clé de contrat pour les sites : numéro ; « Visite sur site - Organisme » pour une visite', () => {
+  assert.strictEqual(C.cleSitesPrestataire_('53.INFRA.25 - ETB ZATOUT - Terrassement'), '53.INFRA.25');
+  assert.strictEqual(C.cleSitesPrestataire_('Visite sur site - Organisme X'), 'Visite sur site - Organisme X');
+  const b = { getText: () => 'CONTRAT : Visite sur site - Organisme X\n' };
+  assert.strictEqual(C.contratDeAutorisation_(b), 'Visite sur site - Organisme X');
 });

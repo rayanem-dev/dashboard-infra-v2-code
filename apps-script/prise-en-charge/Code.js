@@ -1346,7 +1346,7 @@ function genererAutorisations(ss, silencieux) {
   });
 
   // Sites concernés : ceux mémorisés pour ce contrat par le secrétariat (bouton « Sites ») ; sans choix mémorisé, le modèle reste tel quel
-  const sitesMemo = sitesDuContrat_(numContrat);
+  const sitesMemo = sitesDuContrat_(cleSitesPrestataire_(prestataireCell));
   if (sitesMemo) { try { appliquerSitesAutorisation_(bodyAutorisations, sitesMemo); appliquerSitesMacaron_(bodyMacarons, sitesMemo); } catch (e) { Logger.log("Sites non appliqués : " + e.message); } }
 
   // Supprimer le paragraphe vide de départ créé par DocumentApp.create()
@@ -1778,12 +1778,31 @@ function appliquerSitesMacaron_(body, coches) {
   return n;
 }
 /** Contrat inscrit dans l'autorisation (« CONTRAT : N° - Entreprise »). */
-function contratDeAutorisation_(body) { const m = /CONTRAT\s*:\s*([^\s-][^\n]*?)\s+-\s+/.exec(body.getText()); return m ? m[1].trim() : ""; }
+function contratDeAutorisation_(body) { const m = /CONTRAT\s*:\s*([^\s-][^\n]*?)\s+-\s+([^\n]*)/.exec(body.getText()); if (!m) return ""; const num = m[1].trim(); return pecSansContrat_(num) ? num + " - " + String(m[2] || "").trim() : num; }
 /** Refait le PDF d'un document généré (même nom, nouvel identifiant), l'ancien va à la corbeille. */
 function refairePdfDepuisDoc_(pdf, doc) {
   const dossier = dossierPdfGeneres_(), nom = pdf.getName();
   const neuf = dossier.createFile(doc.getAs("application/pdf")).setName(nom); pdf.setTrashed(true);
   return { id: neuf.getId(), ancienId: pdf.getId(), nom: nom.replace(/\.pdf$/i, "") };
+}
+
+/** Clé sous laquelle les sites sont mémorisés : le numéro de contrat ; pour une visite sur site (pas de contrat) « Visite sur site - Organisme ». */
+function cleSitesPrestataire_(prestataire) {
+  const t = String(prestataire || "").trim(), p = t.split(" - ");
+  return pecSansContrat_(t) ? p.slice(0, 2).join(" - ").trim() : (p[0] || "").trim();
+}
+/** Avant la génération d'une autorisation : sites déjà mémorisés pour ce contrat (coches = null si jamais réglés : la page demande alors à les choisir une fois). */
+function lireSitesContrat(prestataire) {
+  try { const k = cleSitesPrestataire_(prestataire); return { success: true, cle: k, liste: SITES_AUTORISATION, coches: k ? sitesDuContrat_(k) : null }; }
+  catch (err) { return { success: false, error: err.message }; }
+}
+/** Mémorise les sites du contrat (utilisés à chaque autorisation générée ensuite). */
+function definirSitesContrat(prestataire, sites) {
+  try {
+    const k = cleSitesPrestataire_(prestataire); if (!k) return { success: false, error: "Contrat inconnu." };
+    retenirSitesContrat_(k, Array.isArray(sites) ? sites : []);
+    return { success: true, cle: k, coches: sitesDuContrat_(k) || [] };
+  } catch (err) { return { success: false, error: err.message }; }
 }
 /** Fenêtre « Sites » : état actuel d'une autorisation générée. */
 function lireSitesFichier(fileId) {
@@ -1822,4 +1841,4 @@ function definirSitesFichier(fileId, sites) {
   } catch (err) { return { success: false, error: err.message }; }
 }
 
-if (typeof module !== 'undefined') module.exports = { appliquerSitesAutorisation_, appliquerSitesMacaron_, lireSitesAutorisation_, contratDeAutorisation_, cleSite_, sitesNormaliser_, texteCase_, SITES_AUTORISATION, SITES_MACARON, repartirParBase_, typeFichier_, dateLue_, finContrat_, departManuel_, datesFin_, nomAvecTiret_, largeursColonnes_ };
+if (typeof module !== 'undefined') module.exports = { cleSitesPrestataire_, appliquerSitesAutorisation_, appliquerSitesMacaron_, lireSitesAutorisation_, contratDeAutorisation_, cleSite_, sitesNormaliser_, texteCase_, SITES_AUTORISATION, SITES_MACARON, repartirParBase_, typeFichier_, dateLue_, finContrat_, departManuel_, datesFin_, nomAvecTiret_, largeursColonnes_ };
