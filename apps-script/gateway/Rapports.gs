@@ -286,7 +286,8 @@ var Rapports = (function () {
       '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-bottom:2.5px solid #F0A030;margin-bottom:8px"><tr>' +
       '<td style="vertical-align:top;font-size:11px;line-height:1.4;padding-bottom:6px"><b>SONATRACH</b><br>Activité Exploration – Production<br>Division Production<br>Direction Régionale Rhourde Nouss<br>Division Infrastructure</td>' +
       '<td style="vertical-align:top;text-align:right;padding-bottom:6px"><div style="font-size:16px;font-weight:bold">RAPPORT JOURNALIER CONSOLIDÉ DES CHANTIERS</div><div style="font-weight:bold;margin-top:3px">' + esc(dateLongue(s.date)) + (version ? ' <span style="font-weight:normal;color:#555">· version ' + version + '</span>' : '') + '</div></td></tr></table>' +
-      '<div style="background:' + G + ';padding:6px 9px;margin:0 0 10px"><b>' + s.chantiers.length + '</b> chantier(s) suivi(s) · <b>' + avec.length + '</b> avec rapport · <b>' + sans.length + '</b> sans rapport · effectif total présent : <b>' + eff + '</b></div>';
+      (s.chantiers.length ? '' : '<div style="background:' + G + ';padding:6px 9px;margin:0 0 10px">Aucun rapport de chantier dans votre service aujourd\'hui : voici l\'activité du secrétariat et le point de l\'inventaire.</div>') +
+      (!s.chantiers.length ? '' : '<div style="background:' + G + ';padding:6px 9px;margin:0 0 10px"><b>' + s.chantiers.length + '</b> chantier(s) suivi(s) · <b>' + avec.length + '</b> avec rapport · <b>' + sans.length + '</b> sans rapport · effectif total présent : <b>' + eff + '</b></div>');
     if (s.inventaire && s.inventaire.total) {   // point de situation de l'inventaire (exercice en cours, non clôturé) au nom du responsable de l'opération
       var iv = s.inventaire, pc = Math.max(0, Math.min(100, Number(iv.pct) || 0));
       h += '<div style="border:1px solid #999;margin:0 0 10px;font-size:12.5px"><div style="background:#FFE9D2;padding:4px 8px;font-weight:bold">📦 Point de situation — Inventaire ' + esc(iv.annee) + ' (opération en cours)</div>' +
@@ -441,11 +442,11 @@ var Rapports = (function () {
       var m = norm(u.email_contact || u.email), k = cleService(u.service); if (!m || String(u.actif) === '0' || u.actif === false || rolesCopie.indexOf(rolDe(u)) < 0 || !k || !servicesAvecRapport[k]) return;
       chantiers.forEach(function (c) { if (cleService(c.service) === k) ajouter(m, String(u.nom || ''), c, 'rapport de son service (' + String(u.service || '') + ')'); });
     });
-    // Tout rôle réglé « Rapport de son service » reçoit quelque chose dès qu'il y a eu des rapports ce jour-là : sans rapport dans son service (ou sans service renseigné), il reçoit le rapport de la division, pour voir ce que font ses collègues.
+    // Tout rôle réglé « Rapport de son service » reçoit quelque chose dès qu'il y a eu des rapports ce jour-là : sans rapport dans son service (ou sans service renseigné), il reçoit l'activité du secrétariat et le point de l'inventaire (pas les rapports des autres services).
     var avecRapport = chantiers.filter(function (c) { return (c.rapports || []).length; });
     if (avecRapport.length) (utilisateurs || []).forEach(function (u) {
       var m = norm(u.email_contact || u.email); if (!m || String(u.actif) === '0' || u.actif === false || rolesCopie.indexOf(rolDe(u)) < 0 || destin[m] || ecart[m]) return;
-      avecRapport.forEach(function (c) { ajouter(m, String(u.nom || ''), c, 'rapport de la division (pas de rapport dans son service)'); });
+      destin[m] = {}; info[m] = { nom: String(u.nom || ''), roles: ['activité du secrétariat et inventaire (pas de rapport dans son service)'] };   // aucun chantier : seulement l'encadré du secrétariat et le point de l'inventaire
     });
     return { destin: destin, info: info };
   }

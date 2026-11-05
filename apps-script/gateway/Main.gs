@@ -852,10 +852,10 @@ function consolideEnvoyerCore_(date, groupes, parEmail, personnes, toute, copies
     return { m: m, pieces: pieces, blobs: blobs };
   }
   var nbOk = 0, echecs = [];
+  // Encadré « Activité du secrétariat » (et point de situation de l'inventaire en cours, déjà dans le consolidé) : dans TOUS les envois, consolidé complet comme copies par service
+  var activite = null; try { activite = typeof secretariatActivite_ === 'function' ? secretariatActivite_(date) : null; } catch (ea) { activite = null; }
   if (dest.length) {
-    // Encadré « Activité du secrétariat » : seulement pour les boîtes du secrétariat (envoi séparé) ; tous les autres reçoivent le consolidé sans cet encadré
-    var activite = typeof secretariatActivite_ === 'function' ? secretariatActivite_(date) : null, boitesSec = parametreAdresses_('rapports.boites_secretariat').map(function (b) { return String(b.email).toLowerCase(); });
-    var destSec = activite ? dest.filter(function (e) { return boitesSec.indexOf(String(e).toLowerCase()) >= 0; }) : [], destAutres = dest.filter(function (e) { return destSec.indexOf(e) < 0; });
+    var destSec = activite ? dest.slice() : [], destAutres = dest.filter(function (e) { return destSec.indexOf(e) < 0; });
     if (destSec.length) { var avecSec = rendu(Object.assign({}, cons.donnees, { secretariat: activite })); var rs0 = Rapports.envoyerParPaquets(destSec, 50, function (lot) { MailApp.sendEmail({ to: lot.join(','), name: 'Division Infrastructure RNS', subject: avecSec.m.sujet, htmlBody: avecSec.m.html, inlineImages: avecSec.blobs, attachments: avecSec.pieces }); }); nbOk += rs0.ok; echecs = echecs.concat(rs0.echecs); }
     var tout = destAutres.length ? rendu(cons.donnees) : null;
     if (destAutres.length) {   // paquets de 50 ; « toute la division » : en copie cachée (les adresses ne sont pas exposées entre destinataires). Une adresse refusée n'empêche jamais les autres.
@@ -875,7 +875,9 @@ function consolideEnvoyerCore_(date, groupes, parEmail, personnes, toute, copies
         try {   // un groupe qui échoue (rendu, adresse refusée) ne prive jamais les groupes suivants
           var restant = MailApp.getRemainingDailyQuota() - 3;   // on garde une petite réserve pour les envois manuels
           var cibles = g.emails.slice(0, Math.max(0, restant)); manque += g.emails.length - cibles.length; if (!cibles.length) return;
-          var sub = { date: cons.donnees.date, chantiers: cons.donnees.chantiers.filter(function (ch) { return g.chantiers.indexOf(ch.id) >= 0; }) }, r = rendu(sub);
+          var sub = { date: cons.donnees.date, chantiers: cons.donnees.chantiers.filter(function (ch) { return g.chantiers.indexOf(ch.id) >= 0; }), inventaire: cons.donnees.inventaire, secretariat: activite };
+          if (!sub.chantiers.length && !sub.inventaire && !sub.secretariat) return;   // rien à montrer (ni rapport, ni activité du secrétariat, ni inventaire) : pas de message vide
+          var r = rendu(sub);
           var rc = Rapports.envoyerParPaquets(cibles, 40, function (lot) { var corps = { name: 'Division Infrastructure RNS', subject: 'Votre rapport journalier — ' + r.m.sujet.replace(/^Rapport journalier consolidé — /, ''), htmlBody: r.m.html, inlineImages: r.blobs, attachments: r.pieces }, tete = parametreAdresses_('rapports.boites_secretariat')[0];   // pas de Session.getEffectiveUser (autorisation « userinfo.email » absente du manifeste) : la boîte du secrétariat sert de destinataire visible, les agents sont en copie cachée
             if (tete) { corps.to = tete.email; corps.bcc = lot.join(','); } else { corps.to = lot[0]; if (lot.length > 1) corps.bcc = lot.slice(1).join(','); }
             MailApp.sendEmail(corps); });

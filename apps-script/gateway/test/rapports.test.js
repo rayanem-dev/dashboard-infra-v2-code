@@ -283,8 +283,8 @@ test('copies du soir : chaque inscrit (hors DSP, prestataire, invité) reçoit l
   assert.deepStrictEqual(de('cond.constr@x.dz'), ['Piscine', 'Route']); assert.deepStrictEqual(de('agent.constr@x.dz'), ['Piscine', 'Route']); assert.deepStrictEqual(de('stag@x.dz'), ['Piscine', 'Route']); assert.deepStrictEqual(de('perso.contact@x.dz'), ['Piscine', 'Route']);
   assert.deepStrictEqual(de('aide.elec@x.dz'), ['Piscine']);               // l'aidant d'un autre service : seulement ce qu'il a écrit, pas son service (aucun rapport dans son service)
   ['dsp@x.dz', 'presta@x.dz', 'inv@x.dz', 'inactif@x.dz', 'atelier@x.dz'].forEach(e => assert.strictEqual(de(e), undefined, e));
-  assert.deepStrictEqual(de('ent.agent@x.dz'), ['Piscine']);   // aucun rapport dans son service : il reçoit le rapport de la division (voir ce que font ses collègues)
-  assert.deepStrictEqual(Rapports.copiesAgents(d, us, {}, ['cond.constr@x.dz', 'agent.constr@x.dz', 'stag@x.dz', 'perso.contact@x.dz']), [{ chantiers: ['c1'], emails: ['aide.elec@x.dz', 'ent.agent@x.dz'] }]);   // déjà au consolidé complet : écartés
+  assert.deepStrictEqual(de('ent.agent@x.dz'), []);   // aucun rapport dans son service : ni chantier, mais l'activité du secrétariat et l'inventaire (ajoutés à l'envoi)
+  assert.deepStrictEqual(Rapports.copiesAgents(d, us, {}, ['cond.constr@x.dz', 'agent.constr@x.dz', 'stag@x.dz', 'perso.contact@x.dz']), [{ chantiers: [], emails: ['ent.agent@x.dz'] }, { chantiers: ['c1'], emails: ['aide.elec@x.dz'] }]);   // déjà au consolidé complet : écartés ; l'agent sans rapport dans son service reçoit seulement secrétariat + inventaire
   assert.deepStrictEqual(Rapports.copiesAgents({ chantiers: [] }, us, {}, []), []);
 });
 
@@ -329,11 +329,17 @@ test('rôles saisis de travers (Ordonateur, Cadre_Sup…) reconnus comme le rôl
   const us = [{ email: 'a@x.dz', nom: 'A', role: 'Agent', service: 'Service Construction', actif: 1 }, { email: 'b@x.dz', nom: 'B', role: 'AGENT', service: '', actif: 1 }, { email: 'c@x.dz', nom: 'C', role: 'ordonateur', service: 'Service Construction', actif: 1 }, { email: 'd@x.dz', nom: 'D', role: 'agent', service: 'Service Travaux Entretien', actif: 1 }];
   const donnees = { date: '2026-11-04', chantiers: [{ id: 'c1', nom: 'Ch1', service: 'Construction', rapports: [{ auteur_email: 'z@x.dz' }] }] };
   const l = Rapports.copiesListe(donnees, us, null, [], ['agent']);
-  assert.deepStrictEqual(l.map(x => x.email), ['a@x.dz', 'b@x.dz', 'd@x.dz']);   // b (sans service) et d (service sans rapport) reçoivent le rapport de la division
+  assert.deepStrictEqual(l.map(x => x.email), ['a@x.dz', 'b@x.dz', 'd@x.dz']);   // b (sans service) et d (service sans rapport) sont servis (secrétariat + inventaire, sans chantier)
+  assert.deepStrictEqual(l.find(x => x.email === 'b@x.dz').chantiers, []);
   assert.deepStrictEqual(Rapports.copiesExclus(donnees, us, [], ['agent']), []);
   assert.strictEqual(Rapports.copiesExclus({ date: 'x', chantiers: [] }, us, [], ['agent']).length, 3);   // aucun rapport du tout : personne ne reçoit rien (et la liste le dit)
   assert.deepStrictEqual(Rapports.destinatairesDetail(us, { roles: ['ordonnateur'] }).map(x => x.email), ['c@x.dz']);
   const envoyes = [];
   const r = Rapports.envoyerParPaquets(['ok1@x.dz', 'mauvaise', 'ko@x.dz', 'ok2@x.dz', 'OK1@x.dz'], 4, lot => { if (lot.indexOf('ko@x.dz') >= 0) throw new Error('refusée'); envoyes.push(lot.join(',')); });
   assert.strictEqual(r.ok, 2); assert.deepStrictEqual(envoyes, ['ok1@x.dz', 'ok2@x.dz']); assert.deepStrictEqual(r.echecs.map(x => x.email).sort(), ['ko@x.dz', 'mauvaise']);
+});
+
+test('consolideMail sans chantier : message explicite, encadrés secrétariat et inventaire présents', () => {
+  const h = Rapports.consolideMail({ date: '2026-11-05', chantiers: [], inventaire: { annee: '2026', total: 155, trouves: 68, restants: 87, pct: 43.9, ce_jour: 33, responsable: 'F A' }, secretariat: { pec: { total: 11, personnes: 22, entreprises: [] }, autorisations: { demandes: 2, vehicules: 2 } } }, 1, { genere_par: 'x', genere_le: 'y' }, {}).html;
+  assert.ok(/Aucun rapport de chantier dans votre service/.test(h)); assert.ok(/Inventaire 2026/.test(h)); assert.ok(/Activité du secrétariat/.test(h));
 });
