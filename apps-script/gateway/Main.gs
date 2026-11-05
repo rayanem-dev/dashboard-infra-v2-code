@@ -825,7 +825,7 @@ function consolideEnvoyerCore_(date, groupes, parEmail, personnes, toute, copies
   var cons = c ? consolideDe_(c) : null;
   if (!cons || !cons.donnees) throw new Error('Aucun consolidé enregistré pour le ' + date + ' : générez-le d\'abord.');
   var dest = consoDestinatairesTous_(groupes, personnes, toute).map(function (b) { return b.email; });
-  var copiesActives = !!copies && parametre_('rapports.copie_agents') !== 'non';   // copies du soir : envoi automatique seulement, réglable dans Paramètres
+  var copiesActives = !!copies;   // le tableau Paramètres › Rapport journalier décide seul : un rôle réglé « Rapport de son service » reçoit sa copie (plus d'autre interrupteur)
   if (!dest.length && !copiesActives) throw new Error('Aucun destinataire pour ce choix (voir le tableau dans Paramètres › Rapport journalier).');
   var quand = ''; try { quand = Utilities.formatDate(new Date(cons.genere_le), 'Africa/Algiers', 'dd/MM/yyyy HH:mm'); } catch (e) { quand = ''; }
   var meta = { genere_par: cons.genere_par, genere_le: quand }, mm = { plan: { cid: {} }, blobs: {}, data: {}, liens: {} };
@@ -839,15 +839,17 @@ function consolideEnvoyerCore_(date, groupes, parEmail, personnes, toute, copies
       pieces.push(Utilities.newBlob('<html><head><meta charset="utf-8"></head><body>' + mp.html + '</body></html>', 'text/html', 'consolide.html').getAs('application/pdf').setName('Rapport-consolide-' + date + '.pdf')); } catch (e) { /* le corps du message contient déjà tout le détail */ }
     return { m: m, pieces: pieces, blobs: blobs };
   }
+  var nbOk = 0, echecs = [];
   if (dest.length) {
     // Encadré « Activité du secrétariat » : seulement pour les boîtes du secrétariat (envoi séparé) ; tous les autres reçoivent le consolidé sans cet encadré
     var activite = typeof secretariatActivite_ === 'function' ? secretariatActivite_(date) : null, boitesSec = parametreAdresses_('rapports.boites_secretariat').map(function (b) { return String(b.email).toLowerCase(); });
     var destSec = activite ? dest.filter(function (e) { return boitesSec.indexOf(String(e).toLowerCase()) >= 0; }) : [], destAutres = dest.filter(function (e) { return destSec.indexOf(e) < 0; });
-    if (destSec.length) { var avecSec = rendu(Object.assign({}, cons.donnees, { secretariat: activite })); MailApp.sendEmail({ to: destSec.join(','), name: 'Division Infrastructure RNS', subject: avecSec.m.sujet, htmlBody: avecSec.m.html, inlineImages: avecSec.blobs, attachments: avecSec.pieces }); }
+    if (destSec.length) { var avecSec = rendu(Object.assign({}, cons.donnees, { secretariat: activite })); var rs0 = Rapports.envoyerParPaquets(destSec, 50, function (lot) { MailApp.sendEmail({ to: lot.join(','), name: 'Division Infrastructure RNS', subject: avecSec.m.sujet, htmlBody: avecSec.m.html, inlineImages: avecSec.blobs, attachments: avecSec.pieces }); }); nbOk += rs0.ok; echecs = echecs.concat(rs0.echecs); }
     var tout = destAutres.length ? rendu(cons.donnees) : null;
-    if (toute) {   // toute la division : envoi par paquets de 50 en copie cachée (les adresses ne sont pas exposées entre destinataires)
-      for (var k = 0; k < destAutres.length; k += 50) MailApp.sendEmail({ to: parEmail, bcc: destAutres.slice(k, k + 50).join(','), name: 'Division Infrastructure RNS', subject: tout.m.sujet, htmlBody: tout.m.html, inlineImages: tout.blobs, attachments: tout.pieces });
-    } else if (destAutres.length) MailApp.sendEmail({ to: destAutres.join(','), name: 'Division Infrastructure RNS', subject: tout.m.sujet, htmlBody: tout.m.html, inlineImages: tout.blobs, attachments: tout.pieces });
+    if (destAutres.length) {   // paquets de 50 ; « toute la division » : en copie cachée (les adresses ne sont pas exposées entre destinataires). Une adresse refusée n'empêche jamais les autres.
+      var rs1 = Rapports.envoyerParPaquets(destAutres, 50, function (lot) { MailApp.sendEmail(toute ? { to: parEmail, bcc: lot.join(','), name: 'Division Infrastructure RNS', subject: tout.m.sujet, htmlBody: tout.m.html, inlineImages: tout.blobs, attachments: tout.pieces } : { to: lot.join(','), name: 'Division Infrastructure RNS', subject: tout.m.sujet, htmlBody: tout.m.html, inlineImages: tout.blobs, attachments: tout.pieces }); });
+      nbOk += rs1.ok; echecs = echecs.concat(rs1.echecs);
+    }
     Store.journal('consolide_envoye', parEmail, date + ' v' + cons.version + ' → ' + dest.length + ' destinataire(s)' + (toute ? ' [TOUTE LA DIVISION]' : ''));
   }
   var nbCopies = 0;
@@ -855,16 +857,20 @@ function consolideEnvoyerCore_(date, groupes, parEmail, personnes, toute, copies
     try {
       var groupesCopie = Rapports.copiesAgents(cons.donnees, Store.table('Utilisateurs'), visavisCarte_(), dest, Array.isArray(rolesService) ? rolesService : rapportRegles_().service), total = groupesCopie.reduce(function (n, g) { return n + g.emails.length; }, 0), manque = 0;
       groupesCopie.forEach(function (g) {
-        var restant = MailApp.getRemainingDailyQuota() - 3;   // on garde une petite réserve pour les envois manuels
-        var cibles = g.emails.slice(0, Math.max(0, restant)); manque += g.emails.length - cibles.length; if (!cibles.length) return;
-        var sub = { date: cons.donnees.date, chantiers: cons.donnees.chantiers.filter(function (ch) { return g.chantiers.indexOf(ch.id) >= 0; }) }, r = rendu(sub);
-        for (var k = 0; k < cibles.length; k += 40) { MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(), bcc: cibles.slice(k, k + 40).join(','), name: 'Division Infrastructure RNS', subject: 'Votre rapport journalier — ' + r.m.sujet.replace(/^Rapport journalier consolidé — /, ''), htmlBody: r.m.html, inlineImages: r.blobs, attachments: r.pieces }); nbCopies += Math.min(40, cibles.length - k); }
+        try {   // un groupe qui échoue (rendu, adresse refusée) ne prive jamais les groupes suivants
+          var restant = MailApp.getRemainingDailyQuota() - 3;   // on garde une petite réserve pour les envois manuels
+          var cibles = g.emails.slice(0, Math.max(0, restant)); manque += g.emails.length - cibles.length; if (!cibles.length) return;
+          var sub = { date: cons.donnees.date, chantiers: cons.donnees.chantiers.filter(function (ch) { return g.chantiers.indexOf(ch.id) >= 0; }) }, r = rendu(sub);
+          var rc = Rapports.envoyerParPaquets(cibles, 40, function (lot) { MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(), bcc: lot.join(','), name: 'Division Infrastructure RNS', subject: 'Votre rapport journalier — ' + r.m.sujet.replace(/^Rapport journalier consolidé — /, ''), htmlBody: r.m.html, inlineImages: r.blobs, attachments: r.pieces }); });
+          nbCopies += rc.ok; echecs = echecs.concat(rc.echecs);
+        } catch (eg) { echecs.push({ email: (g.emails || []).join(' ; ').slice(0, 120), erreur: String(eg && eg.message || eg).slice(0, 100) }); }
       });
       if (manque) Store.journal('consolide_copies_echec', parEmail, 'quota d\'e-mails insuffisant : ' + manque + ' copie(s) sur ' + total + ' non envoyée(s)');
     } catch (e) { Store.journal('consolide_copies_echec', parEmail, e.message); }
     if (nbCopies) Store.journal('consolide_copies', parEmail, date + ' → ' + nbCopies + ' copie(s) : rapport de leur service (ou de ce qu\'ils ont écrit)');
   }
-  return { destinataires: dest.length, copies: nbCopies, version: cons.version };
+  if (echecs.length) Store.journal('consolide_adresses_refusees', parEmail, date + ' : ' + echecs.length + ' non envoyé(s) — ' + echecs.slice(0, 8).map(function (x) { return x.email + ' (' + x.erreur + ')'; }).join(' ; '));
+  return { destinataires: dest.length, copies: nbCopies, version: cons.version, echecs: echecs.length };
 }
 /** Personnes (comptes actifs avec e-mail : secrétariat, chefs de service, chef de division) proposées à cocher en plus des boîtes. */
 function consoPersonnesListe_() {
@@ -920,9 +926,10 @@ function consoDestinataires_(req) {
   if (req.toute_division === true) toutDivisionPermise_(u);
   var regles = rapportRegles_(req.roles), l = consoDestinatairesTous_(regles.groupes, regles.extra, req.toute_division === true).map(function (b) { return { nom: b.nom, email: b.email, role: b.libelle }; });
   // copies du soir (envoi automatique) : agents qui ont rapporté ce jour-là et leurs vis-à-vis de travail, d'après les rapports actuels
-  var date = Dates.isDate(req.date) ? req.date : Dates.today(), actives = parametre_('rapports.copie_agents') !== 'non', copies = [];
+  var date = Dates.isDate(req.date) ? req.date : Dates.today(), actives = true, copies = [], exclus = [];
   if (actives) { try { copies = Rapports.copiesListe(Rapports.synthese(chantiersActifs_(), rapportsLus_(), date), Store.table('Utilisateurs'), visavisCarte_(), l.map(function (x) { return x.email; }), regles.service).map(function (x) { return { nom: Annuaire.nomAffichable(x.nom, x.email), email: x.email, role: x.roles.join(' + '), chantiers: x.chantiers }; }); } catch (e) { copies = []; } }
-  return { destinataires: l, copies: copies, copies_actives: actives, date: date };
+  try { exclus = Rapports.copiesExclus(Rapports.synthese(chantiersActifs_(), rapportsLus_(), date), Store.table('Utilisateurs'), l.map(function (x) { return x.email; }), regles.service); } catch (e) { exclus = []; }
+  return { destinataires: l, copies: copies, copies_actives: actives, exclus: exclus, date: date };
 }
 function rapportsConsolideEnvoyer_(req) {
   var u = Auth.userFromToken(req.token); niveauConsolide_(u);
@@ -1063,6 +1070,6 @@ function rapportReglesLire_(req) {
   var u = Auth.userFromToken(req.token), rc = Droits.roleCanon(u.role);
   if (Droits.rang(rc) > Droits.rang('interim_chef_service')) throw Object.assign(new Error('Réservé aux chefs de service et au-dessus'), { code: 'DROITS' });
   var m = rapportMatrice_(), c = consoAutoConfig_();
-  return { peut_modifier: rc === 'secretariat', actif: c.actif, heure: c.heure, copies: parametre_('rapports.copie_agents') !== 'non', extra: c.personnes.length,
+  return { peut_modifier: rc === 'secretariat', actif: c.actif, heure: c.heure, copies: true, extra: c.personnes.length,
     roles: Parametres.ENVOI_ROLES.map(function (r) { return { role: r[0], libelle: r[1], choix: m[r[0]] || r[2], note: r[4] }; }) };
 }

@@ -9,6 +9,8 @@
 var Rapports = (function () {
   var MAX_TEXTE = 1000;
   function norm(s) { return String(s == null ? '' : s).trim().toLowerCase(); }
+  /** Rôle canonique d'un compte (« Ordonateur », « Cadre_Sup », « Interim chef service »… → identifiant du rôle) : la saisie du rôle ne doit jamais priver quelqu'un du rapport. */
+  function rolDe(u) { var c = (typeof Droits !== 'undefined' && Droits.roleCanon) ? Droits.roleCanon(u && u.role) : ''; return c || norm(u && u.role); }
   function nettoyer(s, max) { return String(s == null ? '' : s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').trim().slice(0, max || MAX_TEXTE); }
 
   function cle(date, chantier, email) { return [date, norm(chantier), norm(email)].join('|'); }
@@ -436,7 +438,7 @@ var Rapports = (function () {
     chantiers.forEach(function (c) { (c.rapports || []).forEach(function (r) { var a = parEmail[norm(r.auteur_email)]; if (a) ajouter(a.mail, a.nom, c, 'a établi un rapport'); }); });
     var servicesAvecRapport = {}; chantiers.forEach(function (c) { if ((c.rapports || []).length) servicesAvecRapport[cleService(c.service)] = 1; });
     (utilisateurs || []).forEach(function (u) {
-      var m = norm(u.email_contact || u.email), k = cleService(u.service); if (!m || String(u.actif) === '0' || u.actif === false || rolesCopie.indexOf(norm(u.role)) < 0 || !k || !servicesAvecRapport[k]) return;
+      var m = norm(u.email_contact || u.email), k = cleService(u.service); if (!m || String(u.actif) === '0' || u.actif === false || rolesCopie.indexOf(rolDe(u)) < 0 || !k || !servicesAvecRapport[k]) return;
       chantiers.forEach(function (c) { if (cleService(c.service) === k) ajouter(m, String(u.nom || ''), c, 'rapport de son service (' + String(u.service || '') + ')'); });
     });
     return { destin: destin, info: info };
@@ -447,6 +449,35 @@ var Rapports = (function () {
     return Object.keys(groupes).sort().map(function (k) { groupes[k].emails.sort(); return groupes[k]; });
   }
   /** Même calcul, personne par personne (aperçu « Voir les destinataires ») : [{ email, nom, roles, chantiers: [noms] }]. */
+  /**
+   * Personnes dont le rôle est réglé « Rapport de son service » mais qui ne recevraient RIEN, avec la raison : [{ nom, email, role, raison }].
+   * deja = adresses qui reçoivent déjà le consolidé complet (écartées). Sert à l'aperçu « Voir les destinataires » : on voit tout de suite qui manque et pourquoi.
+   */
+  function copiesExclus(donnees, utilisateurs, deja, roles) {
+    var c = calculerCopies(donnees, utilisateurs, null, deja, roles), rolesCopie = Array.isArray(roles) ? roles.map(norm) : ROLES_COPIE, ecart = {}, chantiers = (donnees && donnees.chantiers) || [], out = [];
+    (deja || []).forEach(function (m) { ecart[norm(m)] = 1; });
+    var services = {}; chantiers.forEach(function (ch) { if ((ch.rapports || []).length) services[cleService(ch.service)] = 1; });
+    (utilisateurs || []).forEach(function (u) {
+      if (String(u.actif) === '0' || u.actif === false || rolesCopie.indexOf(rolDe(u)) < 0) return;
+      var m = norm(u.email_contact || u.email), nom = String(u.nom || u.email || ''), role = rolDe(u);
+      if (!m || m.indexOf('@') < 1) { out.push({ nom: nom, email: '', role: role, raison: 'pas d\'adresse e-mail valide' }); return; }
+      if (ecart[m] || c.destin[m]) return;
+      var k = cleService(u.service);
+      out.push({ nom: nom, email: m, role: role, raison: !String(u.service || '').trim() ? 'service non renseigné dans son compte (il ne reçoit que ce qu\'il a écrit)' : !services[k] ? 'aucun rapport saisi ce jour-là dans son service (' + String(u.service) + ')' : 'service non reconnu (' + String(u.service) + ')' });
+    });
+    return out;
+  }
+  /** Envoie par paquets ; si un paquet échoue (adresse refusée), chaque adresse du paquet est réessayée seule : une mauvaise adresse ne prive jamais les autres. Retourne { ok, echecs: [{ email, erreur }] }. */
+  function envoyerParPaquets(adresses, taille, envoyer) {
+    var bon = /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/, liste = [], vus = {}, echecs = [], ok = 0, i;
+    (adresses || []).forEach(function (a) { var e = String(a == null ? '' : a).trim(); if (!e) return; if (!bon.test(e)) { echecs.push({ email: e, erreur: 'adresse invalide' }); return; } var k = e.toLowerCase(); if (!vus[k]) { vus[k] = 1; liste.push(e); } });
+    for (i = 0; i < liste.length; i += taille) {
+      var lot = liste.slice(i, i + taille);
+      try { envoyer(lot); ok += lot.length; }
+      catch (e1) { lot.forEach(function (x) { try { envoyer([x]); ok += 1; } catch (e2) { echecs.push({ email: x, erreur: String(e2 && e2.message || e2).slice(0, 100) }); } }); }
+    }
+    return { ok: ok, echecs: echecs };
+  }
   function copiesListe(donnees, utilisateurs, carte, deja, roles) {
     var c = calculerCopies(donnees, utilisateurs, carte, deja, roles);
     return Object.keys(c.destin).sort().map(function (m) { return { email: m, nom: c.info[m].nom, roles: c.info[m].roles, chantiers: Object.keys(c.destin[m]).map(function (k) { return c.destin[m][k]; }) }; });
@@ -457,7 +488,7 @@ var Rapports = (function () {
     (utilisateurs || []).forEach(function (u) {
       var m = norm(u.email_contact || u.email);
       if (String(u.actif) === '0' || u.actif === false || !m || m.indexOf('@') < 1 || vus[m]) return;
-      vus[m] = 1; out.push({ nom: String(u.nom || ''), email: m, role: norm(u.role), service: String(u.service || '') });
+      vus[m] = 1; out.push({ nom: String(u.nom || ''), email: m, role: rolDe(u), service: String(u.service || '') });
     });
     return out;
   }
@@ -472,8 +503,8 @@ var Rapports = (function () {
     var vus = {}, out = [];
     (utilisateurs || []).forEach(function (u) {
       var m = norm(u.email_contact || u.email);
-      if (roles.indexOf(norm(u.role)) < 0 || String(u.actif) === '0' || u.actif === false || !m || vus[m]) return;
-      vus[m] = 1; out.push({ nom: String(u.nom || ''), email: m, role: norm(u.role), service: String(u.service || '') });
+      if (roles.indexOf(rolDe(u)) < 0 || String(u.actif) === '0' || u.actif === false || !m || vus[m]) return;
+      vus[m] = 1; out.push({ nom: String(u.nom || ''), email: m, role: rolDe(u), service: String(u.service || '') });
     });
     return out;
   }
@@ -485,7 +516,7 @@ var Rapports = (function () {
     Object.keys(m).forEach(function (r) { if (m[r] === 'complet' && ROLES_BOITES_ENVOI.indexOf(r) < 0) g.comptes.push(r); else if (m[r] === 'service') service.push(r); });
     g.comptes.sort(); service.sort(); return { groupes: g, service: service };
   }
-  return { groupesDepuisMatrice: groupesDepuisMatrice, ROLES_BOITES_ENVOI: ROLES_BOITES_ENVOI, cleService: cleService, copiesListe: copiesListe, copiesAgents: copiesAgents, statistiques: statistiques, tousLesComptes: tousLesComptes, texteLibreHtml: texteLibreHtml, boitesDestinataires: boitesDestinataires, BOITES: BOITES, destinatairesDetail: destinatairesDetail, peutCorriger: peutCorriger, corriger: corriger, idsSup: idsSup, consolideMail: consolideMail, destinataires: destinataires, tableau: tableau, valider: valider, lignesEnTexte: lignesEnTexte, cleService: cleService, servicePareil: servicePareil, chantiersVisibles: chantiersVisibles, chantiersDepuisCpm: chantiersDepuisCpm, PHASES: PHASES, horsExecution: horsExecution, jusquA: jusquA, ouvert: ouvert, etiquette: etiquette, ouvrirChantier: ouvrirChantier, slugContrat: slugContrat, filtrer: filtrer, synthese: synthese, peutViser: peutViser, dansLaPortee: dansLaPortee, cle: cle, nettoyer: nettoyer };
+  return { groupesDepuisMatrice: groupesDepuisMatrice, ROLES_BOITES_ENVOI: ROLES_BOITES_ENVOI, cleService: cleService, copiesListe: copiesListe, copiesExclus: copiesExclus, envoyerParPaquets: envoyerParPaquets, copiesAgents: copiesAgents, statistiques: statistiques, tousLesComptes: tousLesComptes, texteLibreHtml: texteLibreHtml, boitesDestinataires: boitesDestinataires, BOITES: BOITES, destinatairesDetail: destinatairesDetail, peutCorriger: peutCorriger, corriger: corriger, idsSup: idsSup, consolideMail: consolideMail, destinataires: destinataires, tableau: tableau, valider: valider, lignesEnTexte: lignesEnTexte, cleService: cleService, servicePareil: servicePareil, chantiersVisibles: chantiersVisibles, chantiersDepuisCpm: chantiersDepuisCpm, PHASES: PHASES, horsExecution: horsExecution, jusquA: jusquA, ouvert: ouvert, etiquette: etiquette, ouvrirChantier: ouvrirChantier, slugContrat: slugContrat, filtrer: filtrer, synthese: synthese, peutViser: peutViser, dansLaPortee: dansLaPortee, cle: cle, nettoyer: nettoyer };
 })();
 
 if (typeof module !== 'undefined') module.exports = Rapports;
