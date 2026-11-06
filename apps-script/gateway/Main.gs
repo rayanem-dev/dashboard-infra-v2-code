@@ -149,6 +149,9 @@ function route_(req) {
     case 'admin_mdp_defaut': return connexionsMdpDefautTous_(req);
     case 'admin_emails': return emailsControle_(req);
     case 'admin_email_contact': return emailContactAdmin_(req);
+    case 'admin_bddorga_fiche': return bddFicheLire_(req);
+    case 'admin_bddorga_ecrire': return bddFicheEcrire_(req);
+    case 'admin_bddorga_ajouter': return bddFicheAjouter_(req);
     case 'admin_utilisateur_modifier': {
       // Modifie les champs d'un compte : écrits dans BDDORGA quand la colonne existe, sinon dans Gateway_DB. Les champs que BDDORGA impose (ex. le nom) sont signalés.
       var a12 = admin_(req); cible_(req.email);

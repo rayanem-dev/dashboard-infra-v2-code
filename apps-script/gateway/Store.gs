@@ -86,8 +86,10 @@ var Store = (function () {
       var props = PropertiesService.getScriptProperties(), id = props.getProperty('ORGA_ID') || ORGA_ID_DEFAUT;
       var sh = SpreadsheetApp.openById(id).getSheetByName('BDDORGA');
       var plan = UBD.planEcriture(sh.getDataRange().getValues(), ancien, { email: nouveau }, {});
-      if (plan.erreur) throw new Error('BDDORGA : ' + plan.erreur + ' (rien n\'a été modifié)');
-      plan.ecritures.forEach(function (e) { var cell = sh.getRange(plan.ligne, e.col); cell.setNumberFormat('@'); cell.setValue(e.valeur); });
+      var cpt = utilisateur(ancien);
+      // Un compte absent de BDDORGA (prestataire, externe) n'a rien à y changer : on renomme seulement la passerelle.
+      if (plan.erreur && !(cpt && cpt.horsBDDORGA) && !/introuvable/i.test(plan.erreur)) throw new Error('BDDORGA : ' + plan.erreur + ' (rien n\'a été modifié)');
+      if (!plan.erreur) plan.ecritures.forEach(function (e) { var cell = sh.getRange(plan.ligne, e.col); cell.setNumberFormat('@'); cell.setValue(e.valeur); });
     }
     var total = 0;
     Courriel.REFERENCES.forEach(function (ref) {

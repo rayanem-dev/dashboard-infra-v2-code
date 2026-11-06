@@ -213,6 +213,7 @@ function genererFiche(data, fileId) {
       }
       fichesRemplacees_(ds, f.getId(), c.contrat, mois).forEach(id => { try { DriveApp.getFileById(id).setTrashed(true); remplacees += 1; } catch (e) { /* déjà supprimée */ } });
     } catch (e) { /* le remplacement est un confort : la fiche est déjà archivée */ }
+    prevenirPortail_('Fiche d\'évaluation - ' + nom, [], { evenement: 'generee', par: '' });   // le portail compte la fiche GÉNÉRÉE (personne non transmise par cette application)
     return { success: true, fileId: f.getId(), fileName: nom, pdfUrl: f.getUrl(), downloadUrl: 'https://drive.google.com/uc?export=download&id=' + f.getId(), taux: taux, remplacees: remplacees };
   } catch (e) { return { success: false, error: e.message }; }
 }
@@ -292,10 +293,10 @@ if (typeof module !== 'undefined') module.exports = { cleContrat_, fichesRemplac
  * Réglage : propriété de script ENVOI_CLE = la clé saisie dans le portail (Paramètres › Réglages › « Clé de notification des applications séparées ») ; sans elle, rien n'est envoyé.
  * Facultatif : propriété PORTAIL_URL pour changer l'adresse de la passerelle.
  */
-function prevenirPortail_(sujet, destinataires) {
+function prevenirPortail_(sujet, destinataires, extra) {
   try {
     const p = PropertiesService.getScriptProperties(), cle = p.getProperty('ENVOI_CLE'); if (!cle) return;
     UrlFetchApp.fetch(p.getProperty('PORTAIL_URL') || 'https://script.google.com/macros/s/AKfycbzrXkomfA6HRzetFiOkLXT_lGr8Sl2BBfG4quM4-UFerramO3hgGM0iR4UH4p5TM2je/exec', { method: 'post', contentType: 'application/json', muteHttpExceptions: true, followRedirects: true,
-      payload: JSON.stringify({ action: 'envoi_externe', cle: cle, app: 'fiche-evaluation', sujet: String(sujet || ''), dest: destinataires }) });
+      payload: JSON.stringify(Object.assign({ action: 'envoi_externe', cle: cle, app: 'fiche-evaluation', sujet: String(sujet || ''), dest: destinataires }, extra || {})) });
   } catch (e) { /* le portail n'est pas joignable : tant pis, l'envoi du document n'est pas affecté */ }
 }

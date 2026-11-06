@@ -178,6 +178,7 @@ function genererBon(data) {
     const nom = 'Bon_de_sortie_' + propre_(data.autorise.nom).replace(/[^\wÀ-ÿ]+/g, '_') + '_' + jour + '.pdf';
     const fichier = dossierPdf_().createFile(pdf).setName(nom);
     fichier.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    prevenirPortail_('Bon de sortie matériel — ' + nom.replace(/\.pdf$/, ''), [], { evenement: 'generee', par: propre_(data.soussigne.nom) });   // le portail compte le bon GÉNÉRÉ et sait qui signe
     return { success: true, fileId: fichier.getId(), fileName: nom, pdfUrl: fichier.getUrl(), downloadUrl: 'https://drive.google.com/uc?export=download&id=' + fichier.getId() };
   } catch (e) { return { success: false, error: e.message }; }
 }
@@ -221,10 +222,10 @@ if (typeof module !== 'undefined') module.exports = { lirePersonnes_, bonHtml_, 
  * Réglage : propriété de script ENVOI_CLE = la clé saisie dans le portail (Paramètres › Réglages › « Clé de notification des applications séparées ») ; sans elle, rien n'est envoyé.
  * Facultatif : propriété PORTAIL_URL pour changer l'adresse de la passerelle.
  */
-function prevenirPortail_(sujet, destinataires) {
+function prevenirPortail_(sujet, destinataires, extra) {
   try {
     const p = PropertiesService.getScriptProperties(), cle = p.getProperty('ENVOI_CLE'); if (!cle) return;
     UrlFetchApp.fetch(p.getProperty('PORTAIL_URL') || 'https://script.google.com/macros/s/AKfycbzrXkomfA6HRzetFiOkLXT_lGr8Sl2BBfG4quM4-UFerramO3hgGM0iR4UH4p5TM2je/exec', { method: 'post', contentType: 'application/json', muteHttpExceptions: true, followRedirects: true,
-      payload: JSON.stringify({ action: 'envoi_externe', cle: cle, app: 'bon-sortie', sujet: String(sujet || ''), dest: destinataires }) });
+      payload: JSON.stringify(Object.assign({ action: 'envoi_externe', cle: cle, app: 'bon-sortie', sujet: String(sujet || ''), dest: destinataires }, extra || {})) });
   } catch (e) { /* le portail n'est pas joignable : tant pis, l'envoi du document n'est pas affecté */ }
 }

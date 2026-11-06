@@ -119,12 +119,10 @@ function normalizeTxt_(s) {
 // ------------------------------------------------------------------------
 function genererDotation(form) {
   form.date = aujourdhuiIso_();   // la date du document est celle d'aujourd'hui, quoi que la page envoie
-  if (form.type === 'EAU') return genererDotationEau_(form);
-  if (form.type === 'ENTRETIEN') return genererDotationEntretien_(form);
-  if (form.type === 'ENTRETIEN_LIBRE') return genererEntretienLibre_(form);
-  if (form.type === 'DIVISION') return genererDotationDivision_(form);
-  if (form.type === 'REPAS') return genererPriseEnChargeRepas_(form);
-  return genererDotationVivres_(form);
+  const r = form.type === 'EAU' ? genererDotationEau_(form) : form.type === 'ENTRETIEN' ? genererDotationEntretien_(form) : form.type === 'ENTRETIEN_LIBRE' ? genererEntretienLibre_(form)
+    : form.type === 'DIVISION' ? genererDotationDivision_(form) : form.type === 'REPAS' ? genererPriseEnChargeRepas_(form) : genererDotationVivres_(form);
+  if (r && r.success) prevenirPortail_('Dotation — ' + String(r.nom || form.type || ''), [], { evenement: 'generee', par: String(form.service || '') });   // le portail compte la dotation GÉNÉRÉE (par le service demandeur)
+  return r;
 }
 
 function genererDotationVivres_(form) {
@@ -761,10 +759,10 @@ function autoriserEnvoiMail() { Logger.log('Quota d\'e-mails restant aujourd\'hu
  * Réglage : propriété de script ENVOI_CLE = la clé saisie dans le portail (Paramètres › Réglages › « Clé de notification des applications séparées ») ; sans elle, rien n'est envoyé.
  * Facultatif : propriété PORTAIL_URL pour changer l'adresse de la passerelle.
  */
-function prevenirPortail_(sujet, destinataires) {
+function prevenirPortail_(sujet, destinataires, extra) {
   try {
     const p = PropertiesService.getScriptProperties(), cle = p.getProperty('ENVOI_CLE'); if (!cle) return;
     UrlFetchApp.fetch(p.getProperty('PORTAIL_URL') || 'https://script.google.com/macros/s/AKfycbzrXkomfA6HRzetFiOkLXT_lGr8Sl2BBfG4quM4-UFerramO3hgGM0iR4UH4p5TM2je/exec', { method: 'post', contentType: 'application/json', muteHttpExceptions: true, followRedirects: true,
-      payload: JSON.stringify({ action: 'envoi_externe', cle: cle, app: 'dotation', sujet: String(sujet || ''), dest: destinataires }) });
+      payload: JSON.stringify(Object.assign({ action: 'envoi_externe', cle: cle, app: 'dotation', sujet: String(sujet || ''), dest: destinataires }, extra || {})) });
   } catch (e) { /* le portail n'est pas joignable : tant pis, l'envoi du document n'est pas affecté */ }
 }
