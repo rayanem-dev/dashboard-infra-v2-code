@@ -343,3 +343,10 @@ test('consolideMail sans chantier : message explicite, encadrés secrétariat et
   const h = Rapports.consolideMail({ date: '2026-11-05', chantiers: [], inventaire: { annee: '2026', total: 155, trouves: 68, restants: 87, pct: 43.9, ce_jour: 33, responsable: 'F A' }, secretariat: { pec: { total: 11, personnes: 22, entreprises: [] }, autorisations: { demandes: 2, vehicules: 2 } } }, 1, { genere_par: 'x', genere_le: 'y' }, {}).html;
   assert.ok(/Aucun rapport de chantier dans votre service/.test(h)); assert.ok(/Inventaire 2026/.test(h)); assert.ok(/Activité du secrétariat/.test(h));
 });
+
+test('recherche dans l\'historique : tous les mots, accents et majuscules indifférents, sur travaux, difficultés, auteur, ouvrage', () => {
+  const L = [{ id: 'a', date: '2026-10-01', chantier: 'forage_rns', auteur_email: 'z@x.dz', auteur_nom: 'ZERROUKI Arezki', effectif: 5, travaux: 'Foration du puits P2 à 85 m', difficultes: 'Panne de la sondeuse', commentaire: '', lignes: [{ zone: 'Puits P2', texte: 'Cimentation' }] },
+    { id: 'b', date: '2026-10-02', chantier: 'terrassement_rns', auteur_email: 'k@x.dz', auteur_nom: 'KHELIFI Amine', effectif: 8, travaux: 'Remblai', difficultes: '', commentaire: 'Réception provisoire', lignes: [] }];
+  const f = q => Rapports.filtrer(L, { email: 'x@x.dz', service: '' }, 3, { q }).map(r => r.id);
+  assert.deepStrictEqual(f('SONDEUSE panne'), ['a']); assert.deepStrictEqual(f('reception'), ['b']); assert.deepStrictEqual(f('zerrouki puits'), ['a']); assert.deepStrictEqual(f('cimentation remblai'), []); assert.deepStrictEqual(f(''), ['b', 'a']);
+});

@@ -682,7 +682,7 @@ function rapportsListe_(req) {
   var du = Dates.isDate(req.du) ? req.du : Dates.addDays(auj, -6);
   var au = Dates.isDate(req.au) ? req.au : auj;
   var voitTout = Rapports.peutCorriger(u, Droits.roleCanon(u.role));   // chef de division, secrétariat, chefs de service : tous les rapports (pour les corriger) ; le visa reste limité à la portée habituelle
-  var liste = Rapports.filtrer(rapportsLus_(), u, voitTout ? 3 : niv, { du: du, au: au, chantier: req.chantier || '', auteur: niv >= 2 || voitTout ? (req.auteur || '') : '' });
+  var liste = Rapports.filtrer(rapportsLus_(), u, voitTout ? 3 : niv, { du: du, au: au, chantier: req.chantier || '', auteur: niv >= 2 || voitTout ? (req.auteur || '') : '', q: String(req.q || '').slice(0, 80) });
   var out = liste.slice(0, 300).map(function (r) { r.peut_viser = Rapports.peutViser(u, niv, r); r.peut_corriger = voitTout; r.le_mien = String(r.auteur_email).toLowerCase() === String(u.email).toLowerCase(); return r; });
   return { du: du, au: au, niveau: niv, rapports: out, tronque: liste.length > 300 };
 }

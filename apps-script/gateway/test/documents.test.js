@@ -4,9 +4,9 @@ const assert = require('node:assert');
 const D = require('../../../js/documents-modeles.js');
 const user = { nom: 'HADJADJ <b>Lamine</b>', matricule: '90856S', fonction: 'CHEF DIVISION INFRA', service: 'INFRASTRUCTURE', date_integration: '2005-03-01' };
 
-test('30 modèles, identifiants uniques, catégories connues', () => {
-  assert.strictEqual(D.modeles.length, 30);
-  assert.strictEqual(new Set(D.modeles.map(m => m.id)).size, 30);
+test('32 modèles, identifiants uniques, catégories connues', () => {
+  assert.strictEqual(D.modeles.length, 32);
+  assert.strictEqual(new Set(D.modeles.map(m => m.id)).size, 32);
   const cats = D.categories.map(c => c.id);
   D.modeles.forEach(m => assert.ok(cats.includes(m.categorie), m.id));
 });
@@ -51,4 +51,13 @@ test('titre de congé : nom et prénom séparés, nombre de jours calculé, mise
 test('titre de congé visible dans la liste (catégorie Attestations & divers) ; le modèle transport reste caché', () => {
   assert.ok(D.modeles.some(m => m.id === 'titre_conge' && !m.cache && m.categorie === 'divers'));
   assert.ok(D.modeles.some(m => m.id === 'transport' && m.cache));
+});
+
+test('décharge de matériel et feuille de présence : présents, rendus fidèles aux modèles', () => {
+  const dc = D.trouver('decharge'), fp = D.trouver('feuille-presence'); assert.ok(dc && fp && !dc.cache && !fp.cache);
+  const v = Object.assign(D.valeursInitiales(dc, { nom: 'MEZROUA ABDELJALIL', fonction: 'Métreur Vérificateur' }, '2026-11-06'), { designation: 'Station Totale Manuelle', marque: 'Leica', modele: 'iCON iCB70', du: '2026-11-06', au: '2026-11-18', employeur: 'Acosco' });
+  const t = D.rendre(dc, v).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  assert.ok(/Je soussigné\(e\) MEZROUA ABDELJALIL/.test(t) && /Marque : Leica/.test(t) && /État : En marche/.test(t) && /Décharge valable du 06\/11\/2026 au 18\/11\/2026/.test(t) && /Visa du cédant/.test(t) && /Visa du preneur/.test(t));
+  const f = D.rendre(fp, Object.assign(D.valeursInitiales(fp, {}, '2026-11-06'), { personnes: [{ nom: 'A B', fonction: 'Chef' }] }));
+  assert.ok(/Feuille de présence/.test(f) && /NOM &amp; PRÉNOM/.test(f) && (f.match(/<tr style="height:9mm">/g) || []).length === 20);
 });

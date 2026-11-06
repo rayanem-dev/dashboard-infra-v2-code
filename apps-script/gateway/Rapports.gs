@@ -163,14 +163,16 @@ var Rapports = (function () {
   }
 
   /** Rapports visibles par l'utilisateur, filtrés (du, au, chantier, auteur), du plus récent au plus ancien. */
+  function sansAcc(s) { return String(s == null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
   function filtrer(liste, user, niveau, crit) {
-    crit = crit || {};
+    crit = crit || {}; var mots = sansAcc(crit.q).split(/\s+/).filter(Boolean);
     return liste.filter(function (r) {
       if (!dansLaPortee(user, niveau, r)) return false;
       if (crit.du && r.date < crit.du) return false;
       if (crit.au && r.date > crit.au) return false;
       if (crit.chantier && norm(r.chantier) !== norm(crit.chantier)) return false;
       if (crit.auteur && norm(r.auteur_email) !== norm(crit.auteur)) return false;
+      if (mots.length) { var t = sansAcc([r.chantier, r.auteur_nom, r.auteur_email, r.date, r.travaux, r.difficultes, r.commentaire].concat((r.lignes || []).map(function (l) { return (l.zone || '') + ' ' + (l.texte || ''); })).join(' ')); if (!mots.every(function (w) { return t.indexOf(w) >= 0; })) return false; }
       return true;
     }).sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : String(a.chantier).localeCompare(String(b.chantier)); });
   }
