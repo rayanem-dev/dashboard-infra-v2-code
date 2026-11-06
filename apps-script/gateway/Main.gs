@@ -196,6 +196,8 @@ function route_(req) {
     case 'admin_test_mail': return connexionsTestMail_(req);
     case 'annuaire_personnes': return annuairePersonnes_(req);
     case 'transport_telephone': return transportTelephone_(req);
+    case 'activite_documents': return activiteDocumentsLire_(req);
+    case 'doc_trace': return documentTracer_(req);
     case 'tc_liste': return tcListe_(req);
     case 'tc_enregistrer': return tcEnregistrer_(req);
     case 'tc_demander': return tcDemander_(req);
