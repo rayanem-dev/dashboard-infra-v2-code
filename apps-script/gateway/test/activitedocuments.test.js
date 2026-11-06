@@ -11,3 +11,8 @@ test('agrégation par jour et par personne, échecs et actions étrangères éca
   assert.deepStrictEqual(j.personnes[0].types, { 'Prise en charge / autorisation d\'accès': 1, 'Titre de congé': 1 });
   assert.strictEqual(r.types['Rapport journalier'], 1);
 });
+
+test('applications séparées : comptées au nom de l\'application (la personne n\'est pas connue)', () => {
+  const r = A.agreger([{ date: '2026-11-05', action: 'diffusion_externe', email: 'requete-transport', detail: 'Requête Transport - x → s@x.dz' }], {}, '2026-11-01', '2026-11-30');
+  assert.strictEqual(r.jours[0].personnes[0].nom, 'Requête de transport (appli séparée, personne inconnue)'); assert.strictEqual(r.types['Envoi depuis une application séparée'], 1);
+});

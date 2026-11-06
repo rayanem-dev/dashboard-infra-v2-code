@@ -5,7 +5,9 @@
  */
 var ActiviteDocs = (function () {
   /** Action du journal → type affiché ('' = ne compte pas comme un document établi). */
-  var TYPES = { pec: 'Prise en charge / autorisation d\'accès', note_interim: 'Note d\'intérim', titre_conge: 'Titre de congé', document_imprime: 'Document administratif imprimé', diffusion: 'Document envoyé par e-mail', inv_saisie: 'Inventaire (saisie)', rapport: 'Rapport journalier' };
+  var TYPES = { pec: 'Prise en charge / autorisation d\'accès', note_interim: 'Note d\'intérim', titre_conge: 'Titre de congé', document_imprime: 'Document administratif imprimé', diffusion: 'Document envoyé par e-mail', inv_saisie: 'Inventaire (saisie)', rapport: 'Rapport journalier', diffusion_externe: 'Envoi depuis une application séparée' };
+  /** Applications séparées (requête de transport, dotation…) : elles ne disent pas QUI a établi le document, seulement quelle application l'a envoyé au secrétariat. */
+  var APPS_SEPAREES = { 'requete-transport': 'Requête de transport (appli séparée, personne inconnue)', 'dotation': 'Dotation (appli séparée, personne inconnue)', 'bon-sortie': 'Bon de sortie (appli séparée, personne inconnue)', 'fiche-evaluation': 'Fiche d\'évaluation (appli séparée, personne inconnue)', 'commande-pieces': 'Commande de pièces (appli séparée, personne inconnue)' };
   function typeDe(action, detail) { var t = TYPES[String(action)]; if (!t) return ''; if (String(action) === 'pec' && /\(échec\)\s*$/.test(String(detail || ''))) return ''; return t; }
   /**
    * lignes = [{ date: 'AAAA-MM-JJ', action, email, detail }] ; noms = { email: nom } ; borne [du, au].
@@ -17,6 +19,7 @@ var ActiviteDocs = (function () {
       var d = String(l.date || '').slice(0, 10); if (!d || d < du || d > au) return;
       var t = typeDe(l.action, l.detail); if (!t) return;
       var e = String(l.email || '').toLowerCase(); if (!e) return;
+      if (String(l.action) === 'diffusion_externe' && noms && !noms[e] && APPS_SEPAREES[e]) noms = Object.assign({}, noms, (function () { var o = {}; o[e] = APPS_SEPAREES[e]; return o; })());
       var j = jours[d] = jours[d] || { date: d, total: 0, par: {} }, p = j.par[e] = j.par[e] || { email: e, nom: (noms && noms[e]) || e, total: 0, types: {} };
       p.total += 1; p.types[t] = (p.types[t] || 0) + 1; j.total += 1; types[t] = (types[t] || 0) + 1;
     });
