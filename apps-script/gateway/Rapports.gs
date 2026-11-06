@@ -315,11 +315,9 @@ var Rapports = (function () {
         });
       }
       if (sc.documents) {   // extrait de la statistique « Documents établis » : qui a établi quoi aujourd'hui
-        var dd = sc.documents, rt = 0, rn = [];
-        (dd.personnes || []).forEach(function (p) { Object.keys(p.types || {}).forEach(function (t) { if (/^Requête de transport/.test(t)) { rt += p.types[t]; rn.push(esc(p.nom) + ' (' + p.types[t] + ')'); } }); });
+        var dd = sc.documents;
         lignesSc += L('Documents établis aujourd\'hui', '<b>' + dd.total + '</b>' + (dd.total ? ' · ' + (dd.personnes || []).length + ' personne(s)' : ''));
         (dd.personnes || []).slice(0, 12).forEach(function (p) { lignesSc += L(p.nom, '<b>' + p.total + '</b> <span style="color:#555">(' + Object.keys(p.types || {}).map(function (t) { return p.types[t] + ' × ' + esc(t); }).join(', ') + ')</span>', true); });
-        if (rt) lignesSc += L('Requêtes de transport générées', '<b>' + rt + '</b> <span style="color:#555">— par ' + rn.join(', ') + '</span>');
       }
       if (lignesSc) h += '<div style="border:1px solid #999;margin:0 0 10px;font-size:12.5px"><div style="background:#E6EEF8;padding:4px 8px;font-weight:bold">🗂️ Activité du secrétariat — aujourd\'hui</div><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="font-size:12.5px">' + lignesSc + '</table></div>';
     }
