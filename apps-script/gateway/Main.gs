@@ -450,9 +450,9 @@ function rotationDe_(email) {
 /** Carte « Planning de la division » du tableau de bord : combien en poste / à la maison aujourd'hui, reprises de la semaine, et l'effectif en poste des 14 prochains jours. Droit « équipes » (niveau 2 : son équipe) ou « tout le monde » (3 : la division). Jamais bloquant. */
 function planningDivisionBloc_(u, a, auj, detail) {
   try {
-    var niv = (a && a.planning) || 0; if (niv < 2 || !optionActive_('accueil.planning_equipe')) return null;
-    var cache = CacheService.getScriptCache(), k = 'PLAN_DIV' + (detail ? 'D' : '') + '_' + (niv >= 3 ? 'tous' : String(u.uid)) + '_' + auj, hit = cache.get(k); if (hit) return JSON.parse(hit);
-    var tous = niv >= 3, mods = correctionsParEmail_(), sit = [], serie = [], pers = [], i;
+    var niv = (a && a.planning) || 0, interne = statsInterne_(u); if ((!interne && niv < 2) || !optionActive_('accueil.planning_equipe')) return null;
+    var cache = CacheService.getScriptCache(), k = 'PLAN_DIV' + (detail ? 'D' : '') + '_' + (interne || niv >= 3 ? 'tous' : String(u.uid)) + '_' + auj, hit = cache.get(k); if (hit) return JSON.parse(hit);
+    var tous = interne || niv >= 3, mods = correctionsParEmail_(), sit = [], serie = [], pers = [], i;
     for (i = 0; i < 14; i += 1) serie.push(0);
     Store.table('Utilisateurs').forEach(function (x) {
       if (String(x.actif) === '0' || !x.email || !(tous || planningPortee_(u, x))) return;

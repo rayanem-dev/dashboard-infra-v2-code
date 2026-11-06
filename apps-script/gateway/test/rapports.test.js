@@ -354,5 +354,5 @@ test('recherche dans l\'historique : tous les mots, accents et majuscules indiff
 test('rapport journalier : extrait « Documents établis aujourd\'hui » (qui, combien, quoi) et requêtes de transport générées dans l\'activité du secrétariat', () => {
   const sec = { pec: { total: 11, personnes: 22, entreprises: [] }, autorisations: { demandes: 2, vehicules: 2 }, documents: { total: 9, personnes: [{ nom: 'TAHRI Yacine', total: 5, types: { 'Prise en charge / autorisation d\'accès': 4, 'Titre de congé': 1 } }, { nom: 'KHELIFI Amine', total: 3, types: { 'Requête de transport générée': 3 } }, { nom: 'MEZIANE Sofia', total: 1, types: { 'Document administratif imprimé': 1 } }] } };
   const h = Rapports.consolideMail({ date: '2026-11-05', chantiers: [], secretariat: sec }, 1, { genere_par: 'x', genere_le: 'y' }, {}).html;
-  assert.ok(/Documents établis aujourd'hui/.test(h) && /TAHRI Yacine/.test(h) && /3 × Requête de transport générée/.test(h) && /Requêtes de transport générées/.test(h));
+  assert.ok(/Documents établis aujourd'hui/.test(h) && /TAHRI Yacine/.test(h) && /3 × Requête de transport générée/.test(h) && /Requêtes de transport générées/.test(h) && /par KHELIFI Amine \(3\)/.test(h));
 });

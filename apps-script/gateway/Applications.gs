@@ -6,6 +6,7 @@
 var SEED_APPS = [
  ["badges", "Badges prestataires", "Prépare et imprime les badges des prestataires (recto-verso, A4), numérotation automatique et historique de tout ce qui a été imprimé. Entreprises et contrats lus dans le CPM, noms et fonctions dans les Enquêtes administratives.", "🪪", "badges.html", 1, ""],
  ["rapports", "Rapports journaliers", "Saisie du rapport du jour par chantier (effectif, travaux, difficultés, commentaire) et suivi par la hiérarchie.", "📝", "rapports.html", 1],
+ ["rapports", "Statistiques", "Tous les carrés du tableau de bord de l'accueil en détail : présence sur site, rapports du jour, effectif, classement, suivi de la saisie, avancement, contrats, planning de la division, inventaire, documents établis.", "📊", "statistiques.html", 1],
  ["planning", "Planning & rotations", "Votre planning et, selon vos droits, celui de la division : 1 mois, 3 mois, 6 mois, 1 an.", "🗓️", "planning.html", 1],
  ["affectation", "Affectation du personnel", "Changez le service d'une personne directement dans l'Organigramme (BDDORGA) et dans le portail, avec historique et e-mail à l'intéressé, au chef de division et au secrétariat.", "🔀", "affectation.html", 2],
  ["simulation", "Simulation de planning", "Testez une modification de rotation sans rien enregistrer, mettez deux agents en vis-à-vis, puis émettez la demande de modification à signer.", "🧪", "simulation.html", 1],
@@ -578,6 +579,24 @@ function ajouterCarteStatsSt_() {
   var props = PropertiesService.getScriptProperties();
   if (props.getProperty('CARTE_STATS_ST_V1') === '1') return;
   try { ajouterApplicationsManquantes(); props.setProperty('CARTE_STATS_ST_V1', '1'); try { CacheService.getScriptCache().remove('TBL_Applications'); } catch (e) {} } catch (e) { /* on réessaiera à la requête suivante */ }
+}
+
+
+/** Une seule fois : ajoute la carte « Statistiques » (page statistiques.html) et la range dans la même rubrique que « Rapports journaliers » (ex. « Rapport » dans le menu), juste après elle. */
+function ajouterCarteStatistiques_() {
+  var props = PropertiesService.getScriptProperties();
+  if (props.getProperty('CARTE_STATISTIQUES_V1') === '1') return;
+  try {
+    ajouterApplicationsManquantes();
+    assurerColonnes_('Applications', ['rubrique', 'ordre', 'actif', 'vision', 'nom']);
+    var sh = SpreadsheetApp.openById(prop_('DB_ID')).getSheetByName('Applications'), v = sh.getDataRange().getValues(), h = v[0].map(String), iT = h.indexOf('titre'), iU = h.indexOf('url'), iR = h.indexOf('rubrique'), iO = h.indexOf('ordre'), src = -1, dst = -1;
+    for (var i = 1; i < v.length; i += 1) { if (String(v[i][iU]) === 'rapports.html' && src < 0) src = i; if (String(v[i][iU]) === 'statistiques.html') dst = i; }
+    if (src >= 0 && dst >= 0 && iR >= 0 && !String(v[dst][iR] || '')) {
+      if (String(v[src][iR] || '')) sh.getRange(dst + 1, iR + 1).setValue(String(v[src][iR]));
+      if (iO >= 0 && v[src][iO] !== '' && v[src][iO] != null && !isNaN(Number(v[src][iO]))) sh.getRange(dst + 1, iO + 1).setValue(Number(v[src][iO]) + 0.5);
+    }
+    props.setProperty('CARTE_STATISTIQUES_V1', '1'); try { CacheService.getScriptCache().remove('TBL_Applications'); } catch (e) {}
+  } catch (e) { /* on réessaiera à la requête suivante */ }
 }
 
 

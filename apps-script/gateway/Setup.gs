@@ -324,6 +324,7 @@ function preparerSimulation_() {
   if (typeof ajouterCarteInventaire_ === 'function' && props.getProperty('SIMU_PRET') === '1') ajouterCarteInventaire_();
   if (typeof ajouterCarteEpi_ === 'function' && props.getProperty('SIMU_PRET') === '1') ajouterCarteEpi_();
   if (typeof ajouterCarteInterim_ === 'function' && props.getProperty('SIMU_PRET') === '1') ajouterCarteInterim_();
+  if (typeof ajouterCarteStatistiques_ === 'function' && props.getProperty('SIMU_PRET') === '1') ajouterCarteStatistiques_();
   if (typeof ajouterCarteDechets_ === 'function' && props.getProperty('SIMU_PRET') === '1') ajouterCarteDechets_();
   if (typeof masquerCarteStatsAvril_ === 'function' && props.getProperty('SIMU_PRET') === '1') masquerCarteStatsAvril_();
   if (typeof ajouterCarteParametres_ === 'function' && props.getProperty('SIMU_PRET') === '1') ajouterCarteParametres_();

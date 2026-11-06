@@ -148,10 +148,12 @@ var TB = (function () {
 })();
 if (typeof module !== 'undefined') module.exports = TB;
 
+/** Personnel interne de la division : tout le monde sauf prestataires, invités et DSP. Les statistiques lui sont ouvertes sans condition de module (lecture seule). */
+function statsInterne_(u) { var r = Droits.roleCanon(u.role); return badgesPortee_(u) === null && ['prestataire', 'guest', 'dsp'].indexOf(r) < 0; }
 /** Action « tableau_bord » : lecture seule ; chaque bloc n'est fourni que si le compte a accès au module concerné. */
 function tableauBord_(req) {
-  var u = Auth.userFromToken(req.token), a = acces_(u), auj = Dates.today(), res = { date: auj, blocs: {} }, detail = req.detail === true;   // detail : pages « Statistiques » (listes complètes, périodes plus longues)
-  var chantiersOk = (a.pilotage || 0) >= 1 || (a.rapports || 0) >= 1, enr = null;
+  var u = Auth.userFromToken(req.token), a = acces_(u), auj = Dates.today(), res = { date: auj, blocs: {} }, detail = req.detail === true, interne = statsInterne_(u);   // detail : pages « Statistiques » (listes complètes, périodes plus longues)
+  var chantiersOk = interne || (a.pilotage || 0) >= 1 || (a.rapports || 0) >= 1, enr = null;
   try { enr = cpmEnregistrements_(lignesSource_('cpm')); } catch (e) { enr = null; }
   // Échéance des fiches d'évaluation (carte visible du 22 à la fin du mois) : indépendante des rapports, selon l'accès à l'application « Fiche d'évaluation »
   try { var fe = fichesEvalBloc_(u, a, auj, enr); if (fe) res.blocs.fiches_eval = fe; } catch (e) { /* sans cette carte, le reste du tableau de bord s'affiche quand même */ }
@@ -159,27 +161,27 @@ function tableauBord_(req) {
     var rapports = rapportsLus_(), chantiers = chantiersActifs_();
     var j14 = TB.jours(Dates.addDays(auj, -13), auj);
     // Chaque carte n'est envoyée qu'à qui a le droit de la voir : rapports (effectif, rapports du jour), pilotage ou CPM (avancement, échéances), CPM (contrats)
-    if ((a.rapports || 0) >= 1) {
+    if (interne || (a.rapports || 0) >= 1) {
       res.blocs.effectif = TB.serieEffectif(rapports, j14, function (r) { return r.service || (chantiers.filter(function (c) { return c.id === r.chantier; })[0] || {}).service; });
       res.blocs.rapports_jour = TB.rapportsDuJour(Rapports.synthese(chantiers, rapports, auj));
     }
-    if ((a.pilotage || 0) >= 1 || (a.cpm || 0) >= 1) {
+    if (interne || (a.pilotage || 0) >= 1 || (a.cpm || 0) >= 1) {
       var tab = Rapports.tableau(chantiers, enr, rapports, auj);
       res.blocs.avancement = TB.avancementDelai(tab, detail ? 60 : 10); res.blocs.echeances = TB.echeances(tab, detail ? 180 : 60, detail ? 40 : 8);
     }
-    if (enr && (a.cpm || 0) >= 1) { res.blocs.contrats = TB.contratsParStatut(enr); if (detail) res.contrats_liste = TB.contratsListe(enr, 300); }
+    if (enr && (interne || (a.cpm || 0) >= 1)) { res.blocs.contrats = TB.contratsParStatut(enr); if (detail) res.contrats_liste = TB.contratsListe(enr, 300); }
     // Statistiques des rapports journaliers : mêmes droits de lecture que la liste des rapports (le périmètre du compte) et réglage « Paramètres » (option stats.rapports)
     var niv = a.rapports || 0;
-    if (niv >= 1 && optionPermise_(u, 'stats.rapports')) {
-      var voitTout = Rapports.peutCorriger(u, Droits.roleCanon(u.role)), debut = Dates.addDays(auj, detail ? -62 : -34);
+    if (interne || (niv >= 1 && optionPermise_(u, 'stats.rapports'))) {
+      var voitTout = interne || Rapports.peutCorriger(u, Droits.roleCanon(u.role)), debut = Dates.addDays(auj, detail ? -62 : -34);
       var vus = Rapports.filtrer(rapports, u, voitTout ? 3 : niv, { du: debut, au: auj }), chs = (voitTout || niv >= 3 ? chantiers : Rapports.chantiersVisibles(chantiers, u, niv)).map(function (c) { return { id: c.id, nom: Rapports.etiquette(c), service: c.service, phase: c.phase }; });
       res.blocs.rapports_semaines = TB.rapportsParSemaine(vus, auj, detail ? 8 : 4);
       res.blocs.effectif_chantiers = TB.effectifParChantier(vus, chs, auj, detail ? 8 : 4, detail ? 40 : 6);
       res.blocs.suivi_saisie = TB.suiviSaisie(vus, chs, auj, 3, detail ? 30 : 14, detail);
-      if (voitTout || niv >= 3) res.blocs.classement = TB.classementRapporteurs(vus, Dates.addDays(auj, detail ? -59 : -29), auj, detail ? 50 : 8);   // noms des agents : responsables seulement
+      if (voitTout || niv >= 3 || interne) res.blocs.classement = TB.classementRapporteurs(vus, Dates.addDays(auj, detail ? -59 : -29), auj, detail ? 50 : 8);   // noms des agents : responsables seulement
     }
   }
-  if ((a.badges || 0) >= 1) {
+  if (interne || (a.badges || 0) >= 1) {
     try {
       var sejours = presentsSejours_(presentsLireJournal_(), enqEntrepriseDe_, enqContratDe_), j30 = TB.jours(Dates.addDays(auj, -29), auj);
       var serie = TB.serieAvecFonction(j30, function (d) { return presentsCalculer_(sejours, d, {}); }), auj_ = presentsCalculer_(sejours, auj, {});
@@ -187,8 +189,8 @@ function tableauBord_(req) {
     } catch (e) { /* journal illisible : bloc absent */ }
   }
   try { var pdv = planningDivisionBloc_(u, a, auj, detail); if (pdv) res.blocs.planning = pdv; } catch (e) { /* carte absente */ }
-  try { var inv = typeof invSituationAccueil_ === 'function' ? invSituationAccueil_(u, detail) : null; if (inv && inv.total) res.blocs.inventaire = inv; } catch (e) { /* carte absente */ }
-  // Documents établis aujourd'hui (qui, combien, quoi) : secrétariat et chef de division ; la période et le détail sont dans la page Statistiques
-  try { var rd = Droits.roleCanon(u.role); if (rd === 'secretariat' || rd === 'chef_division') res.blocs.documents = activiteExtraitJour_(auj); } catch (e) { /* carte absente */ }
+  try { var inv = interne && typeof invSituationAccueil_ === 'function' ? invSituationAccueil_(u, detail) : null; if (inv && inv.total) res.blocs.inventaire = inv; } catch (e) { /* carte absente */ }
+  // Documents établis aujourd'hui (qui, combien, quoi) : tout le personnel interne ; la période et le détail sont dans la page Statistiques
+  try { if (interne) res.blocs.documents = activiteExtraitJour_(auj); } catch (e) { /* carte absente */ }
   return res;
 }

@@ -36,8 +36,28 @@ var ActiviteDocs = (function () {
 if (typeof module !== 'undefined') module.exports = ActiviteDocs;
 
 // ---------- passerelle ----------
-/** Lignes récentes du journal du portail (6000 au plus) : [{ date, action, email, detail }]. */
+/** Lignes récentes du journal du portail (6000 au plus) : { lignes: [{ date, action, email, detail }], complet }. */
 function activiteJournalLignes_() {
+  var sh = SpreadsheetApp.openById(prop_('DB_ID')).getSheetByName('Journal'), n = sh.getLastRow(), debut = Math.max(2, n - 6000), v = n >= 2 ? sh.getRange(debut, 1, n - debut + 1, 4).getValues() : [], lignes = [];
+  v.forEach(function (r) { lignes.push({ date: r[0] instanceof Date ? Utilities.formatDate(r[0], 'Africa/Algiers', 'yyyy-MM-dd') : String(r[0]).slice(0, 10), action: String(r[1]), email: String(r[2]), detail: String(r[3]) }); });
+  return { lignes: lignes, complet: debut === 2 };
+}
+function activiteNoms_() { var noms = {}; Store.table('Utilisateurs').forEach(function (x) { noms[String(x.email).toLowerCase()] = Annuaire.nomAffichable(x.nom, x.email); }); return noms; }
+/** Extrait du jour (cache 5 minutes) pour le carré d'accueil et le rapport journalier. */
+function activiteExtraitJour_(jour) {
+  var cache = CacheService.getScriptCache(), k = 'AD_EXTRAIT_' + jour, hit = cache.get(k); if (hit) return JSON.parse(hit);
+  var r = ActiviteDocs.extrait(activiteJournalLignes_().lignes, activiteNoms_(), jour); try { cache.put(k, JSON.stringify(r), 300); } catch (e) { /* trop gros : pas de cache */ } return r;
+}
+function adAdmin_(req) {
+  var u = Auth.userFromToken(req.token);
+  if (!statsInterne_(u)) throw Object.assign(new Error('Réservé au personnel de la division'), { code: 'DROITS' });
+  return u;
+}
+/** Action « activite_documents » : documents établis par jour et par personne sur une période (120 jours au plus). */
+function activiteDocumentsLire_(req) {
+  adAdmin_(req);
+  var auj = Dates.today(), au = Dates.isDate(req.au) ? req.au : auj, du = Dates.isDate(req.du) ? req.du : Dates.addDays(au, -6);
+  if (du > au) throw new Error('La période est à l\'envers'); if (Dates.diffDays(du, au) > 120) throw new Error('Période trop longue (120 jours au plus)');
   var jr = activiteJournalLignes_(), lignes = jr.lignes;
   try { rapportsLus_().forEach(function (r) { lignes.push({ date: String(r.date), action: 'rapport', email: String(r.auteur_email), detail: '' }); }); } catch (e) { /* rapports illisibles : le journal seul */ }
   var r = ActiviteDocs.agreger(lignes, activiteNoms_(), du, au); r.du = du; r.au = au; r.complet = jr.complet; return r;
