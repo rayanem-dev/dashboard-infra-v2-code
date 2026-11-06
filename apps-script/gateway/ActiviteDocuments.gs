@@ -19,7 +19,7 @@ var ActiviteDocs = (function () {
       var d = String(l.date || '').slice(0, 10); if (!d || d < du || d > au) return;
       var t = typeDe(l.action, l.detail, l.email); if (!t || (exclure && exclure.indexOf(t) >= 0)) return;
       var e = String(l.email || '').toLowerCase(); if (!e) return;
-      if (String(l.action) === 'document_genere') { var m = /\| par: (.+)$/.exec(String(l.detail || '')), qui = m ? m[1].trim() : ''; e = 'ext:' + (qui || e).toLowerCase(); noms = Object.assign({}, noms); noms[e] = qui && qui !== '?' ? qui : 'Application ' + String(l.email); }
+      if (String(l.action) === 'document_genere') { var m = /\| par: (.+)$/.exec(String(l.detail || '')), qui = m ? m[1].trim() : ''; var memeNom = ''; Object.keys(noms || {}).forEach(function (k) { if (!memeNom && qui && String(noms[k]).trim().toLowerCase() === qui.toLowerCase()) memeNom = k; }); e = memeNom || ('ext:' + (qui || e).toLowerCase()); noms = Object.assign({}, noms); noms[e] = qui && qui !== '?' ? qui : 'Application ' + (GENERES[String(l.email)] || String(l.email)).replace(/ généré(e)?$/, '').toLowerCase(); }
       if (String(l.action) === 'diffusion_externe' && noms && !noms[e] && APPS_SEPAREES[e]) noms = Object.assign({}, noms, (function () { var o = {}; o[e] = APPS_SEPAREES[e]; return o; })());
       var j = jours[d] = jours[d] || { date: d, total: 0, par: {} }, p = j.par[e] = j.par[e] || { email: e, nom: (noms && noms[e]) || e, total: 0, types: {} };
       p.total += 1; p.types[t] = (p.types[t] || 0) + 1; j.total += 1; types[t] = (types[t] || 0) + 1;
