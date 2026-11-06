@@ -13,15 +13,17 @@ var EnvoiExterne = (function () {
     var r = 0; for (var i = 0; i < a.length; i += 1) r |= a.charCodeAt(i) ^ b.charCodeAt(i); return r === 0;
   }
   function propre(s, n) { return String(s == null ? '' : s).replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n); }
-  /** Contrôle la demande ; retourne { app, sujet, dest } ou { erreur }. */
+  /** Contrôle la demande ; retourne { app, sujet, dest, evenement ('envoyee' | 'generee'), par } ou { erreur }. */
   function valider(req, cleConfiguree) {
     if (!cleConfiguree) return { erreur: 'Notification non configurée' };
     if (!memeCle(cleConfiguree, req && req.cle)) return { erreur: 'Clé refusée' };
     var app = String(req.app || ''); if (!APPS[app]) return { erreur: 'Application inconnue' };
     var sujet = propre(req.sujet, 150); if (!sujet) return { erreur: 'Sujet manquant' };
+    var evenement = String(req.evenement || '') === 'generee' ? 'generee' : 'envoyee', par = propre(req.par, 80); if (/^[=+@<>]/.test(par)) par = '';
+    if (evenement === 'generee') return { app: app, sujet: sujet, dest: [], evenement: evenement, par: par };   // document GÉNÉRÉ (pas encore envoyé) : on note qui l'a fait, sans destinataire
     var dest = (Array.isArray(req.dest) ? req.dest : String(req.dest || '').split(/[,;\s]+/)).map(function (x) { return propre(x, 120).toLowerCase(); }).filter(function (x) { return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x); }).slice(0, 20);
     if (!dest.length) return { erreur: 'Destinataire manquant' };
-    return { app: app, sujet: sujet, dest: dest };
+    return { app: app, sujet: sujet, dest: dest, evenement: evenement, par: par };
   }
   return { APPS: APPS, memeCle: memeCle, valider: valider };
 })();
@@ -31,6 +33,7 @@ if (typeof module !== 'undefined') module.exports = EnvoiExterne;
 function envoiExterne_(req) {
   var v = EnvoiExterne.valider(req, parametre_('envoi_externe.cle'));
   if (v.erreur) throw Object.assign(new Error(v.erreur), { code: 'DROITS' });
-  Store.journal('diffusion_externe', v.app, v.sujet + ' → ' + v.dest.join(', '));
+  if (v.evenement === 'generee') Store.journal('document_genere', v.app, v.sujet + ' | par: ' + (v.par || '?'));   // « Requête de transport générée par … » : compté dans les statistiques et le rapport journalier
+  else Store.journal('diffusion_externe', v.app, v.sujet + ' → ' + v.dest.join(', '));
   return { ok: true };
 }

@@ -57,13 +57,16 @@ function secretariatActivite_(jour) {
   try {
     if (!optionActive_('rapport_sec.encadre')) return null;
     var l = { pec: optionActive_('rapport_sec.pec'), autorisations: optionActive_('rapport_sec.autorisations'), recus: optionActive_('rapport_sec.recus') };
-    if (!l.pec && !l.autorisations && !l.recus) return null;
+    var docs = optionActive_('rapport_sec.documents');
+    if (!l.pec && !l.autorisations && !l.recus && !docs) return null;
     var pec = [], shp = SpreadsheetApp.openById(PEC_SS_ID).getSheetByName('Journal_PEC'); if (shp && shp.getLastRow() > 1) pec = shp.getDataRange().getDisplayValues();
     var envois = [], shj = SpreadsheetApp.openById(prop_('DB_ID')).getSheetByName('Journal');
     if (shj && shj.getLastRow() > 1) { var debut = Math.max(2, shj.getLastRow() - 3999); shj.getRange(debut, 1, shj.getLastRow() - debut + 1, 4).getValues().forEach(function (x) { if (x[1] === 'diffusion' || x[1] === 'diffusion_externe') envois.push({ date: x[0] instanceof Date ? Utilities.formatDate(x[0], 'Africa/Algiers', 'yyyy-MM-dd') : String(x[0]).slice(0, 10), action: String(x[1]), email: String(x[2] || '').toLowerCase(), detail: String(x[3] || '') }); }); }
     var comptes = {}; Store.table('Utilisateurs').forEach(function (u) { var em = String(u.email || '').toLowerCase(), p = Droits.roleCanon(u.role) === 'prestataire'; comptes[em] = { nom: Annuaire.nomAffichable(u.nom, u.email), service: String(u.service || ''), prestataire: p, entreprise: p ? String(u.portee || u.dependance || '').split(/[;\n]+/)[0].trim() : '' }; });
     diffusionConfig_();
     var boites = Diffusion.SECRETARIAT.map(function (b) { return b.email; }).concat(parametreAdresses_('rapports.boites_secretariat').map(function (b) { return b.email; }));
-    return RapportSecretariat.calculer(pec, envois, jour, { boites: boites, apps: EnvoiExterne.APPS, estPrestataire: function (e) { return !!(comptes[String(e).toLowerCase()] || {}).prestataire; }, identifier: function (e) { return comptes[String(e).toLowerCase()] || { nom: e, service: '', prestataire: false, entreprise: '' }; }, lignes: l });
+    var res = RapportSecretariat.calculer(pec, envois, jour, { boites: boites, apps: EnvoiExterne.APPS, estPrestataire: function (e) { return !!(comptes[String(e).toLowerCase()] || {}).prestataire; }, identifier: function (e) { return comptes[String(e).toLowerCase()] || { nom: e, service: '', prestataire: false, entreprise: '' }; }, lignes: l });
+    if (docs) { try { res.documents = activiteExtraitJour_(jour); } catch (ed) { res.documents = null; } }   // extrait « Documents établis aujourd'hui » (qui, combien, quoi)
+    return res;
   } catch (e) { return null; }
 }

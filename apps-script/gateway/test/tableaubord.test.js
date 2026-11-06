@@ -63,3 +63,8 @@ test('suivi de la saisie : chantiers silencieux (depuis ≥ 3 jours ou jamais) e
   assert.deepStrictEqual(s.silencieux.map(x => [x.nom, x.jours]), [['Jamais', null], ['Silencieux', 6]]); assert.strictEqual(s.nbSilencieux, 2); assert.strictEqual(s.suivis, 3, 'la préparation n\'est pas suivie');
   assert.deepStrictEqual(s.difficultes.map(d => [d.nom, d.n, d.texte]), [['Actif', 2, 'Panne engin']]); assert.strictEqual(s.nbDifficultes, 2);
 });
+
+test('statistiques détaillées : liste des dossiers du Suivi CPM avec leur statut', () => {
+  const enr = { ordre: ['a', 'b', 'c'], dossiers: { a: { statut: 'Contrat en exécution', intitule: 'Maint. froid', attribue_a: 'ETS X', pourcent: '100%' }, b: { statut: 'Contrat échu', intitule: 'Hydraulique', attribue_a: 'ETS Y', pourcent: '100%', echeance_g: '2026-12-01' }, c: { statut: '', intitule: 'Inconnu' } } };
+  const l = TB.contratsListe(enr, 10); assert.strictEqual(l.length, 2); assert.deepStrictEqual(l.map(x => x.intitule), ['Maint. froid', 'Hydraulique']); assert.strictEqual(l[1].echeance, '2026-12-01');
+});

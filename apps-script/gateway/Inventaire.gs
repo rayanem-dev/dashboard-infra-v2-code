@@ -86,7 +86,7 @@ var Inventaire = (function () {
    * Stats d'animation de l'accueil (à partir de l'historique des « Article retrouvé » non annulés) : retrouvés par jour sur 14 jours, meilleur jour, rythme des 7 derniers jours,
    * fin estimée à ce rythme et podium des 3 personnes qui ont le plus retrouvé. date = AAAA-MM-JJ du jour ; restants = articles encore à retrouver.
    */
-  function stats(histo, date, restants) {
+  function stats(histo, date, restants, nbJours, nbPodium) {
     var jours = {}, par = {}, ajouter = function (d, n) { var t = new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10) + n)); return t.toISOString().slice(0, 10); };
     (histo || []).forEach(function (h) {
       if (!h || h.annule || h.source !== 'Article retrouvé') return;
@@ -94,11 +94,12 @@ var Inventaire = (function () {
       jours[d] = (jours[d] || 0) + 1; var p = String(h.par || '').trim(); if (p) par[p] = (par[p] || 0) + 1;
     });
     var serie = [], i, somme7 = 0, meilleur = null;
-    for (i = 13; i >= 0; i -= 1) { var dj = ajouter(date, -i), n = jours[dj] || 0; serie.push(n); if (i <= 6) somme7 += n; }
+    var NJ = nbJours || 14;
+    for (i = NJ - 1; i >= 0; i -= 1) { var dj = ajouter(date, -i), n = jours[dj] || 0; serie.push(n); if (i <= 6) somme7 += n; }
     Object.keys(jours).forEach(function (d) { if (!meilleur || jours[d] > meilleur.n || (jours[d] === meilleur.n && d > meilleur.date)) meilleur = { date: d, n: jours[d] }; });
     var rythme = Math.round(somme7 / 7 * 10) / 10, fin = '';
     if (rythme > 0 && restants > 0) fin = ajouter(date, Math.ceil(restants / rythme));
-    var podium = Object.keys(par).map(function (k) { return { nom: k, n: par[k] }; }).sort(function (a, b) { return b.n - a.n || a.nom.localeCompare(b.nom); }).slice(0, 3);
+    var podium = Object.keys(par).map(function (k) { return { nom: k, n: par[k] }; }).sort(function (a, b) { return b.n - a.n || a.nom.localeCompare(b.nom); }).slice(0, nbPodium || 3);
     return { serie: serie, meilleur: meilleur, rythme: rythme, fin: fin, podium: podium };
   }
   return { stats: stats, situation: situation, estAdmin: estAdmin, verifierSaisie: verifierSaisie, reperer: reperer, planInjection: planInjection, invCle: invCle };
@@ -267,21 +268,22 @@ function invInjecter_(req) {
 }
 
 /** Point de situation de l'exercice en cours (le plus récent encore ouvert) pour le rapport journalier consolidé ; null si aucun exercice ouvert, sans article, ou option coupée. Ne bloque jamais le consolidé. */
-function invSituation_(date, option) {
+function invSituation_(date, option, detail) {
   try {
     if (!optionActive_(option || 'inventaire.rapport')) return null;
     var ouverts = invExercices_().filter(function (e) { return e.statut === 'ouvert'; }).sort(function (a, b) { return b.annee.localeCompare(a.annee); }); if (!ouverts.length) return null;
     var annee = ouverts[0].annee, etat = invEtat_(annee), r = Inventaire.situation(etat.articles, etat.historique, annee, date);
     if (!r.total) return null; r.responsable = parametre_('inventaire.responsable');
-    if (option === 'inventaire.accueil' && optionActive_('inventaire.accueil_stats')) r.stats = Inventaire.stats(etat.historique, date, r.restants);
+    if (option === 'inventaire.accueil' && optionActive_('inventaire.accueil_stats')) r.stats = detail ? Inventaire.stats(etat.historique, date, r.restants, 60, 15) : Inventaire.stats(etat.historique, date, r.restants);
     return r;
   } catch (e) { return null; }
 }
 
 /** Point de situation affiché sur l'accueil du portail pour TOUS les comptes (hors prestataires) tant qu'un exercice est ouvert : apparaît tout seul à l'ouverture d'un exercice, disparaît à sa clôture. Option « inventaire.accueil » dans Paramètres. Gardé 90 s en cache. */
-function invSituationAccueil_(u) {
+function invSituationAccueil_(u, detail) {
   try {
     if (badgesPortee_(u) !== null) return null;
+    if (detail) return invSituation_(Dates.today(), 'inventaire.accueil', true);
     var cache = CacheService.getScriptCache(), j = Dates.today(), k = 'INV_SIT_ACC_' + j, c = cache.get(k);
     if (c !== null && c !== undefined) return c === '0' ? null : JSON.parse(c);
     var r = invSituation_(j, 'inventaire.accueil'); cache.put(k, r ? JSON.stringify(r) : '0', 90); return r;

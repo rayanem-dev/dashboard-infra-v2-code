@@ -6,7 +6,7 @@ const E = require('../EnvoiExterne.gs'), S = require('../RapportSecretariat.gs')
 const CLE = 'cle-secrete-de-test-123';
 const ok = { cle: CLE, app: 'requete-transport', sujet: 'Requête Transport - Requête_Service_Travaux_Entretien_04/11/2026.pdf', dest: ['sec.infra.rns@gmail.com'] };
 test('notification d\'une application séparée : clé obligatoire et exacte, application connue, sujet et destinataire valides', () => {
-  assert.deepStrictEqual(E.valider(ok, CLE), { app: 'requete-transport', sujet: ok.sujet, dest: ['sec.infra.rns@gmail.com'] });
+  assert.deepStrictEqual(E.valider(ok, CLE), { app: 'requete-transport', sujet: ok.sujet, dest: ['sec.infra.rns@gmail.com'], evenement: 'envoyee', par: '' });
   assert.match(E.valider(ok, '').erreur, /non configurée/);                         // sans clé configurée : tout est refusé
   assert.match(E.valider(Object.assign({}, ok, { cle: 'autre' }), CLE).erreur, /refusée/); assert.match(E.valider({ app: ok.app, sujet: 'x', dest: ['a@b.dz'] }, CLE).erreur, /refusée/);
   assert.match(E.valider(Object.assign({}, ok, { app: 'pirate' }), CLE).erreur, /inconnue/); assert.match(E.valider(Object.assign({}, ok, { sujet: ' ' }), CLE).erreur, /Sujet/);
@@ -28,4 +28,11 @@ test('rapport du secrétariat : les envois des applications séparées sont comp
   const ch = [{ id: 'a', nom: 'A', service: 'S', effectif: 1, rapports: [{ id: 'r', effectif: 1, auteur_nom: 'X', travaux: 't' }] }];
   const h = Rapports.consolideMail({ date: j, chantiers: ch, secretariat: S.calculer([['date']], env, j, { boites: ['sec.infra.rns@gmail.com'], apps: E.APPS }) }, 1, {}).html;
   assert.ok(/requêtes de transport 1/.test(h) && /Requête de transport — application/.test(h) && /1 requête de transport/.test(h));
+});
+
+test('document généré par une application séparée : pas de destinataire exigé, la personne est notée', () => {
+  const g = E.valider({ cle: CLE, app: 'requete-transport', sujet: 'Requête Transport - Requête_Construction_2026-11-05.pdf', evenement: 'generee', par: '  KHELIFI   Amine ' }, CLE);
+  assert.deepStrictEqual(g, { app: 'requete-transport', sujet: 'Requête Transport - Requête_Construction_2026-11-05.pdf', dest: [], evenement: 'generee', par: 'KHELIFI Amine' });
+  assert.strictEqual(E.valider({ cle: CLE, app: 'requete-transport', sujet: 'x', evenement: 'generee', par: '=cmd' }, CLE).par, '');
+  assert.match(E.valider({ cle: 'mauvaise', app: 'requete-transport', sujet: 'x', evenement: 'generee' }, CLE).erreur, /refusée/);
 });

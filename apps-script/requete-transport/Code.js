@@ -47,6 +47,8 @@ function genererDocument(data) {
     // Rendre le PDF accessible via lien direct (pour le bouton Imprimer classique)
     pdfFile.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
 
+    prevenirPortail_("Requête Transport - " + nomFichierPDF, [], { evenement: 'generee', par: data.agent });   // le portail compte la requête GÉNÉRÉE et sait pour qui
+
     return {
       success: true,
       pdfUrl: pdfFile.getUrl(),
@@ -161,10 +163,10 @@ function supprimerToutesLesRequetes() {
  * Réglage : propriété de script ENVOI_CLE = la clé saisie dans le portail (Paramètres › Réglages › « Clé de notification des applications séparées ») ; sans elle, rien n'est envoyé.
  * Facultatif : propriété PORTAIL_URL pour changer l'adresse de la passerelle.
  */
-function prevenirPortail_(sujet, destinataires) {
+function prevenirPortail_(sujet, destinataires, extra) {
   try {
     const p = PropertiesService.getScriptProperties(), cle = p.getProperty('ENVOI_CLE'); if (!cle) return;
     UrlFetchApp.fetch(p.getProperty('PORTAIL_URL') || 'https://script.google.com/macros/s/AKfycbzrXkomfA6HRzetFiOkLXT_lGr8Sl2BBfG4quM4-UFerramO3hgGM0iR4UH4p5TM2je/exec', { method: 'post', contentType: 'application/json', muteHttpExceptions: true, followRedirects: true,
-      payload: JSON.stringify({ action: 'envoi_externe', cle: cle, app: 'requete-transport', sujet: String(sujet || ''), dest: destinataires }) });
+      payload: JSON.stringify(Object.assign({ action: 'envoi_externe', cle: cle, app: 'requete-transport', sujet: String(sujet || ''), dest: destinataires }, extra || {})) });
   } catch (e) { /* le portail n'est pas joignable : tant pis, l'envoi du document n'est pas affecté */ }
 }

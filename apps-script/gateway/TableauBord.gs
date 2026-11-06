@@ -40,9 +40,9 @@ var TB = (function () {
     return { chantiers: l.slice(0, limite || 10), en_retard: l.filter(function (c) { return c.retard > 15; }).length, suivis: l.length };
   }
   /** Échéances des contrats (jours restants entre 0 et `horizon`) d'après le tableau des chantiers. */
-  function echeances(tableau, horizon) {
+  function echeances(tableau, horizon, limite) {
     return (tableau || []).filter(function (c) { return typeof c.jours_restants === 'number' && c.jours_restants >= 0 && c.jours_restants <= (horizon || 60); })
-      .map(function (c) { return { nom: c.nom, entreprise: c.entreprise || '', echeance: c.echeance || '', jours: c.jours_restants }; }).sort(function (a, b) { return a.jours - b.jours; }).slice(0, 8);
+      .map(function (c) { return { nom: c.nom, entreprise: c.entreprise || '', echeance: c.echeance || '', jours: c.jours_restants }; }).sort(function (a, b) { return a.jours - b.jours; }).slice(0, limite || 8);
   }
   var STATUTS = [['execution', 'En exécution'], ['attribue', 'Attribué'], ['encours', 'Dossier en cours'], ['nondemarre', 'Non démarré'], ['bloque', 'Bloqué'], ['echu', 'Échu'], ['infructueux', 'Infructueux'], ['autre', 'Autre']];
   function cleStatut(s) {
@@ -51,6 +51,11 @@ var TB = (function () {
     if (/bloqu/.test(t)) return 'bloque'; if (/non demarr/.test(t)) return 'nondemarre'; if (/en cours/.test(t)) return 'encours'; return 'autre';
   }
   /** Répartition des dossiers du Suivi CPM par statut : [{ id, nom, n }] (statuts vides ignorés, seulement ceux qui existent). */
+  /** Liste des dossiers du Suivi CPM (statistiques détaillées) : [{ statut, intitule, attribue_a, echeance }], les plus récents d'abord ; limite = 300. */
+  function contratsListe(enr, limite) {
+    var out = []; ((enr && enr.ordre) || []).forEach(function (cle) { var d = enr.dossiers[cle]; var k = d && cleStatut(d.statut); if (!k) return; var s = STATUTS.filter(function (x) { return x[0] === k; })[0]; out.push({ statut: s ? s[1] : k, intitule: String(d.intitule || ''), attribue_a: String(d.attribue_a || ''), echeance: String(d.echeance_g || d.date_limite || ''), pourcent: String(d.pourcent || '') }); });
+    return out.slice(0, limite || 300);
+  }
   function contratsParStatut(enr) {
     var n = {}; ((enr && enr.ordre) || []).forEach(function (cle) { var d = enr.dossiers[cle]; var k = d && cleStatut(d.statut); if (k) n[k] = (n[k] || 0) + 1; });
     return STATUTS.filter(function (s) { return n[s[0]]; }).map(function (s) { return { id: s[0], nom: s[1], n: n[s[0]] }; });
@@ -123,7 +128,7 @@ var TB = (function () {
     return { semaines: sem, chantiers: l, max: Math.max.apply(null, l.map(function (c) { return Math.max.apply(null, c.valeurs); }).concat([1])) };
   }
   /** Suivi de la saisie : chantiers sans rapport depuis `seuil` jours (ou jamais dans la fenêtre) et difficultés signalées sur les `jours` derniers jours. */
-  function suiviSaisie(rapports, chantiers, auj, seuil, jours) {
+  function suiviSaisie(rapports, chantiers, auj, seuil, jours, tout) {
     var dernier = {}, diff = {}, depuis = plus(auj, -((jours || 14) - 1));
     (rapports || []).forEach(function (r) {
       var k = String(r.chantier || '').toLowerCase(); if (!k || !r.date || r.date > auj) return;
@@ -135,17 +140,17 @@ var TB = (function () {
       .filter(function (c) { return c.jours === null || c.jours >= (seuil || 3); }).sort(function (a, b) { return (b.jours === null ? 9999 : b.jours) - (a.jours === null ? 9999 : a.jours); });
     var nomDe = {}; ut.forEach(function (c) { nomDe[String(c.id).toLowerCase()] = c.nom; });
     var difficultes = Object.keys(diff).map(function (k) { return { nom: nomDe[k] || k, n: diff[k].n, date: diff[k].date, texte: diff[k].texte }; }).sort(function (a, b) { return (b.n - a.n) || (a.date < b.date ? 1 : -1); });
-    return { silencieux: silencieux.slice(0, 8), nbSilencieux: silencieux.length, difficultes: difficultes.slice(0, 6), nbDifficultes: difficultes.reduce(function (n, d) { return n + d.n; }, 0), suivis: ut.length };
+    return { silencieux: silencieux.slice(0, tout ? 200 : 8), nbSilencieux: silencieux.length, difficultes: difficultes.slice(0, tout ? 100 : 6), nbDifficultes: difficultes.reduce(function (n, d) { return n + d.n; }, 0), suivis: ut.length };
   }
   /** Présence par jour (total de prestataires hébergés) : calculer(date) → { total }. */
   function serieAvecFonction(listeJours, calculer) { return listeJours.map(function (d) { return { date: d, total: calculer(d).total }; }); }
-  return { cleStatut: cleStatut, debutSemaine: debutSemaine, rapportsParSemaine: rapportsParSemaine, classementRapporteurs: classementRapporteurs, effectifParChantier: effectifParChantier, suiviSaisie: suiviSaisie, jours: jours, cleService: cleService, serieEffectif: serieEffectif, rapportsDuJour: rapportsDuJour, avancementDelai: avancementDelai, echeances: echeances, contratsParStatut: contratsParStatut, serieAvecFonction: serieAvecFonction, cleStatut: cleStatut };
+  return { contratsListe: contratsListe, cleStatut: cleStatut, debutSemaine: debutSemaine, rapportsParSemaine: rapportsParSemaine, classementRapporteurs: classementRapporteurs, effectifParChantier: effectifParChantier, suiviSaisie: suiviSaisie, jours: jours, cleService: cleService, serieEffectif: serieEffectif, rapportsDuJour: rapportsDuJour, avancementDelai: avancementDelai, echeances: echeances, contratsParStatut: contratsParStatut, serieAvecFonction: serieAvecFonction, cleStatut: cleStatut };
 })();
 if (typeof module !== 'undefined') module.exports = TB;
 
 /** Action « tableau_bord » : lecture seule ; chaque bloc n'est fourni que si le compte a accès au module concerné. */
 function tableauBord_(req) {
-  var u = Auth.userFromToken(req.token), a = acces_(u), auj = Dates.today(), res = { date: auj, blocs: {} };
+  var u = Auth.userFromToken(req.token), a = acces_(u), auj = Dates.today(), res = { date: auj, blocs: {} }, detail = req.detail === true;   // detail : pages « Statistiques » (listes complètes, périodes plus longues)
   var chantiersOk = (a.pilotage || 0) >= 1 || (a.rapports || 0) >= 1, enr = null;
   try { enr = cpmEnregistrements_(lignesSource_('cpm')); } catch (e) { enr = null; }
   // Échéance des fiches d'évaluation (carte visible du 22 à la fin du mois) : indépendante des rapports, selon l'accès à l'application « Fiche d'évaluation »
@@ -160,28 +165,30 @@ function tableauBord_(req) {
     }
     if ((a.pilotage || 0) >= 1 || (a.cpm || 0) >= 1) {
       var tab = Rapports.tableau(chantiers, enr, rapports, auj);
-      res.blocs.avancement = TB.avancementDelai(tab, 10); res.blocs.echeances = TB.echeances(tab, 60);
+      res.blocs.avancement = TB.avancementDelai(tab, detail ? 60 : 10); res.blocs.echeances = TB.echeances(tab, detail ? 180 : 60, detail ? 40 : 8);
     }
-    if (enr && (a.cpm || 0) >= 1) res.blocs.contrats = TB.contratsParStatut(enr);
+    if (enr && (a.cpm || 0) >= 1) { res.blocs.contrats = TB.contratsParStatut(enr); if (detail) res.contrats_liste = TB.contratsListe(enr, 300); }
     // Statistiques des rapports journaliers : mêmes droits de lecture que la liste des rapports (le périmètre du compte) et réglage « Paramètres » (option stats.rapports)
     var niv = a.rapports || 0;
     if (niv >= 1 && optionPermise_(u, 'stats.rapports')) {
-      var voitTout = Rapports.peutCorriger(u, Droits.roleCanon(u.role)), debut = Dates.addDays(auj, -34);
+      var voitTout = Rapports.peutCorriger(u, Droits.roleCanon(u.role)), debut = Dates.addDays(auj, detail ? -62 : -34);
       var vus = Rapports.filtrer(rapports, u, voitTout ? 3 : niv, { du: debut, au: auj }), chs = (voitTout || niv >= 3 ? chantiers : Rapports.chantiersVisibles(chantiers, u, niv)).map(function (c) { return { id: c.id, nom: Rapports.etiquette(c), service: c.service, phase: c.phase }; });
-      res.blocs.rapports_semaines = TB.rapportsParSemaine(vus, auj, 4);
-      res.blocs.effectif_chantiers = TB.effectifParChantier(vus, chs, auj, 4, 6);
-      res.blocs.suivi_saisie = TB.suiviSaisie(vus, chs, auj, 3, 14);
-      if (voitTout || niv >= 3) res.blocs.classement = TB.classementRapporteurs(vus, Dates.addDays(auj, -29), auj, 8);   // noms des agents : responsables seulement
+      res.blocs.rapports_semaines = TB.rapportsParSemaine(vus, auj, detail ? 8 : 4);
+      res.blocs.effectif_chantiers = TB.effectifParChantier(vus, chs, auj, detail ? 8 : 4, detail ? 40 : 6);
+      res.blocs.suivi_saisie = TB.suiviSaisie(vus, chs, auj, 3, detail ? 30 : 14, detail);
+      if (voitTout || niv >= 3) res.blocs.classement = TB.classementRapporteurs(vus, Dates.addDays(auj, detail ? -59 : -29), auj, detail ? 50 : 8);   // noms des agents : responsables seulement
     }
   }
   if ((a.badges || 0) >= 1) {
     try {
       var sejours = presentsSejours_(presentsLireJournal_(), enqEntrepriseDe_, enqContratDe_), j30 = TB.jours(Dates.addDays(auj, -29), auj);
       var serie = TB.serieAvecFonction(j30, function (d) { return presentsCalculer_(sejours, d, {}); }), auj_ = presentsCalculer_(sejours, auj, {});
-      res.blocs.presents = { total: auj_.total, serie: serie, entreprises: auj_.entreprises.map(function (g) { return { nom: g.entreprise, n: g.personnes.length }; }).sort(function (x, y) { return y.n - x.n; }).slice(0, 6) };
+      res.blocs.presents = { total: auj_.total, serie: serie, entreprises: auj_.entreprises.map(function (g) { return { nom: g.entreprise, n: g.personnes.length }; }).sort(function (x, y) { return y.n - x.n; }).slice(0, detail ? 300 : 6) };
     } catch (e) { /* journal illisible : bloc absent */ }
   }
-  try { var pdv = planningDivisionBloc_(u, a, auj); if (pdv) res.blocs.planning = pdv; } catch (e) { /* carte absente */ }
-  try { var inv = typeof invSituationAccueil_ === 'function' ? invSituationAccueil_(u) : null; if (inv && inv.total) res.blocs.inventaire = inv; } catch (e) { /* carte absente */ }
+  try { var pdv = planningDivisionBloc_(u, a, auj, detail); if (pdv) res.blocs.planning = pdv; } catch (e) { /* carte absente */ }
+  try { var inv = typeof invSituationAccueil_ === 'function' ? invSituationAccueil_(u, detail) : null; if (inv && inv.total) res.blocs.inventaire = inv; } catch (e) { /* carte absente */ }
+  // Documents établis aujourd'hui (qui, combien, quoi) : secrétariat et chef de division ; la période et le détail sont dans la page Statistiques
+  try { var rd = Droits.roleCanon(u.role); if (rd === 'secretariat' || rd === 'chef_division') res.blocs.documents = activiteExtraitJour_(auj); } catch (e) { /* carte absente */ }
   return res;
 }

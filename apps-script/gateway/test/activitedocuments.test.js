@@ -12,7 +12,11 @@ test('agrégation par jour et par personne, échecs et actions étrangères éca
   assert.strictEqual(r.types['Rapport journalier'], 1);
 });
 
-test('applications séparées : comptées au nom de l\'application (la personne n\'est pas connue)', () => {
-  const r = A.agreger([{ date: '2026-11-05', action: 'diffusion_externe', email: 'requete-transport', detail: 'Requête Transport - x → s@x.dz' }], {}, '2026-11-01', '2026-11-30');
-  assert.strictEqual(r.jours[0].personnes[0].nom, 'Requête de transport (appli séparée, personne inconnue)'); assert.strictEqual(r.types['Envoi depuis une application séparée'], 1);
+test('documents générés par une application séparée : comptés au nom de la personne, extrait du jour sans rapports ni envois', () => {
+  const L = [{ date: '2026-11-05', action: 'document_genere', email: 'requete-transport', detail: 'Requête Transport - R.pdf | par: KHELIFI Amine' }, { date: '2026-11-05', action: 'document_genere', email: 'requete-transport', detail: 'x | par: khelifi amine' },
+    { date: '2026-11-05', action: 'pec', email: 'a@x.dz', detail: 'p' }, { date: '2026-11-05', action: 'rapport', email: 'a@x.dz', detail: '' }, { date: '2026-11-05', action: 'diffusion', email: 'a@x.dz', detail: 'x' }];
+  const r = A.agreger(L, { 'a@x.dz': 'ALPHA' }, '2026-11-01', '2026-11-30');
+  assert.deepStrictEqual(r.jours[0].personnes.map(p => [p.nom, p.total]), [['KHELIFI Amine', 2], ['ALPHA', 3]].sort((a, b) => b[1] - a[1]));
+  const e = A.extrait(L, { 'a@x.dz': 'ALPHA' }, '2026-11-05');
+  assert.strictEqual(e.total, 3); assert.deepStrictEqual(e.personnes.map(p => p.nom), ['KHELIFI Amine', 'ALPHA']); assert.strictEqual(e.personnes[0].types['Requête de transport générée'], 2);
 });

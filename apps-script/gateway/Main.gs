@@ -448,20 +448,21 @@ function rotationDe_(email) {
   return null;
 }
 /** Carte « Planning de la division » du tableau de bord : combien en poste / à la maison aujourd'hui, reprises de la semaine, et l'effectif en poste des 14 prochains jours. Droit « équipes » (niveau 2 : son équipe) ou « tout le monde » (3 : la division). Jamais bloquant. */
-function planningDivisionBloc_(u, a, auj) {
+function planningDivisionBloc_(u, a, auj, detail) {
   try {
     var niv = (a && a.planning) || 0; if (niv < 2 || !optionActive_('accueil.planning_equipe')) return null;
-    var cache = CacheService.getScriptCache(), k = 'PLAN_DIV_' + (niv >= 3 ? 'tous' : String(u.uid)) + '_' + auj, hit = cache.get(k); if (hit) return JSON.parse(hit);
-    var tous = niv >= 3, mods = correctionsParEmail_(), sit = [], serie = [], i;
+    var cache = CacheService.getScriptCache(), k = 'PLAN_DIV' + (detail ? 'D' : '') + '_' + (niv >= 3 ? 'tous' : String(u.uid)) + '_' + auj, hit = cache.get(k); if (hit) return JSON.parse(hit);
+    var tous = niv >= 3, mods = correctionsParEmail_(), sit = [], serie = [], pers = [], i;
     for (i = 0; i < 14; i += 1) serie.push(0);
     Store.table('Utilisateurs').forEach(function (x) {
       if (String(x.actif) === '0' || !x.email || !(tous || planningPortee_(u, x))) return;
       var rx = rotationDe_(x.email); if (!rx) return; var cx = mods[String(x.email).toLowerCase()] || [];
-      sit.push(Planning.situation(rx, cx, auj));
+      var sx = Planning.situation(rx, cx, auj); sit.push(sx);
+      if (detail && sx && !sx.avant) pers.push({ nom: Annuaire.nomAffichable(x.nom, x.email), service: String(x.service || ''), statut: sx.statut, jour: sx.jour, total: sx.total, restants: sx.restants, prochain: sx.prochain ? sx.prochain.date : '', ruban: Planning.grille(rx, cx, auj, 28) });
       var g = Planning.grille(rx, cx, auj, 14); for (i = 0; i < 14; i += 1) if (g.charAt(i) === 'T') serie[i] += 1;
     });
     var r = Planning.compter(sit, auj); if (!(r.travail + r.repos + r.conge)) return null;
-    r.serie = serie; r.portee = tous ? 'la division' : 'votre équipe'; r.debut = auj;
+    r.serie = serie; r.portee = tous ? 'la division' : 'votre équipe'; r.debut = auj; if (detail) r.personnes = pers.sort(function (p, q) { return p.statut === q.statut ? p.nom.localeCompare(q.nom, 'fr') : p.statut < q.statut ? 1 : -1; });
     try { cache.put(k, JSON.stringify(r), 600); } catch (e) { /* pas de cache */ }
     return r;
   } catch (e) { return null; }
