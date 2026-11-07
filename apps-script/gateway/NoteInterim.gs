@@ -101,6 +101,8 @@ function niUtilisateur_(req) {
   var niveau = acces_(u).interim || 0; if (niveau < 1) throw Object.assign(new Error('Droits insuffisants'), { code: 'DROITS' });
   return { u: u, niveau: niveau, nom: Annuaire.nomAffichable(u.nom, u.email) };
 }
+/** Établir la note d'une autre personne : intérimaire de service et au-dessus (chef de service, cadre supérieur, chef de division, secrétariat). */
+function niPeutPourAutrui_(c) { return ['interim_chef_service', 'chef_service', 'cadre_sup', 'chef_division', 'secretariat'].indexOf(Droits.roleCanon(c.u.role)) >= 0; }
 function niMienne_(c, n) { return n.cree_par_email === String(c.u.email).toLowerCase() || NoteInterim.memePersonne(n.absent, c.nom); }
 function niNote_(c, id) {
   var n = niLignes_().filter(function (x) { return x.id === String(id || ''); })[0]; if (!n) throw new Error('Note introuvable');
@@ -118,7 +120,7 @@ function niOptions_(req) {
   var c = niUtilisateur_(req), us = Store.table('Utilisateurs').filter(function (x) { return String(x.actif) !== '0' && Droits.roleCanon(x.role) !== 'prestataire' && Droits.roleCanon(x.role) !== 'guest' && x.email; })
     .map(function (x) { return { nom: Annuaire.nomAffichable(x.nom, x.email), fonction: String(x.fonction || ''), service: String(x.service || '') }; }).sort(function (a, b) { return a.nom.localeCompare(b.nom, 'fr'); });
   var moi = { nom: c.nom, fonction: String(c.u.fonction || ''), service: String(c.u.service || '') };
-  return { niveau: c.niveau, moi: moi, poste_moi: NoteInterim.posteDe(moi.fonction + ' ' + moi.service), postes: NoteInterim.liste(), personnes: us, modele: !!parametre_('note_interim.modele_id') };
+  return { niveau: c.niveau, autrui: niPeutPourAutrui_(c) || c.niveau >= 2, moi: moi, poste_moi: NoteInterim.posteDe(moi.fonction + ' ' + moi.service), postes: NoteInterim.liste(), personnes: us, modele: !!parametre_('note_interim.modele_id') };
 }
 function niListe_(req) {
   var c = niUtilisateur_(req);
@@ -127,8 +129,9 @@ function niListe_(req) {
 function niGenerer_(req) {
   var c = niUtilisateur_(req), v = NoteInterim.valider(req.note, Dates.today()); if (v.erreur) throw new Error(v.erreur);
   var n = v.note;
-  // Niveau 1 : sa propre note, ou celle d'une personne de son service (ex. l'intérimaire du chef de service qui établit la note de celui qui part en congé).
+  // Niveau 1 : sa propre note ; intérimaire de service, chef de service ou cadre supérieur : aussi celle d'une personne de son service (secrétariat et chef de division : toutes).
   if (c.niveau < 2 && !NoteInterim.memePersonne(n.absent_nom, c.nom)) {
+    if (!niPeutPourAutrui_(c)) throw Object.assign(new Error('Vous ne pouvez établir que votre propre note d\'intérim (la personne qui part en congé, c\'est vous). Les notes des autres sont établies par les intérimaires de service, chefs de service, cadres supérieurs, chef de division et secrétariat.'), { code: 'DROITS' });
     var monService = String(c.u.service || '').trim().toLowerCase();
     var duService = monService && Store.table('Utilisateurs').some(function (x) { return String(x.actif) !== '0' && String(x.service || '').trim().toLowerCase() === monService && NoteInterim.memePersonne(n.absent_nom, Annuaire.nomAffichable(x.nom, x.email)); });
     if (!duService) throw Object.assign(new Error('Vous pouvez établir votre propre note d\'intérim, ou celle d\'une personne de votre service'), { code: 'DROITS' });
