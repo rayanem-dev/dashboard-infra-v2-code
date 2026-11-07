@@ -126,7 +126,13 @@ function niListe_(req) {
 }
 function niGenerer_(req) {
   var c = niUtilisateur_(req), v = NoteInterim.valider(req.note, Dates.today()); if (v.erreur) throw new Error(v.erreur);
-  var n = v.note; if (c.niveau < 2 && !NoteInterim.memePersonne(n.absent_nom, c.nom)) throw Object.assign(new Error('Vous ne pouvez établir que votre propre note d\'intérim (la personne qui part en congé, c\'est vous)'), { code: 'DROITS' });
+  var n = v.note;
+  // Niveau 1 : sa propre note, ou celle d'une personne de son service (ex. l'intérimaire du chef de service qui établit la note de celui qui part en congé).
+  if (c.niveau < 2 && !NoteInterim.memePersonne(n.absent_nom, c.nom)) {
+    var monService = String(c.u.service || '').trim().toLowerCase();
+    var duService = monService && Store.table('Utilisateurs').some(function (x) { return String(x.actif) !== '0' && String(x.service || '').trim().toLowerCase() === monService && NoteInterim.memePersonne(n.absent_nom, Annuaire.nomAffichable(x.nom, x.email)); });
+    if (!duService) throw Object.assign(new Error('Vous pouvez établir votre propre note d\'intérim, ou celle d\'une personne de votre service'), { code: 'DROITS' });
+  }
   var modele = parametre_('note_interim.modele_id'); if (!modele) throw new Error('Le modèle de la note n\'est pas encore chargé : le secrétariat doit coller son identifiant dans Paramètres › Réglages › Note d\'intérim.');
   var lock = LockService.getScriptLock(); lock.waitLock(60000);
   try {
