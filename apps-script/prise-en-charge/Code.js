@@ -500,6 +500,7 @@ function soumettreFormulairePEC(formData) {
       SpreadsheetApp.flush();
     };
     let liens = [];
+    const avertAuto = [];
 
     groupesPEC.forEach(g => {
       sheet.getRange("C4").setValue(g.base);
@@ -515,9 +516,10 @@ function soumettreFormulairePEC(formData) {
 
     lotsAuto.forEach((g, k) => {
       ecrireTableau(g.personnes);
-      const resultatAuto = genererAutorisations(ss, true, { travailNuit: !!formData.travailNuit });
+      const resultatAuto = genererAutorisations(ss, true, { travailNuit: !!formData.travailNuit, avertirSites: !!formData.avertirSites });
       const etiquette = lotsAuto.length > 1 ? " (" + (k + 1) + "/" + lotsAuto.length + ")" : "";
       if (resultatAuto) {
+        (resultatAuto.avertissements || []).forEach(x => { if (avertAuto.indexOf(x) < 0) avertAuto.push(x); });
         if (resultatAuto.autoUrl) liens.push({ nom: "Autorisation(s) d'accès" + etiquette + " (PDF)", url: resultatAuto.autoUrl });
         if (resultatAuto.macaronUrl) liens.push({ nom: "Macaron(s)" + etiquette + " (PDF)", url: resultatAuto.macaronUrl });
       }
@@ -526,6 +528,7 @@ function soumettreFormulairePEC(formData) {
     // Enquêtes administratives : on ajoute seulement les personnes absentes de toutes les Enquêtes (jamais de doublon) ; ne bloque jamais la génération
     let message = "Génération terminée avec succès.";
     if (formData.genererPEC && dedup.ignores.length) message += "\n" + dedup.ignores.length + " doublon(s) ignoré(s) dans la prise en charge (même nom et prénom saisis deux fois) : " + dedup.ignores.join(", ") + ".";
+    avertAuto.forEach(x => { message += "\n⚠ " + x; });   // ce que le document n'a pas pu faire (sites, case Nuit) : visible tout de suite
     let enq = null;
     if (formData.injecterEnquetes) {
       enq = injecterEnquetes_(formData);
@@ -1347,11 +1350,21 @@ function genererAutorisations(ss, silencieux, options) {
   });
 
   // Sites concernés : ceux mémorisés pour ce contrat par le secrétariat (bouton « Sites ») ; sans choix mémorisé, le modèle reste tel quel
+  const avertissements = [];
   const sitesMemo = sitesDuContrat_(cleSitesPrestataire_(prestataireCell));
-  if (sitesMemo) { try { appliquerSitesAutorisation_(bodyAutorisations, sitesMemo); appliquerSitesMacaron_(bodyMacarons, sitesMemo); } catch (e) { Logger.log("Sites non appliqués : " + e.message); } }
+  if (sitesMemo) {
+    try {
+      const nA = appliquerSitesAutorisation_(bodyAutorisations, sitesMemo), nM = appliquerSitesMacaron_(bodyMacarons, sitesMemo);
+      if (!nA) avertissements.push("Sites : aucune ligne de site reconnue dans l'autorisation (aucune case cochée).");
+      if (!nM) Logger.log("Sites : aucun site reconnu dans le macaron.");
+    } catch (e) { avertissements.push("Sites non appliqués : " + e.message); }
+  } else if (options && options.avertirSites) avertissements.push("Aucun site coché : aucun choix mémorisé pour ce contrat. Utilisez le bouton « 🏢 Sites » de l'autorisation générée.");
 
   // Travail de nuit : case « Nuit » de l'en-tête de chaque autorisation cochée (case du formulaire)
-  try { if (options && options.travailNuit && !cocherNuit_(bodyAutorisations, true)) Logger.log("Case « Nuit » introuvable dans le modèle de l'autorisation."); } catch (e) { Logger.log("Travail de nuit non appliqué : " + e.message); }
+  if (options && options.travailNuit) {
+    try { NUIT_DIAG_ = ""; if (!cocherNuit_(bodyAutorisations, true)) avertissements.push("Travail de nuit : la case « Nuit » du modèle n'a pas pu être cochée" + (NUIT_DIAG_ ? " (" + NUIT_DIAG_ + ")" : "") + "."); }
+    catch (e) { avertissements.push("Travail de nuit non appliqué : " + e.message); }
+  }
 
   // Supprimer le paragraphe vide de départ créé par DocumentApp.create()
   try {
@@ -1381,7 +1394,7 @@ function genererAutorisations(ss, silencieux, options) {
   const pdfMacarons = DriveApp.getFileById(docMacarons.getId()).getAs("application/pdf");
   const fichierMacaron = pdfFolder.createFile(pdfMacarons).setName(baseNomMacaron + ".pdf");
 
-  return { autoUrl: fichierAuto.getUrl(), macaronUrl: fichierMacaron.getUrl() };
+  return { autoUrl: fichierAuto.getUrl(), macaronUrl: fichierMacaron.getUrl(), avertissements: avertissements };
 }
 
 /******************************
@@ -1781,10 +1794,16 @@ function cocherNuit_(body, nuit) {
         }
       }
       if (fait) n += 1;
+      else {   // diagnostic : de quoi est faite cette ligne d'en-tête ? (pour comprendre pourquoi la case n'a pas pu être cochée)
+        const d = [];
+        for (let j = 0; j < ligne.getNumCells(); j++) { const cel = ligne.getCell(j), types = []; for (let c = 0; c < cel.getNumChildren(); c++) types.push(String(cel.getChild(c).getType())); d.push("cellule " + (j + 1) + " : « " + cel.getText().replace(/\s+/g, " ").trim().slice(0, 30) + " » [" + types.join(",") + "]"); }
+        NUIT_DIAG_ = d.join(" ; ");
+      }
     }
   });
   return n;
 }
+var NUIT_DIAG_ = "";
 /** Sites actuellement cochés dans une autorisation : { site: true|false } (aucune case posée = tout à false). */
 function lireSitesAutorisation_(body) {
   const parCle = {}, r = {}; SITES_AUTORISATION.forEach(s => { parCle[cleSite_(s)] = s; r[s] = false; });
