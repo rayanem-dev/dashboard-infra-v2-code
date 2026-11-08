@@ -55,9 +55,9 @@
     <p class="aide" id="aidePersonnes" style="display:none"></p>
   </div>
 
-  <div class="carte"><h2>Autorise (le preneur)</h2>
+  <div class="carte"><h2>Autorise (la personne qui emporte le matériel)</h2>
     <div class="grille">
-      <div><label for="aNom">Nom et prénom</label><input id="aNom" list="dlPreneurs" placeholder="Tapez pour chercher…" autocomplete="off"></div>
+      <div><label for="aNom">Nom et prénom</label><input id="aNom" list="dlPreneurs" placeholder="Tapez pour chercher, ou saisissez librement…" autocomplete="off"></div>
       <div><label for="aFonction">Fonction</label><input id="aFonction"></div>
       <div><label for="aMatricule">Matricule</label><input id="aMatricule"></div>
     </div>
@@ -131,10 +131,10 @@
       const p = trouver($(prefixe + 'Nom').value, liste()); if (!p) { if (prefixe === 's' && restreint && $('sNom').value) { avertir('« ' + $('sNom').value + ' » n\'est pas dans la liste des signataires désignés.'); } return; }
       if (prefixe === 's') avertir('');
       $(prefixe + 'Nom').value = p.nom; $(prefixe + 'Fonction').value = p.fonction; $(prefixe + 'Matricule').value = p.matricule;
-      $(structureId).value = (p.dependance && norm(p.dependance) !== 'sonatrach') ? p.dependance : p.service;
+      if (structureId) $(structureId).value = (p.dependance && norm(p.dependance) !== 'sonatrach') ? p.dependance : p.service;   // « Autorise » n'est PAS lié au visa « Preneur » : ce peut être n'importe qui (ex. un chauffeur de camion)
     });
   }
-  lier('s', 'hStructure', () => signataires); lier('a', 'pStructure', () => preneurs);
+  lier('s', 'hStructure', () => signataires); lier('a', null, () => preneurs);
 
   function collecter() {
     return {
