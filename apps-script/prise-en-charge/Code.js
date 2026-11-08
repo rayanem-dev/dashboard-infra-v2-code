@@ -515,7 +515,7 @@ function soumettreFormulairePEC(formData) {
 
     lotsAuto.forEach((g, k) => {
       ecrireTableau(g.personnes);
-      const resultatAuto = genererAutorisations(ss, true);
+      const resultatAuto = genererAutorisations(ss, true, { travailNuit: !!formData.travailNuit });
       const etiquette = lotsAuto.length > 1 ? " (" + (k + 1) + "/" + lotsAuto.length + ")" : "";
       if (resultatAuto) {
         if (resultatAuto.autoUrl) liens.push({ nom: "Autorisation(s) d'accès" + etiquette + " (PDF)", url: resultatAuto.autoUrl });
@@ -1217,7 +1217,7 @@ function lireFinContratCpm_(numContrat) {
   return null;
 }
 
-function genererAutorisations(ss, silencieux) {
+function genererAutorisations(ss, silencieux, options) {
   ss = ss || SpreadsheetApp.getActiveSpreadsheet();
   silencieux = silencieux || false;
   const pecSheet = ss.getSheetByName("PEC");
@@ -1348,6 +1348,9 @@ function genererAutorisations(ss, silencieux) {
   // Sites concernés : ceux mémorisés pour ce contrat par le secrétariat (bouton « Sites ») ; sans choix mémorisé, le modèle reste tel quel
   const sitesMemo = sitesDuContrat_(cleSitesPrestataire_(prestataireCell));
   if (sitesMemo) { try { appliquerSitesAutorisation_(bodyAutorisations, sitesMemo); appliquerSitesMacaron_(bodyMacarons, sitesMemo); } catch (e) { Logger.log("Sites non appliqués : " + e.message); } }
+
+  // Travail de nuit : ligne ☒ OUI / ☐ NON dans le tableau des sites de chaque autorisation (case du formulaire)
+  try { appliquerTravailNuit_(bodyAutorisations, !!(options && options.travailNuit)); } catch (e) { Logger.log("Travail de nuit non appliqué : " + e.message); }
 
   // Supprimer le paragraphe vide de départ créé par DocumentApp.create()
   try {
@@ -1751,6 +1754,32 @@ function appliquerSitesAutorisation_(body, coches) {
   });
   return n;
 }
+/**
+ * « Travail de nuit » : ligne ajoutée au tableau des sites de chaque autorisation (même présentation que les sites : ☒ OUI / ☐ NON, gras sur le choix). Retourne le nombre de tableaux traités.
+ * Sans effet sur les lignes de sites (appliquerSitesAutorisation_ / lireSitesAutorisation_ ne regardent que les noms de sites) ; se réapplique sans doublon.
+ */
+function appliquerTravailNuit_(body, nuit) {
+  const parCle = {}; SITES_AUTORISATION.forEach(s => { parCle[cleSite_(s)] = s; });
+  let n = 0;
+  body.getTables().forEach(t => {
+    let derniere = -1, existante = -1;
+    for (let i = 0; i < t.getNumRows(); i++) {
+      const ligne = t.getRow(i); if (ligne.getNumCells() < 3) continue;
+      const nom = ligne.getCell(0).getText();
+      if (/travail\s+de\s+nuit/i.test(nom)) { existante = i; continue; }
+      if (parCle[cleSite_(nom)] && /OUI/i.test(ligne.getCell(1).getText()) && /NON/i.test(ligne.getCell(2).getText())) derniere = i;
+    }
+    if (derniere < 0 && existante < 0) return;
+    let ligne;
+    if (existante >= 0) ligne = t.getRow(existante);
+    else { ligne = t.appendTableRow(t.getRow(derniere).copy()); }
+    ligne.getCell(0).editAsText().setText("TRAVAIL DE NUIT");
+    const oui = ligne.getCell(1).editAsText(), non = ligne.getCell(2).editAsText();
+    oui.setText(texteCase_(!!nuit, "OUI")); non.setText(texteCase_(!nuit, "NON")); oui.setBold(!!nuit); non.setBold(!nuit);
+    n += 1;
+  });
+  return n;
+}
 /** Sites actuellement cochés dans une autorisation : { site: true|false } (aucune case posée = tout à false). */
 function lireSitesAutorisation_(body) {
   const parCle = {}, r = {}; SITES_AUTORISATION.forEach(s => { parCle[cleSite_(s)] = s; r[s] = false; });
@@ -1841,4 +1870,4 @@ function definirSitesFichier(fileId, sites) {
   } catch (err) { return { success: false, error: err.message }; }
 }
 
-if (typeof module !== 'undefined') module.exports = { cleSitesPrestataire_, appliquerSitesAutorisation_, appliquerSitesMacaron_, lireSitesAutorisation_, contratDeAutorisation_, cleSite_, sitesNormaliser_, texteCase_, SITES_AUTORISATION, SITES_MACARON, repartirParBase_, typeFichier_, dateLue_, finContrat_, departManuel_, datesFin_, nomAvecTiret_, largeursColonnes_ };
+if (typeof module !== 'undefined') module.exports = { cleSitesPrestataire_, appliquerTravailNuit_, appliquerSitesAutorisation_, appliquerSitesMacaron_, lireSitesAutorisation_, contratDeAutorisation_, cleSite_, sitesNormaliser_, texteCase_, SITES_AUTORISATION, SITES_MACARON, repartirParBase_, typeFichier_, dateLue_, finContrat_, departManuel_, datesFin_, nomAvecTiret_, largeursColonnes_ };

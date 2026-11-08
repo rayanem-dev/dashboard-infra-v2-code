@@ -37,3 +37,16 @@ test('clé de contrat pour les sites : numéro ; « Visite sur site - Organisme 
   const b = { getText: () => 'CONTRAT : Visite sur site - Organisme X\n' };
   assert.strictEqual(C.contratDeAutorisation_(b), 'Visite sur site - Organisme X');
 });
+test('travail de nuit : ligne ajoutée au tableau des sites, ☒ OUI en gras si coché, ☒ NON sinon, sans doublon ni effet sur les sites', () => {
+  const l = C.SITES_AUTORISATION.map(s => [cellule(s), cellule('OUI'), cellule('NON')]);
+  const copie = () => [cellule('CTH'), cellule('OUI'), cellule('NON')];
+  const rows = l.map(r => ({ getNumCells: () => 3, getCell: j => r[j], copy: () => { const c = copie(); return { getNumCells: () => 3, getCell: j => c[j], _c: c }; } }));
+  const tab = { getNumRows: () => rows.length, getRow: i => rows[i], appendTableRow: r => { rows.push(r); return r; } };
+  const b = corps([tab]);
+  assert.strictEqual(C.appliquerTravailNuit_(b, true), 1);
+  const nuit = rows[rows.length - 1]._c;
+  assert.strictEqual(nuit[0].getText(), 'TRAVAIL DE NUIT'); assert.strictEqual(nuit[1].getText(), '☒ OUI'); assert.strictEqual(nuit[1]._o.gras, true); assert.strictEqual(nuit[2].getText(), '☐ NON');
+  C.appliquerTravailNuit_(b, false); assert.strictEqual(rows.length, C.SITES_AUTORISATION.length + 1);   // pas de seconde ligne
+  assert.strictEqual(nuit[1].getText(), '☐ OUI'); assert.strictEqual(nuit[2].getText(), '☒ NON'); assert.strictEqual(nuit[2]._o.gras, true);
+  assert.strictEqual(C.appliquerSitesAutorisation_(b, ['CTH']), 10);   // les sites ne voient pas la ligne
+});
