@@ -198,6 +198,7 @@ function route_(req) {
     case 'email_contact_confirmer': { var uc = Auth.userFromToken(req.token); if (typeof preparerStructure_ === 'function') preparerStructure_(); return Auth.confirmerEmailContact(uc, req.code); }
     case 'admin_test_mail': return connexionsTestMail_(req);
     case 'annuaire_personnes': return annuairePersonnes_(req);
+    case 'annuaire_entreprises': return annuaireEntreprises_(req);
     case 'transport_telephone': return transportTelephone_(req);
     case 'activite_documents': return activiteDocumentsLire_(req);
     case 'doc_trace': return documentTracer_(req);
