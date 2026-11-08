@@ -5,7 +5,7 @@ Règle : **tout ce qui est du code vit dans ce dépôt**, tout ce qui est donné
 ## Dans le dépôt
 | Dossier | Contenu |
 |---|---|
-| `*.html`, `js/`, `css/`, `badges/` | le site (GitHub Pages) |
+| `*.html`, `js/`, `css/`, `badges/` | le site (GitHub Pages) ; `js/api.js` = client de la passerelle (léger), `js/api-demo.js` = mode démo, chargé à la demande |
 | `apps-script/gateway/` | la passerelle du portail (déployée automatiquement) |
 | `apps-script/<application>/` | une application Apps Script par dossier : `prise-en-charge`, `dotation`, `commande-pieces`, `requete-transport`, `autorisation-macaron`… (importées par « Actions ▸ Importer des scripts ») |
 | `docs/` | guides, inventaire, **ce fichier** |

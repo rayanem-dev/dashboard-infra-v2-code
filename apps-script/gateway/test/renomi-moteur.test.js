@@ -1,5 +1,5 @@
 const test = require('node:test'); const assert = require('node:assert');
-const R = require('./renomi-moteur.js');
+const R = require('../../../js/renomi-moteur.js');
 const T = (ent) => `SONATRACH\nActivité Exploration Production\nN° 744 SH/E&P/RNS/INFRA/2026\nObjet : Invitation à l'ouverture des plis\nRéf : DAO N°26/SH-PROD/RNS/INFRA/2026\nA Monsieur le Directeur de l'Entreprise :\n${ent}\nE-mail : atefbezzalla@gmail.com\nRhourde-Nouss, le 07 Novembre 2026`;
 const nom = (ent) => R.proposer({ nom: 'Doc.pdf', texte: T(ent) }, []).nom;
 test('courrier : objet - entreprise, sans numéro', () => { assert.strictEqual(nom('ATEF BEZZALLA'), "Invitation à l'ouverture des plis - ATEF BEZZALLA.pdf"); });
