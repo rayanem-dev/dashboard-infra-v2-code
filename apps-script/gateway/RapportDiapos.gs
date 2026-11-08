@@ -21,7 +21,7 @@ function rdNettoyer_(r) {
   var groupes = r.groupes.slice(0, 6).map(function (g) {
     var d = (Array.isArray(g.dossiers) ? g.dossiers : []).slice(0, 80).map(function (x) {
       var pct = Math.max(0, Math.min(99.99, Number(x.pct) || 0)); total += 1;
-      return { numero: rdCouper_(x.numero, 60), intitule: rdCouper_(x.intitule, 90), pct: pct, commentaire: rdCouper_(x.commentaire, 150), change: x.change === true };
+      return { numero: rdCouper_(x.numero, 60), intitule: rdCouper_(x.intitule, 90), pct: pct, commentaire: rdCouper_(x.commentaire, 700), change: x.change === true };
     });
     return { titre: rdCouper_(g.titre, 80), dossiers: d };
   }).filter(function (g) { return g.dossiers.length; });
@@ -29,16 +29,29 @@ function rdNettoyer_(r) {
   return { debut: String(r.debut || '').slice(0, 10), fin: String(r.fin || '').slice(0, 10), groupes: groupes };
 }
 
+/** Commentaire jamais coupé : la ligne grandit selon sa longueur (police réduite au-delà d'environ 250 caractères) ; les dossiers se répartissent sur les diapositives selon la place. */
+var RD_HAUT_DISPO_ = 300;
+function rdTaille_(d) { var n = String(d.commentaire || '').length; return n > 420 ? 6.5 : n > 250 ? 7 : 8; }
+function rdHauteur_(d) {
+  var t = rdTaille_(d), parLigne = Math.floor(172 / (t * 0.53)), lignes = Math.max(1, Math.ceil(String(d.commentaire || '').length / parLigne)), lIntit = Math.ceil(String(d.intitule || '').length / 30);
+  return Math.min(190, Math.max(50, Math.max(lignes * t * 1.25 + 12, lIntit * 12.5 + 12)));
+}
+function rdPaginer_(dossiers) {
+  var pages = [], cur = [], h = 0;
+  dossiers.forEach(function (d) { var x = rdHauteur_(d); if (cur.length && (h + x > RD_HAUT_DISPO_ || cur.length >= RD_PAR_DIAPO_)) { pages.push(cur); cur = []; h = 0; } cur.push(d); h += x; });
+  if (cur.length) pages.push(cur);
+  return pages.length ? pages : [[]];
+}
 /**
  * Plan de dessin (pur, testé en Node) : liste de diapositives, chacune une liste d'éléments sur une page de 720 × 540 points.
  * Éléments : { t: 'texte'|'rect'|'ligne', x, y, w, h, fond, bord, bordEp, texte, taille, gras, souligne, italique, couleur, align }.
  */
 function rdPlan_(rapport) {
   var diapos = [], pages = 0;
-  rapport.groupes.forEach(function (g) { pages += Math.ceil(g.dossiers.length / RD_PAR_DIAPO_); });
+  rapport.groupes.forEach(function (g) { g.pages = rdPaginer_(g.dossiers); pages += g.pages.length; });
   var X = [50, 180, 360, 490], W = [130, 180, 130, 180], n = 0;
   rapport.groupes.forEach(function (g) {
-    var nb = Math.ceil(g.dossiers.length / RD_PAR_DIAPO_);
+    var nb = g.pages.length;
     for (var p = 0; p < nb; p += 1) {
       n += 1; var e = [];
       e.push({ t: 'texte', x: 50, y: 22, w: 620, h: 36, texte: 'Situation des Dossiers CPM non achevés', taille: 24, gras: true, couleur: '#000000' });
@@ -47,15 +60,16 @@ function rdPlan_(rapport) {
       ['N° Dossier', 'Intitulé', 'Avancement', 'Commentaire'].forEach(function (t, i) {
         e.push({ t: 'rect', x: X[i], y: 152, w: W[i], h: 32, fond: RD_BLEU_, bord: '#FFFFFF', bordEp: 1.5, texte: t, taille: 12, gras: true, couleur: '#000000', align: 'centre' });
       });
-      g.dossiers.slice(p * RD_PAR_DIAPO_, (p + 1) * RD_PAR_DIAPO_).forEach(function (d, i) {
-        var y = 184 + i * 50, fond = i % 2 === 0 ? RD_LIGNE_ : RD_CLAIR_;
-        e.push({ t: 'rect', x: X[0], y: y, w: W[0], h: 50, fond: fond, bord: '#FFFFFF', bordEp: 1.5, texte: d.numero || '—', taille: 8, gras: true, couleur: '#000000', align: 'centre' });
-        e.push({ t: 'rect', x: X[1], y: y, w: W[1], h: 50, fond: fond, bord: '#FFFFFF', bordEp: 1.5, texte: d.intitule, taille: 10, gras: true, couleur: '#000000', align: 'centre' });
-        e.push({ t: 'rect', x: X[2], y: y, w: W[2], h: 50, fond: fond, bord: '#FFFFFF', bordEp: 1.5 });
-        e.push({ t: 'rect', x: X[2] + 10, y: y + 20, w: 76, h: 10, fond: '#FFFFFF', bord: '#FFFFFF', bordEp: 0 });
+      var yc = 184;
+      g.pages[p].forEach(function (d, i) {
+        var H = rdHauteur_(d), y = yc, fond = i % 2 === 0 ? RD_LIGNE_ : RD_CLAIR_; yc += H;
+        e.push({ t: 'rect', x: X[0], y: y, w: W[0], h: H, fond: fond, bord: '#FFFFFF', bordEp: 1.5, texte: d.numero || '—', taille: 8, gras: true, couleur: '#000000', align: 'centre' });
+        e.push({ t: 'rect', x: X[1], y: y, w: W[1], h: H, fond: fond, bord: '#FFFFFF', bordEp: 1.5, texte: d.intitule, taille: 10, gras: true, couleur: '#000000', align: 'centre' });
+        e.push({ t: 'rect', x: X[2], y: y, w: W[2], h: H, fond: fond, bord: '#FFFFFF', bordEp: 1.5 });
+        e.push({ t: 'rect', x: X[2] + 10, y: y + H / 2 - 5, w: 76, h: 10, fond: '#FFFFFF', bord: '#FFFFFF', bordEp: 0 });
         if (d.pct > 0) e.push({ t: 'rect', x: X[2] + 10, y: y + 20, w: Math.max(8, 76 * d.pct / 100), h: 10, fond: rdJauge_(d.pct), bord: rdJauge_(d.pct), bordEp: 0 });
-        e.push({ t: 'texte', x: X[2] + 90, y: y + 12, w: 38, h: 26, texte: Math.round(d.pct) + ' %', taille: 11, gras: true, couleur: '#000000', align: 'centre' });
-        e.push({ t: 'rect', x: X[3], y: y, w: W[3], h: 50, fond: fond, bord: '#FFFFFF', bordEp: 1.5, texte: d.commentaire || '—', taille: 8, gras: d.change, couleur: '#000000', align: 'centre' });
+        e.push({ t: 'texte', x: X[2] + 90, y: y + H / 2 - 13, w: 38, h: 26, texte: Math.round(d.pct) + ' %', taille: 11, gras: true, couleur: '#000000', align: 'centre' });
+        e.push({ t: 'rect', x: X[3], y: y, w: W[3], h: H, fond: fond, bord: '#FFFFFF', bordEp: 1.5, texte: d.commentaire || '—', taille: rdTaille_(d), gras: d.change, couleur: '#000000', align: 'centre' });
       });
       e.push({ t: 'texte', x: 50, y: 488, w: 500, h: 14, texte: 'Commentaire en gras : dossier modifié pendant la semaine', taille: 8, italique: true, couleur: '#595959' });
       diapos.push({ elements: e, note: RD_MARQUE_ + ' semaine=' + rapport.debut + ' page=' + n + '/' + pages });

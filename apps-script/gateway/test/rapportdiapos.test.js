@@ -22,3 +22,11 @@ test('diapositives : les dossiers « Non démarré » ne sont pas repris, les au
   const r = RD.preparer(rows, [], '2026-10-24', { groupeRapport: () => 'daocf', cleStatut: S.cleStatut });
   assert.deepStrictEqual(r.groupes[0].dossiers.map(d => d.numero), ['2', '4']);
 });
+
+test('plan : un commentaire long n\'est jamais coupé, sa ligne grandit et tout reste dans la page', () => {
+  const long = 'Visa de conformité avec réserves non suspensives accordé par le CCA le 18/10/2026. Les réserves ayant été levées, le contrat a été transmis à l\'entrepreneur pour signature, puis envoyé au siège à Alger';
+  const plan = rdPlan_(rdNettoyer_({ debut: '2026-10-31', fin: '2026-11-06', groupes: [{ titre: 'Contrats', dossiers: [{ numero: '1', intitule: 'A', pct: 97, commentaire: long }, { numero: '2', intitule: 'B', pct: 98, commentaire: 'court' }] }] }));
+  const tous = plan[0].elements.map(e => e.texte || '').join(' ');
+  assert.ok(tous.includes('puis envoyé au siège à Alger') && !tous.includes('…'));
+  plan.forEach(d => d.elements.forEach(e => assert.ok(e.y + (e.h || 0) <= 540, JSON.stringify(e))));
+});
