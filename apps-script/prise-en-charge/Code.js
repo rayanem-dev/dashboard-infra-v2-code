@@ -1349,8 +1349,8 @@ function genererAutorisations(ss, silencieux, options) {
   const sitesMemo = sitesDuContrat_(cleSitesPrestataire_(prestataireCell));
   if (sitesMemo) { try { appliquerSitesAutorisation_(bodyAutorisations, sitesMemo); appliquerSitesMacaron_(bodyMacarons, sitesMemo); } catch (e) { Logger.log("Sites non appliqués : " + e.message); } }
 
-  // Travail de nuit : ligne ☒ OUI / ☐ NON dans le tableau des sites de chaque autorisation (case du formulaire)
-  try { appliquerTravailNuit_(bodyAutorisations, !!(options && options.travailNuit)); } catch (e) { Logger.log("Travail de nuit non appliqué : " + e.message); }
+  // Travail de nuit : case « Nuit » de l'en-tête de chaque autorisation cochée (case du formulaire)
+  try { if (options && options.travailNuit && !cocherNuit_(bodyAutorisations, true)) Logger.log("Case « Nuit » introuvable dans le modèle de l'autorisation."); } catch (e) { Logger.log("Travail de nuit non appliqué : " + e.message); }
 
   // Supprimer le paragraphe vide de départ créé par DocumentApp.create()
   try {
@@ -1755,28 +1755,32 @@ function appliquerSitesAutorisation_(body, coches) {
   return n;
 }
 /**
- * « Travail de nuit » : ligne ajoutée au tableau des sites de chaque autorisation (même présentation que les sites : ☒ OUI / ☐ NON, gras sur le choix). Retourne le nombre de tableaux traités.
- * Sans effet sur les lignes de sites (appliquerSitesAutorisation_ / lireSitesAutorisation_ ne regardent que les noms de sites) ; se réapplique sans doublon.
+ * « Travail de nuit » : coche la case « Nuit » de l'en-tête du modèle (ligne « Heures de travail · Heures creuse · Nuit », case ☐ au bout de la ligne).
+ * Trois cas, du plus simple au plus rare : (1) un caractère ☐ dans cette ligne (le dernier devient ☒) ; (2) la case est une puce « à cocher » devant « Nbre de page » : elle est remplacée par un paragraphe « ☒ … » ;
+ * rien n'est modifié si la case n'est pas cochée dans le formulaire. Retourne le nombre de cases cochées (0 = case introuvable dans le modèle).
  */
-function appliquerTravailNuit_(body, nuit) {
-  const parCle = {}; SITES_AUTORISATION.forEach(s => { parCle[cleSite_(s)] = s; });
+function cocherNuit_(body, nuit) {
+  if (!nuit) return 0;
   let n = 0;
   body.getTables().forEach(t => {
-    let derniere = -1, existante = -1;
-    for (let i = 0; i < t.getNumRows(); i++) {
-      const ligne = t.getRow(i); if (ligne.getNumCells() < 3) continue;
-      const nom = ligne.getCell(0).getText();
-      if (/travail\s+de\s+nuit/i.test(nom)) { existante = i; continue; }
-      if (parCle[cleSite_(nom)] && /OUI/i.test(ligne.getCell(1).getText()) && /NON/i.test(ligne.getCell(2).getText())) derniere = i;
+    for (let i = 0; i < t.getNumRows(); i++) {   // une ligne d'en-tête par autorisation du document
+      const ligne = t.getRow(i); let dansEntete = false;
+      for (let j = 0; j < ligne.getNumCells(); j++) if (/Heures\s+de\s+travail|Heures\s+creuse/i.test(ligne.getCell(j).getText())) dansEntete = true;
+      if (!dansEntete) continue;
+      let fait = false;
+      for (let j = ligne.getNumCells() - 1; j >= 0 && !fait; j--) {   // la case « Nuit » est la dernière de la ligne
+        const cel = ligne.getCell(j);
+        if (/☐/.test(cel.getText())) { cel.editAsText().replaceText("☐", "☒"); fait = true; continue; }
+        for (let c = 0; c < cel.getNumChildren() && !fait; c++) {
+          const ch = cel.getChild(c);
+          if (ch.getType() === DocumentApp.ElementType.LIST_ITEM) {   // puce « à cocher » : remplacée par un paragraphe avec ☒ (l'API ne permet pas de cocher une puce)
+            const p = cel.insertParagraph(c, "☒ " + ch.getText()); try { p.setAttributes(ch.getAttributes()); } catch (e) { /* mise en forme par défaut */ }
+            cel.removeChild(ch); fait = true;
+          }
+        }
+      }
+      if (fait) n += 1;
     }
-    if (derniere < 0 && existante < 0) return;
-    let ligne;
-    if (existante >= 0) ligne = t.getRow(existante);
-    else { ligne = t.appendTableRow(t.getRow(derniere).copy()); }
-    ligne.getCell(0).editAsText().setText("TRAVAIL DE NUIT");
-    const oui = ligne.getCell(1).editAsText(), non = ligne.getCell(2).editAsText();
-    oui.setText(texteCase_(!!nuit, "OUI")); non.setText(texteCase_(!nuit, "NON")); oui.setBold(!!nuit); non.setBold(!nuit);
-    n += 1;
   });
   return n;
 }
@@ -1870,4 +1874,4 @@ function definirSitesFichier(fileId, sites) {
   } catch (err) { return { success: false, error: err.message }; }
 }
 
-if (typeof module !== 'undefined') module.exports = { cleSitesPrestataire_, appliquerTravailNuit_, appliquerSitesAutorisation_, appliquerSitesMacaron_, lireSitesAutorisation_, contratDeAutorisation_, cleSite_, sitesNormaliser_, texteCase_, SITES_AUTORISATION, SITES_MACARON, repartirParBase_, typeFichier_, dateLue_, finContrat_, departManuel_, datesFin_, nomAvecTiret_, largeursColonnes_ };
+if (typeof module !== 'undefined') module.exports = { cleSitesPrestataire_, cocherNuit_, appliquerSitesAutorisation_, appliquerSitesMacaron_, lireSitesAutorisation_, contratDeAutorisation_, cleSite_, sitesNormaliser_, texteCase_, SITES_AUTORISATION, SITES_MACARON, repartirParBase_, typeFichier_, dateLue_, finContrat_, departManuel_, datesFin_, nomAvecTiret_, largeursColonnes_ };

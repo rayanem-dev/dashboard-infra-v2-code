@@ -37,16 +37,19 @@ test('clé de contrat pour les sites : numéro ; « Visite sur site - Organisme 
   const b = { getText: () => 'CONTRAT : Visite sur site - Organisme X\n' };
   assert.strictEqual(C.contratDeAutorisation_(b), 'Visite sur site - Organisme X');
 });
-test('travail de nuit : ligne ajoutée au tableau des sites, ☒ OUI en gras si coché, ☒ NON sinon, sans doublon ni effet sur les sites', () => {
-  const l = C.SITES_AUTORISATION.map(s => [cellule(s), cellule('OUI'), cellule('NON')]);
-  const copie = () => [cellule('CTH'), cellule('OUI'), cellule('NON')];
-  const rows = l.map(r => ({ getNumCells: () => 3, getCell: j => r[j], copy: () => { const c = copie(); return { getNumCells: () => 3, getCell: j => c[j], _c: c }; } }));
-  const tab = { getNumRows: () => rows.length, getRow: i => rows[i], appendTableRow: r => { rows.push(r); return r; } };
-  const b = corps([tab]);
-  assert.strictEqual(C.appliquerTravailNuit_(b, true), 1);
-  const nuit = rows[rows.length - 1]._c;
-  assert.strictEqual(nuit[0].getText(), 'TRAVAIL DE NUIT'); assert.strictEqual(nuit[1].getText(), '☒ OUI'); assert.strictEqual(nuit[1]._o.gras, true); assert.strictEqual(nuit[2].getText(), '☐ NON');
-  C.appliquerTravailNuit_(b, false); assert.strictEqual(rows.length, C.SITES_AUTORISATION.length + 1);   // pas de seconde ligne
-  assert.strictEqual(nuit[1].getText(), '☐ OUI'); assert.strictEqual(nuit[2].getText(), '☒ NON'); assert.strictEqual(nuit[2]._o.gras, true);
-  assert.strictEqual(C.appliquerSitesAutorisation_(b, ['CTH']), 10);   // les sites ne voient pas la ligne
+test('travail de nuit : la case « Nuit » de chaque en-tête est cochée (caractère ☐ ou puce à cocher), rien si non coché', () => {
+  global.DocumentApp = { ElementType: { LIST_ITEM: 'LI', PARAGRAPH: 'P' } };
+  const texte = (t) => { const o = { t }; return { getText: () => o.t, editAsText: () => ({ replaceText(re, r) { o.t = o.t.split(re).join(r); return this; } }), getNumChildren: () => 0, getChild: () => null, _o: o }; };
+  const puce = (t) => ({ getType: () => 'LI', getText: () => t, getAttributes: () => ({}) });
+  const celPuce = (t) => { const enfants = [puce(t)]; return { getText: () => t, getNumChildren: () => enfants.length, getChild: i => enfants[i], insertParagraph: (i, x) => { const p = { getType: () => 'P', getText: () => x, setAttributes() {} }; enfants.splice(i, 0, p); return p; }, removeChild: ch => enfants.splice(enfants.indexOf(ch), 1), _e: enfants }; };
+  // cas 1 : caractère ☐ au bout de la ligne
+  const a = [texte('Heures de travail   Heures creuse   Nuit'), texte('☐ Nbre de page: 01')], b = [texte('Heures de travail   Heures creuse   Nuit'), texte('☐ Nbre de page: 01')];
+  const tab = (...lignes) => ({ getNumRows: () => lignes.length, getRow: i => ({ getNumCells: () => lignes[i].length, getCell: j => lignes[i][j] }) });
+  const doc = corps([tab(a, [texte('autre')], b)]);
+  assert.strictEqual(C.cocherNuit_(doc, false), 0); assert.strictEqual(a[1]._o.t, '☐ Nbre de page: 01');
+  assert.strictEqual(C.cocherNuit_(doc, true), 2); assert.strictEqual(a[1]._o.t, '☒ Nbre de page: 01'); assert.strictEqual(b[1]._o.t, '☒ Nbre de page: 01');
+  // cas 2 : puce à cocher
+  const cp = celPuce('Nbre de page: 01'), l2 = [texte('Heures de travail   Heures creuse   Nuit'), cp];
+  assert.strictEqual(C.cocherNuit_(corps([tab(l2)]), true), 1); assert.strictEqual(cp._e[0].getText(), '☒ Nbre de page: 01'); assert.strictEqual(cp._e.length, 1);
+  assert.strictEqual(C.cocherNuit_(corps([tab([texte('rien')])]), true), 0);   // case introuvable : 0
 });
