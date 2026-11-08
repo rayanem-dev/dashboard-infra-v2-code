@@ -118,3 +118,24 @@ test('export : colonne « Objet trouvé » (OUI / NON), par, date, photo, et feu
   assert.deepEqual(ligne('A').slice(3, 7), ['OUI', 'BENALI Karim', '2026-11-03', 'OUI']); assert.deepEqual(ligne('B').slice(3, 5), ['OUI', '']); assert.equal(ligne('C')[3], 'NON');
   const r = M.resume(e, 2026); assert.equal(t.resume[2][1], r.trouves); assert.equal(t.resume[3][1], r.nonTrouves); assert.equal(t.resume[1][1], r.articles);
 });
+
+test('export au format « FICHIER AMORTISSABLE INFRA » : 33 colonnes, ancienne et nouvelle position seulement pour un article déplacé, motif en observation', () => {
+  let e = charge();
+  e = M.deplacer(e, 'RR1', 'MAGASIN CENTRAL', 'Rangé au magasin après réforme', '2026-11-03T09:00:00Z', 'Correction');
+  const t = M.versAmortissable(e, '2026');
+  assert.equal(t[0].length, 33); assert.equal(t[0][1], 'N ° INV'); assert.equal(t[0][22], 'NOUVEAU EMPLAC');
+  const rr1 = t.find(r => r[1] === 'RR1'), rr2 = t.find(r => r[1] === 'RR2');
+  assert.equal(rr1[8], 'MAGASIN CENTRAL'); assert.equal(rr1[19], 'ATELIER TRAVAUX NEUFS BASE DE VIE CENTRALE'); assert.equal(rr1[22], 'MAGASIN CENTRAL'); assert.equal(rr1[21], '2026-11-03'); assert.match(rr1[13], /Rangé au magasin/);
+  assert.equal(rr2[19], ''); assert.equal(rr2[22], '');
+  assert.equal(M.versAmortissable(e, '2026', true).length, 2);   // en-tête + RR1
+  assert.ok(M.versTableaux(e, '2026').inventaire[0].includes('Dernier motif'));
+});
+test('données du rapport : mouvements avec motif, ancien et nouvel emplacement ; non trouvés ; avancement', () => {
+  let e = charge();
+  e = M.deplacer(e, 'RR1', 'MAGASIN CENTRAL', 'Rangé au magasin', '2026-11-03T09:00:00Z', 'Correction');
+  const r = M.rapportDonnees(e, '2026', { RR1: { par: 'x' } });
+  const m = r.mouvements.find(x => x.inv === 'RR1');
+  assert.equal(m.ancien, 'ATELIER TRAVAUX NEUFS BASE DE VIE CENTRALE'); assert.equal(m.nouveau, 'MAGASIN CENTRAL'); assert.equal(m.motif, 'Rangé au magasin'); assert.equal(m.photo, true);
+  assert.equal(r.kpis.deplaces, 1); assert.equal(r.kpis.articles, Object.keys(e.articles).length);
+  assert.ok(r.positions.length >= 2);
+});
