@@ -508,7 +508,7 @@ function soumettreFormulairePEC(formData) {
       const fonctions = [];
       g.personnes.forEach(p => { const f = (p.fonction || "").toString().trim(); if (p.nom && f && fonctions.indexOf(f) === -1) fonctions.push(f); });
       const suffixe = groupesPEC.length > 1 ? "_" + safeName(g.base) + (g.parties > 1 ? "_" + g.partie : "") : "";
-      const resultatPEC = genererPEC(ss, true, { observation: formData.fonctionObservation ? fonctions.join(" / ") : "", suffixe: suffixe });
+      const resultatPEC = genererPEC(ss, true, { observation: formData.fonctionObservation ? fonctions.join(" / ") : "", suffixe: suffixe, renouvellement: !!formData.renouvellement });
       const etiquette = groupesPEC.length > 1 ? " — " + g.base + (g.parties > 1 ? " (" + g.partie + "/" + g.parties + ")" : "") : "";
       if (resultatPEC && resultatPEC.url) liens.push({ nom: "Prise en charge" + etiquette + " (PDF)", url: resultatPEC.url });
     });
@@ -854,7 +854,8 @@ function genererPEC(ss, silencieux, options) {
   body.replaceText("{{IntituleContrat}}", intituleContrat || "");
   body.replaceText("{{CodeImputation}}", codeEmputation);
   body.replaceText("{{Base de vie}}", base);
-  body.replaceText("{{Remplacement}}", estRemplacement ? "Remplacement" : "");
+  // « Remplacement » et/ou « Renouvellement » cochés : le ou les mots s'affichent à la même place dans la prise en charge
+  body.replaceText("{{Remplacement}}", [estRemplacement ? "Remplacement" : "", options && options.renouvellement ? "Renouvellement" : ""].filter(Boolean).join(" / "));
   body.replaceText("{{Numero de chambre}}", numeroChambre || "");
 
   for (let i = 0; i < 12; i++) {
