@@ -408,7 +408,7 @@ var SCHEMA_ = {
   Modifications: ['numero', 'cree_le', 'email', 'emetteur', 'motif', 'debut', 'periodes', 'reprise', 'partenaire', 'actuel', 'modifie', 'statut', 'decide_par', 'decide_le', 'commentaire', 'reliquat', 'reliquat_net'],
   Affectations: ['id', 'date', 'email', 'ancien', 'nouveau', 'par', 'motif', 'date_effet'],
   VisAVis: ['uid', 'vis_travail', 'vis_chambre', 'maj_par', 'maj_le', 'prop_vis_travail', 'prop_vis_chambre'],
-  TaillesEPI: ['email', 'haut', 'pantalon', 'jambe', 'chaussures', 'gants', 'bonnet', 'tete', 'veste_cuir', 'remarque', 'maj_le', 'maj_par'],
+  TaillesEPI: ['email', 'haut', 'pantalon', 'jambe', 'chaussures', 'gants', 'bonnet', 'tete', 'veste_cuir', 'remarque', 'maj_le', 'maj_par', 'genre', 'modele', 'div_ref', 'service_ref', 'obs_ref', 'ref1_eu', 'ref1_lettre', 'ref1_parka', 'ref2_eu', 'ref2_lettre', 'ref2_parka', 'choix'],
   Profils: ['email', 'nom_affiche', 'civilite', 'telephone', 'date_integration', 'wifi_user', 'photo_mini', 'photo', 'maj_le', 'chambre', 'coord_orga'],
   DemandesAcces: ['numero', 'email', 'titre', 'motif', 'statut', 'cree_le', 'traite_par', 'traite_le'],
   Journal: ['date', 'action', 'email', 'detail']

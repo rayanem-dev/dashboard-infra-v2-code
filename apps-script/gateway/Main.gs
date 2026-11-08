@@ -78,6 +78,7 @@ function route_(req) {
     case 'epi_enregistrer': return epiEnregistrer_(req);
     case 'epi_liste': return epiListe_(req);
     case 'epi_importer_vestes': return epiImporterVestes_(req);
+    case 'epi_importer_refs': return epiImporterRefs_(req);
     case 'epi_envoyer_lien': return epiEnvoyerLien_(req);
     case 'profil_maj': return profilMaj_(req);
     case 'profil_photo': return profilPhoto_(req);
