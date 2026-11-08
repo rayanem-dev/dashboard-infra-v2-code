@@ -186,17 +186,21 @@ function epiImporterVestes_(req) {
 function epiImporterRefs_(req) {
   var u = Auth.userFromToken(req.token), niv = epiNiveau_(u); epiPrets_();
   if (niv < 3) throw Object.assign(new Error('Droits insuffisants'), { code: 'DROITS' });
-  var rap = Epi.preparerRefs((req.lignes || []).slice(0, 2000), Store.table('Utilisateurs')), importes = 0, ecarts = 0;
+  var rap = Epi.preparerRefs((req.lignes || []).slice(0, 2000), Store.table('Utilisateurs')), importes = 0, ecarts = 0, remplisHaut = 0, remplisPointure = 0, refsChangees = 0;
   rap.associes.forEach(function (a) {
     var l = epiLigne_(a.email), champs = a.champs;
-    if (!l.chaussures && a.pointure) champs.chaussures = a.pointure;
-    if (!l.haut && a.haut) champs.haut = a.haut;
-    champs.maj_le = new Date().toISOString(); champs.maj_par = u.email;
-    Store.maj('TaillesEPI', { email: String(a.email).toLowerCase() }, champs); importes += 1;
+    // Aucune taille déjà saisie n'est écrasée : la pointure et la lettre du haut ne remplissent que les cases vides ; seules les colonnes « références » (nouvelles) sont écrites
+    if (!l.chaussures && a.pointure) { champs.chaussures = a.pointure; remplisPointure += 1; }
+    if (!l.haut && a.haut) { champs.haut = a.haut; remplisHaut += 1; }
+    if (['ref1_eu', 'ref1_lettre', 'ref2_eu', 'ref2_lettre'].some(function (k) { return l[k] && l[k] !== champs[k]; })) refsChangees += 1;
     var apres = {}; Object.keys(l).forEach(function (k) { apres[k] = l[k]; }); Object.keys(champs).forEach(function (k) { apres[k] = champs[k]; }); if (Epi.ecart(apres)) ecarts += 1;
+    importes += 1;
+    if (req.apercu === true) return;   // aperçu : rien n'est écrit
+    champs.maj_le = new Date().toISOString(); champs.maj_par = u.email;
+    Store.maj('TaillesEPI', { email: String(a.email).toLowerCase() }, champs);
   });
-  Store.journal('epi_import_refs', u.email, importes + ' agent(s), ' + ecarts + ' écart(s) entre les deux références, ' + rap.inconnus.length + ' non rapproché(s)');
-  return { importes: importes, ecarts: ecarts, inconnus: rap.inconnus };
+  if (req.apercu !== true) Store.journal('epi_import_refs', u.email, importes + ' agent(s), ' + ecarts + ' écart(s) entre les deux références, ' + rap.inconnus.length + ' non rapproché(s)');
+  return { apercu: req.apercu === true, importes: importes, ecarts: ecarts, remplis_haut: remplisHaut, remplis_pointure: remplisPointure, refs_remplacees: refsChangees, inconnus: rap.inconnus };
 }
 
 /**
