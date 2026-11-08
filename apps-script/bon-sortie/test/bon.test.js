@@ -46,7 +46,8 @@ test('le chauffeur (personne autorisée) ne figure jamais sous les signatures ; 
   assert.ok(!h2.includes('<i>BEN ARAB Sayah</i>') && h2.includes('Autorise M. <b>BEN ARAB Sayah</b>'));
 });
 
-test('« Je soussigné » signe comme preneur : il est dans le visa Preneur, la personne habilitée est désignée à part', () => {
-  const h = bonHtml_({ roleSoussigne: 'preneur', soussigne: { nom: 'DAMECHE Reda' }, autorise: { nom: 'BEN ARAB Sayah', fonction: 'Chauffeur' }, materiel: 'x', habilite: { nom: 'CÉDANT Y' }, preneur: {}, sie: {} }, '');
-  assert.ok(h.indexOf('<i>CÉDANT Y</i>') < h.indexOf('<i>DAMECHE Reda</i>') && !h.includes('<i>BEN ARAB'));
+test('« Je soussigné » signe comme preneur : il est dans le visa Preneur et le visa Personne habilitée reste à signer à la main', () => {
+  const h = bonHtml_({ roleSoussigne: 'preneur', soussigne: { nom: 'DAMECHE Reda' }, autorise: { nom: 'BEN ARAB Sayah', fonction: 'Chauffeur' }, materiel: 'x', habilite: {}, preneur: {}, sie: {} }, '');
+  assert.ok(h.includes('<i>DAMECHE Reda</i>') && h.split('<i>DAMECHE Reda</i>').length === 2 && !h.includes('<i>BEN ARAB'));
+  assert.ok(h.indexOf('Preneur') < h.indexOf('<i>DAMECHE Reda</i>') && h.indexOf('<i>DAMECHE Reda</i>') > h.indexOf('Personne habilitée'));
 });

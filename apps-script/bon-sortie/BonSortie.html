@@ -35,6 +35,7 @@
   .msg { padding: 11px 14px; border-radius: 10px; margin-bottom: 12px; font-weight: 600; display: none; } .msg.ok { display: block; background: #F0FDF4; color: #166534; border: 1px solid #86EFAC; } .msg.err { display: block; background: #FEF2F2; color: #991B1B; border: 1px solid #FCA5A5; }
   #resultat { display: none; } #resultat a { color: var(--orange); font-weight: 700; margin-right: 14px; }
   @media (max-width: 700px) { .grille, .grille.deux, .sig { grid-template-columns: 1fr; } }
+.choix-role{display:inline-flex;align-items:center;gap:6px}.choix-role input{width:auto;margin:0}.choix-role label{margin:0;text-transform:none;font-size:13px;font-weight:600;letter-spacing:0;color:inherit;cursor:pointer}
 </style>
 </head>
 <body>
@@ -52,10 +53,9 @@
       <div><label for="sFonction">Fonction</label><input id="sFonction"></div>
       <div><label for="sMatricule">Matricule</label><input id="sMatricule"></div>
     </div>
-    <div style="margin-top:10px;display:flex;gap:18px;flex-wrap:wrap;align-items:center"><b style="font-size:13px">Je signe ce bon comme :</b>
-      <label style="display:flex;gap:6px;align-items:center;font-weight:600"><input type="radio" name="roleS" value="habilite" checked> Personne habilitée (cédant)</label>
-      <label style="display:flex;gap:6px;align-items:center;font-weight:600"><input type="radio" name="roleS" value="preneur"> Preneur</label></div>
-    <div id="cedantBloc" style="display:none;margin-top:10px"><div class="grille"><div><label for="cedNom">Personne habilitée (cédant) — nom et prénom</label><input id="cedNom" list="dlSignataires" placeholder="Qui cède le matériel : tapez pour chercher…" autocomplete="off"></div></div></div>
+    <div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap;align-items:center"><span style="font-size:13px;font-weight:700">Je signe ce bon comme :</span>
+      <span class="choix-role"><input type="radio" id="rHab" name="roleS" value="habilite" checked><label for="rHab">Personne habilitée (cédant)</label></span>
+      <span class="choix-role"><input type="radio" id="rPre" name="roleS" value="preneur"><label for="rPre">Preneur</label></span></div>
     <p class="aide" id="aidePersonnes" style="display:none"></p>
   </div>
 
@@ -80,7 +80,7 @@
   <div class="carte"><h2>Visas</h2>
     <div class="sig">
       <div class="bloc"><h3>Personne habilitée</h3><label>Date</label><input type="date" id="hDate"><label style="margin-top:8px">Structure</label><input id="hStructure"></div>
-      <div class="bloc"><h3>Preneur</h3><label>Nom du preneur <span style="font-weight:400">(facultatif)</span></label><input id="pNom" list="dlPreneurs" autocomplete="off" placeholder="Si le preneur n\u2019est pas la personne autorisée"><label style="margin-top:8px">Date</label><input type="date" id="pDate"><label style="margin-top:8px">Structure</label><input id="pStructure"></div>
+      <div class="bloc"><h3>Preneur</h3><div id="pNomZone"><label>Nom du preneur <span style="font-weight:400">(facultatif)</span></label><input id="pNom" list="dlPreneurs" autocomplete="off" placeholder="Si le preneur n\u2019est pas la personne autorisée"></div><label style="margin-top:8px">Date</label><input type="date" id="pDate"><label style="margin-top:8px">Structure</label><input id="pStructure"></div>
       <div class="bloc"><h3>Contrôlé par SIE</h3><label>Date</label><input type="date" id="cDate"><label style="margin-top:8px">Structure</label><input id="cStructure" placeholder="SIE"></div>
     </div>
     <label for="instruction" style="margin-top:14px">Instruction particulière (facultatif)</label>
@@ -139,11 +139,10 @@
     });
   }
   const roleS = () => (document.querySelector('input[name=roleS]:checked') || {}).value || 'habilite';
-  function majRole() { const pre = roleS() === 'preneur'; $('cedantBloc').style.display = pre ? 'block' : 'none'; $('sNom').setAttribute('list', pre ? 'dlPreneurs' : 'dlSignataires'); $('pNom').closest('.bloc').querySelector('label').style.display = pre ? 'none' : ''; $('pNom').style.display = pre ? 'none' : ''; }
-  document.querySelectorAll('input[name=roleS]').forEach(r => r.addEventListener('change', majRole));
+  function majRole() { const pre = roleS() === 'preneur'; $('sNom').setAttribute('list', pre ? 'dlPreneurs' : 'dlSignataires'); $('pNom').closest('.bloc').style.display = ''; document.getElementById('pNomZone').style.display = pre ? 'none' : ''; }
+  document.querySelectorAll('input[name=roleS]').forEach(r => r.addEventListener('change', () => { majRole(); const p = trouver($('sNom').value, preneurs.concat(signataires)); if (p) { const st = (p.dependance && norm(p.dependance) !== 'sonatrach') ? p.dependance : p.service; $(roleS() === 'preneur' ? 'pStructure' : 'hStructure').value = st; } }));
   lier('s', null, () => roleS() === 'preneur' ? preneurs.concat(signataires) : signataires);
   $('sNom').addEventListener('change', () => { const p = trouver($('sNom').value, preneurs.concat(signataires)); if (p) $(roleS() === 'preneur' ? 'pStructure' : 'hStructure').value = (p.dependance && norm(p.dependance) !== 'sonatrach') ? p.dependance : p.service; });
-  $('cedNom').addEventListener('change', () => { const p = trouver($('cedNom').value, signataires); if (p) { $('cedNom').value = p.nom; $('hStructure').value = (p.dependance && norm(p.dependance) !== 'sonatrach') ? p.dependance : p.service; } else if (restreint && $('cedNom').value) avertir('« ' + $('cedNom').value + ' » n\'est pas dans la liste des signataires désignés.'); }); lier('a', null, () => preneurs);
   $('pNom').addEventListener('change', () => { const p = trouver($('pNom').value, preneurs.concat(signataires)); if (p) { $('pNom').value = p.nom; $('pStructure').value = (p.dependance && norm(p.dependance) !== 'sonatrach') ? p.dependance : p.service; } });
 
   function collecter() {
@@ -152,7 +151,7 @@
       soussigne: { nom: $('sNom').value, fonction: $('sFonction').value, matricule: $('sMatricule').value },
       autorise: { nom: $('aNom').value, fonction: $('aFonction').value, matricule: $('aMatricule').value },
       materiel: $('materiel').value, lieuEnlevement: $('lieuEnl').value, lieuDestination: $('lieuDest').value,
-      habilite: { nom: roleS() === 'preneur' ? $('cedNom').value : '', date: $('hDate').value, structure: $('hStructure').value }, preneur: { nom: roleS() === 'preneur' ? '' : $('pNom').value, date: $('pDate').value, structure: $('pStructure').value }, sie: { date: $('cDate').value, structure: $('cStructure').value },
+      habilite: { date: $('hDate').value, structure: $('hStructure').value }, preneur: { nom: roleS() === 'preneur' ? '' : $('pNom').value, date: $('pDate').value, structure: $('pStructure').value }, sie: { date: $('cDate').value, structure: $('cStructure').value },
       instruction: $('instruction').value
     };
   }

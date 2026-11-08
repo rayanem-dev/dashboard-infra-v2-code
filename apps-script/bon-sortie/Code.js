@@ -134,7 +134,7 @@ function bonHtml_(data, logoBase64) {
   const bloc = (titre, d, qui, visa) => '<td class="sig"><div class="sh">' + titre + '</div><div class="sl">Date : ' + (propre_(d.date) ? '<b>' + esc_(dateFr_(d.date)) + '</b>' : '...........') + '</div>' +
     '<div class="sl">Structure : ' + (propre_(d.structure) ? '<b>' + esc_(d.structure) + '</b>' : '.......') + '</div><div class="sv"><br>' + visa + (qui ? '<br><br><i>' + esc_(qui) + '</i>' : '') + '</div></td>';
   // « Je soussigné » signe comme personne habilitée (cédant, par défaut) OU comme preneur : dans ce cas la personne habilitée est désignée à part (habilite.nom).
-  const commePreneur = data.roleSoussigne === 'preneur', habiliteNom = commePreneur ? propre_(h.nom) : s.nom;
+  const commePreneur = data.roleSoussigne === 'preneur', habiliteNom = commePreneur ? '' : s.nom;
   const preneurNom = commePreneur ? s.nom : propre_(p.nom);   // la personne autorisée (ex. chauffeur, simple contrôle de sécurité) ne figure JAMAIS sous les signatures
   const logo = logoBase64 ? '<img src="data:image/jpeg;base64,' + logoBase64 + '" width="72" height="108">' : '';
   return '<!DOCTYPE html><html><head><meta charset="utf-8"><style>' +
@@ -172,10 +172,11 @@ function dossierPdf_() {
 function genererBon(data) {
   try {
     if (!propre_((data.soussigne || {}).nom)) throw new Error('Choisissez la personne qui signe le bon (« Je soussigné »).');
-    const commePreneur = data.roleSoussigne === 'preneur', cedant = commePreneur ? propre_((data.habilite || {}).nom) : propre_(data.soussigne.nom);
-    if (commePreneur && !cedant) throw new Error('Indiquez la personne habilitée (cédant) qui cède le matériel.');
-    const sig = getSignataires(); // contrôle côté serveur : seule une personne désignée peut être la personne habilitée (cédant)
-    if (sig.restreint && !filtrerSignataires_([{ nom: cedant }], sig.liste.map(p => p.nom)).length) throw new Error('« ' + cedant + ' » n\'est pas désigné(e) comme signataire (personne habilitée).');
+    const commePreneur = data.roleSoussigne === 'preneur';
+    if (!commePreneur) {   // contrôle côté serveur : seule une personne désignée peut signer comme personne habilitée (cédant) ; comme preneur, n'importe qui
+      const sig = getSignataires();
+      if (sig.restreint && !filtrerSignataires_([{ nom: data.soussigne.nom }], sig.liste.map(p => p.nom)).length) throw new Error('« ' + propre_(data.soussigne.nom) + ' » n\'est pas désigné(e) comme signataire : choisissez « Preneur » si vous recevez le matériel.');
+    }
     if (!propre_((data.autorise || {}).nom)) throw new Error('Choisissez la personne autorisée à faire sortir le matériel.');
     if (!propre_(data.materiel)) throw new Error('Indiquez le matériel à faire sortir.');
     const pdf = Utilities.newBlob(bonHtml_(data, LOGO_B64_), 'text/html', 'bon.html').getAs('application/pdf');
