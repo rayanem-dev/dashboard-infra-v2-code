@@ -131,11 +131,11 @@ function bonHtml_(data, logoBase64) {
   // Une ligne par matériel, précédée d'un tiret (le tiret saisi par l'agent n'est pas doublé)
   const lignesMat = String(data.materiel == null ? '' : data.materiel).split(/\r?\n/).map(l => l.replace(/^\s*[-–•]\s*/, '').trim()).filter(Boolean);
   const materiel = lignesMat.length ? lignesMat.map(l => '- ' + esc_(l)).join('<br>') : ('<span class="pts">' + POINTS_.repeat(12) + '</span>');
-  const bloc = (titre, d, qui, visa, plus) => '<td class="sig"><div class="sh">' + titre + '</div><div class="sl">Date : ' + (propre_(d.date) ? '<b>' + esc_(dateFr_(d.date)) + '</b>' : '...........') + '</div>' +
-    '<div class="sl">Structure : ' + (propre_(d.structure) ? '<b>' + esc_(d.structure) + '</b>' : '.......') + '</div><div class="sv"><br>' + visa + (qui ? '<br><br><i>' + esc_(qui) + '</i>' : '') + (plus ? '<br><i>' + plus + '</i>' : '') + '</div></td>';
-  // Preneur : personne désignée à part (ex. le responsable du matériel) ; sans elle, le preneur est la personne autorisée. La personne autorisée (ex. le chauffeur) figure TOUJOURS sous les signatures.
-  const preneurNom = propre_(p.nom) || a.nom, memeQue = !propre_(p.nom) || propre_(p.nom).toLowerCase() === propre_(a.nom).toLowerCase();
-  const autoriseEnPlus = memeQue || !propre_(a.nom) ? '' : 'Autorisé : ' + esc_(propre_(a.nom)) + (propre_(a.fonction) ? ' (' + esc_(propre_(a.fonction)) + ')' : '');
+  const bloc = (titre, d, qui, visa) => '<td class="sig"><div class="sh">' + titre + '</div><div class="sl">Date : ' + (propre_(d.date) ? '<b>' + esc_(dateFr_(d.date)) + '</b>' : '...........') + '</div>' +
+    '<div class="sl">Structure : ' + (propre_(d.structure) ? '<b>' + esc_(d.structure) + '</b>' : '.......') + '</div><div class="sv"><br>' + visa + (qui ? '<br><br><i>' + esc_(qui) + '</i>' : '') + '</div></td>';
+  // « Je soussigné » signe comme personne habilitée (cédant, par défaut) OU comme preneur : dans ce cas la personne habilitée est désignée à part (habilite.nom).
+  const commePreneur = data.roleSoussigne === 'preneur', habiliteNom = commePreneur ? propre_(h.nom) : s.nom;
+  const preneurNom = commePreneur ? s.nom : propre_(p.nom);   // la personne autorisée (ex. chauffeur, simple contrôle de sécurité) ne figure JAMAIS sous les signatures
   const logo = logoBase64 ? '<img src="data:image/jpeg;base64,' + logoBase64 + '" width="72" height="108">' : '';
   return '<!DOCTYPE html><html><head><meta charset="utf-8"><style>' +
     'body{font-family:Arial,Helvetica,sans-serif;font-size:11pt;color:#000;margin:0}' +
@@ -156,7 +156,7 @@ function bonHtml_(data, logoBase64) {
     '<p>Autorise M. ' + ou_(a.nom, '........................................') + ' Fonction ' + ou_(a.fonction, '....................') + ' Matricule ' + ou_(a.matricule, '....................') + '</p>' +
     '<p style="margin-bottom:6px">À faire sortir le matériel suivant : (en chiffre et en lettre)</p><div class="mat">' + materiel + '</div>' +
     '<table class="lieux"><tr><td class="t">Lieu d’enlèvement</td><td class="t">Lieu de destination</td></tr><tr><td>' + esc_(data.lieuEnlevement) + '</td><td>' + esc_(data.lieuDestination) + '</td></tr></table>' +
-    '<table class="sigs"><tr>' + bloc('Personne habilitée', h, s.nom, 'Nom et Visa') + bloc('Preneur', p, preneurNom, 'Nom et Visa', autoriseEnPlus) + bloc('Contrôlé par SIE', c, '', 'Nom et Visa du Chef de poste SIE') + '</tr></table>' +
+    '<table class="sigs"><tr>' + bloc('Personne habilitée', h, habiliteNom, 'Nom et Visa') + bloc('Preneur', p, preneurNom, 'Nom et Visa') + bloc('Contrôlé par SIE', c, '', 'Nom et Visa du Chef de poste SIE') + '</tr></table>' +
     '<div class="instr">Instruction particulière</div>' + (propre_(data.instruction) ? '<p>' + esc_(data.instruction).replace(/\n/g, '<br>') + '</p>' : '<p>&nbsp;</p>') +
     '<div class="nb">NB : Le bon de sortie doit être établi en deux exemplaires.</div>' +
     '<div class="pied">Direction Régionale Rhourde-Nouss - BP 27 Hassi Messaoud – Ouargla Algérie<br>Tél. : 029 74 01 48 &nbsp; Fax : 029 74 01 40 &nbsp; www.sonatrach.dz &nbsp; Secrétariat.RNS@sonatrach.dz</div>' +
@@ -172,8 +172,10 @@ function dossierPdf_() {
 function genererBon(data) {
   try {
     if (!propre_((data.soussigne || {}).nom)) throw new Error('Choisissez la personne qui signe le bon (« Je soussigné »).');
-    const sig = getSignataires(); // contrôle côté serveur : seul un signataire désigné peut signer
-    if (sig.restreint && !filtrerSignataires_([{ nom: data.soussigne.nom }], sig.liste.map(p => p.nom)).length) throw new Error('« ' + propre_(data.soussigne.nom) + ' » n\'est pas désigné(e) comme signataire.');
+    const commePreneur = data.roleSoussigne === 'preneur', cedant = commePreneur ? propre_((data.habilite || {}).nom) : propre_(data.soussigne.nom);
+    if (commePreneur && !cedant) throw new Error('Indiquez la personne habilitée (cédant) qui cède le matériel.');
+    const sig = getSignataires(); // contrôle côté serveur : seule une personne désignée peut être la personne habilitée (cédant)
+    if (sig.restreint && !filtrerSignataires_([{ nom: cedant }], sig.liste.map(p => p.nom)).length) throw new Error('« ' + cedant + ' » n\'est pas désigné(e) comme signataire (personne habilitée).');
     if (!propre_((data.autorise || {}).nom)) throw new Error('Choisissez la personne autorisée à faire sortir le matériel.');
     if (!propre_(data.materiel)) throw new Error('Indiquez le matériel à faire sortir.');
     const pdf = Utilities.newBlob(bonHtml_(data, LOGO_B64_), 'text/html', 'bon.html').getAs('application/pdf');

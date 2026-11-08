@@ -52,6 +52,10 @@
       <div><label for="sFonction">Fonction</label><input id="sFonction"></div>
       <div><label for="sMatricule">Matricule</label><input id="sMatricule"></div>
     </div>
+    <div style="margin-top:10px;display:flex;gap:18px;flex-wrap:wrap;align-items:center"><b style="font-size:13px">Je signe ce bon comme :</b>
+      <label style="display:flex;gap:6px;align-items:center;font-weight:600"><input type="radio" name="roleS" value="habilite" checked> Personne habilitée (cédant)</label>
+      <label style="display:flex;gap:6px;align-items:center;font-weight:600"><input type="radio" name="roleS" value="preneur"> Preneur</label></div>
+    <div id="cedantBloc" style="display:none;margin-top:10px"><div class="grille"><div><label for="cedNom">Personne habilitée (cédant) — nom et prénom</label><input id="cedNom" list="dlSignataires" placeholder="Qui cède le matériel : tapez pour chercher…" autocomplete="off"></div></div></div>
     <p class="aide" id="aidePersonnes" style="display:none"></p>
   </div>
 
@@ -76,7 +80,7 @@
   <div class="carte"><h2>Visas</h2>
     <div class="sig">
       <div class="bloc"><h3>Personne habilitée</h3><label>Date</label><input type="date" id="hDate"><label style="margin-top:8px">Structure</label><input id="hStructure"></div>
-      <div class="bloc"><h3>Preneur</h3><label>Nom du preneur <span style="font-weight:400">(vide = la personne autorisée)</span></label><input id="pNom" list="dlPreneurs" autocomplete="off" placeholder="Si le preneur n\u2019est pas la personne autorisée"><label style="margin-top:8px">Date</label><input type="date" id="pDate"><label style="margin-top:8px">Structure</label><input id="pStructure"></div>
+      <div class="bloc"><h3>Preneur</h3><label>Nom du preneur <span style="font-weight:400">(facultatif)</span></label><input id="pNom" list="dlPreneurs" autocomplete="off" placeholder="Si le preneur n\u2019est pas la personne autorisée"><label style="margin-top:8px">Date</label><input type="date" id="pDate"><label style="margin-top:8px">Structure</label><input id="pStructure"></div>
       <div class="bloc"><h3>Contrôlé par SIE</h3><label>Date</label><input type="date" id="cDate"><label style="margin-top:8px">Structure</label><input id="cStructure" placeholder="SIE"></div>
     </div>
     <label for="instruction" style="margin-top:14px">Instruction particulière (facultatif)</label>
@@ -134,15 +138,21 @@
       if (structureId) $(structureId).value = (p.dependance && norm(p.dependance) !== 'sonatrach') ? p.dependance : p.service;   // « Autorise » n'est PAS lié au visa « Preneur » : ce peut être n'importe qui (ex. un chauffeur de camion)
     });
   }
-  lier('s', 'hStructure', () => signataires); lier('a', null, () => preneurs);
+  const roleS = () => (document.querySelector('input[name=roleS]:checked') || {}).value || 'habilite';
+  function majRole() { const pre = roleS() === 'preneur'; $('cedantBloc').style.display = pre ? 'block' : 'none'; $('sNom').setAttribute('list', pre ? 'dlPreneurs' : 'dlSignataires'); $('pNom').closest('.bloc').querySelector('label').style.display = pre ? 'none' : ''; $('pNom').style.display = pre ? 'none' : ''; }
+  document.querySelectorAll('input[name=roleS]').forEach(r => r.addEventListener('change', majRole));
+  lier('s', null, () => roleS() === 'preneur' ? preneurs.concat(signataires) : signataires);
+  $('sNom').addEventListener('change', () => { const p = trouver($('sNom').value, preneurs.concat(signataires)); if (p) $(roleS() === 'preneur' ? 'pStructure' : 'hStructure').value = (p.dependance && norm(p.dependance) !== 'sonatrach') ? p.dependance : p.service; });
+  $('cedNom').addEventListener('change', () => { const p = trouver($('cedNom').value, signataires); if (p) { $('cedNom').value = p.nom; $('hStructure').value = (p.dependance && norm(p.dependance) !== 'sonatrach') ? p.dependance : p.service; } else if (restreint && $('cedNom').value) avertir('« ' + $('cedNom').value + ' » n\'est pas dans la liste des signataires désignés.'); }); lier('a', null, () => preneurs);
   $('pNom').addEventListener('change', () => { const p = trouver($('pNom').value, preneurs.concat(signataires)); if (p) { $('pNom').value = p.nom; $('pStructure').value = (p.dependance && norm(p.dependance) !== 'sonatrach') ? p.dependance : p.service; } });
 
   function collecter() {
     return {
+      roleSoussigne: roleS(),
       soussigne: { nom: $('sNom').value, fonction: $('sFonction').value, matricule: $('sMatricule').value },
       autorise: { nom: $('aNom').value, fonction: $('aFonction').value, matricule: $('aMatricule').value },
       materiel: $('materiel').value, lieuEnlevement: $('lieuEnl').value, lieuDestination: $('lieuDest').value,
-      habilite: { date: $('hDate').value, structure: $('hStructure').value }, preneur: { nom: $('pNom').value, date: $('pDate').value, structure: $('pStructure').value }, sie: { date: $('cDate').value, structure: $('cStructure').value },
+      habilite: { nom: roleS() === 'preneur' ? $('cedNom').value : '', date: $('hDate').value, structure: $('hStructure').value }, preneur: { nom: roleS() === 'preneur' ? '' : $('pNom').value, date: $('pDate').value, structure: $('pStructure').value }, sie: { date: $('cDate').value, structure: $('cStructure').value },
       instruction: $('instruction').value
     };
   }

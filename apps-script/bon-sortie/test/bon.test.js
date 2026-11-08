@@ -38,10 +38,15 @@ test('matériel : un tiret par ligne, sans doubler le tiret saisi, lignes vides 
   assert.ok(h.includes('- 13 pièces Tube 3&quot;<br>- Pompe immergée<br>- Câble'));
 });
 
-test('preneur à part : son nom est dans le visa Preneur et la personne autorisée (chauffeur) figure toujours sous les signatures', () => {
+test('le chauffeur (personne autorisée) ne figure jamais sous les signatures ; le preneur n\'est nommé que s\'il est désigné', () => {
   const base = { soussigne: { nom: 'CÉDANT X' }, autorise: { nom: 'BEN ARAB Sayah', fonction: 'Chauffeur' }, materiel: '10 panneaux', habilite: {}, sie: {} };
   const h1 = bonHtml_(Object.assign({}, base, { preneur: { nom: 'DAMECHE Reda', structure: 'HSE' } }), '');
-  assert.ok(h1.includes('<i>DAMECHE Reda</i>') && h1.includes('Autorisé : BEN ARAB Sayah (Chauffeur)'));
+  assert.ok(h1.includes('<i>DAMECHE Reda</i>') && !h1.includes('Autorisé :'));
   const h2 = bonHtml_(Object.assign({}, base, { preneur: {} }), '');
-  assert.ok(h2.includes('<i>BEN ARAB Sayah</i>') && !h2.includes('Autorisé :'));
+  assert.ok(!h2.includes('<i>BEN ARAB Sayah</i>') && h2.includes('Autorise M. <b>BEN ARAB Sayah</b>'));
+});
+
+test('« Je soussigné » signe comme preneur : il est dans le visa Preneur, la personne habilitée est désignée à part', () => {
+  const h = bonHtml_({ roleSoussigne: 'preneur', soussigne: { nom: 'DAMECHE Reda' }, autorise: { nom: 'BEN ARAB Sayah', fonction: 'Chauffeur' }, materiel: 'x', habilite: { nom: 'CÉDANT Y' }, preneur: {}, sie: {} }, '');
+  assert.ok(h.indexOf('<i>CÉDANT Y</i>') < h.indexOf('<i>DAMECHE Reda</i>') && !h.includes('<i>BEN ARAB'));
 });
