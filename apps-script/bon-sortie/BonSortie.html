@@ -76,7 +76,7 @@
   <div class="carte"><h2>Visas</h2>
     <div class="sig">
       <div class="bloc"><h3>Personne habilitée</h3><label>Date</label><input type="date" id="hDate"><label style="margin-top:8px">Structure</label><input id="hStructure"></div>
-      <div class="bloc"><h3>Preneur</h3><label>Date</label><input type="date" id="pDate"><label style="margin-top:8px">Structure</label><input id="pStructure"></div>
+      <div class="bloc"><h3>Preneur</h3><label>Nom du preneur <span style="font-weight:400">(vide = la personne autorisée)</span></label><input id="pNom" list="dlPreneurs" autocomplete="off" placeholder="Si le preneur n\u2019est pas la personne autorisée"><label style="margin-top:8px">Date</label><input type="date" id="pDate"><label style="margin-top:8px">Structure</label><input id="pStructure"></div>
       <div class="bloc"><h3>Contrôlé par SIE</h3><label>Date</label><input type="date" id="cDate"><label style="margin-top:8px">Structure</label><input id="cStructure" placeholder="SIE"></div>
     </div>
     <label for="instruction" style="margin-top:14px">Instruction particulière (facultatif)</label>
@@ -135,13 +135,14 @@
     });
   }
   lier('s', 'hStructure', () => signataires); lier('a', null, () => preneurs);
+  $('pNom').addEventListener('change', () => { const p = trouver($('pNom').value, preneurs.concat(signataires)); if (p) { $('pNom').value = p.nom; $('pStructure').value = (p.dependance && norm(p.dependance) !== 'sonatrach') ? p.dependance : p.service; } });
 
   function collecter() {
     return {
       soussigne: { nom: $('sNom').value, fonction: $('sFonction').value, matricule: $('sMatricule').value },
       autorise: { nom: $('aNom').value, fonction: $('aFonction').value, matricule: $('aMatricule').value },
       materiel: $('materiel').value, lieuEnlevement: $('lieuEnl').value, lieuDestination: $('lieuDest').value,
-      habilite: { date: $('hDate').value, structure: $('hStructure').value }, preneur: { date: $('pDate').value, structure: $('pStructure').value }, sie: { date: $('cDate').value, structure: $('cStructure').value },
+      habilite: { date: $('hDate').value, structure: $('hStructure').value }, preneur: { nom: $('pNom').value, date: $('pDate').value, structure: $('pStructure').value }, sie: { date: $('cDate').value, structure: $('cStructure').value },
       instruction: $('instruction').value
     };
   }

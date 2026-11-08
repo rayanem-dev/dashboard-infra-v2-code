@@ -37,3 +37,11 @@ test('matériel : un tiret par ligne, sans doubler le tiret saisi, lignes vides 
   const h = bonHtml_({ materiel: '- 13 pièces Tube 3"\n\n  – Pompe immergée\nCâble' });
   assert.ok(h.includes('- 13 pièces Tube 3&quot;<br>- Pompe immergée<br>- Câble'));
 });
+
+test('preneur à part : son nom est dans le visa Preneur et la personne autorisée (chauffeur) figure toujours sous les signatures', () => {
+  const base = { soussigne: { nom: 'CÉDANT X' }, autorise: { nom: 'BEN ARAB Sayah', fonction: 'Chauffeur' }, materiel: '10 panneaux', habilite: {}, sie: {} };
+  const h1 = bonHtml_(Object.assign({}, base, { preneur: { nom: 'DAMECHE Reda', structure: 'HSE' } }), '');
+  assert.ok(h1.includes('<i>DAMECHE Reda</i>') && h1.includes('Autorisé : BEN ARAB Sayah (Chauffeur)'));
+  const h2 = bonHtml_(Object.assign({}, base, { preneur: {} }), '');
+  assert.ok(h2.includes('<i>BEN ARAB Sayah</i>') && !h2.includes('Autorisé :'));
+});
