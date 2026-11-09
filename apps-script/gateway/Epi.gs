@@ -165,7 +165,7 @@ function epiRemplacerBase_(req) {
   if (niv < 3) throw Object.assign(new Error('Droits insuffisants'), { code: 'DROITS' });
   var lignes = req.lignes || [];
   if (req.source === 'drive') {   // la liste finale déposée dans le Drive : lue ici, sans fichier à choisir
-    var sh; try { sh = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('EPI_LISTE_ID') || EPI_LISTE_ID_DEFAUT_).getSheets()[0]; } catch (e) { throw new Error('Liste finale illisible dans le Drive : ' + e.message); }
+    var sh; try { sh = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('EPI_LISTE_ID') || EPI_LISTE_ID_DEFAUT_).getSheets()[0]; } catch (e) { throw new Error('Liste finale illisible dans le Drive (' + (PropertiesService.getScriptProperties().getProperty('EPI_LISTE_ID') || EPI_LISTE_ID_DEFAUT_) + ') : ' + e.message + ' — la feuille doit être partagée avec le compte de la passerelle.'); }
     var lu = Epi.tableVersLignes(sh.getDataRange().getDisplayValues()); if (lu.erreur) throw new Error(lu.erreur); lignes = lu.lignes;
   }
   var rap = Epi.preparerListe(lignes.slice(0, 2000), Store.table('Utilisateurs')), avant = Store.table('TaillesEPI').filter(function (r) { return String(r.email || ''); });
