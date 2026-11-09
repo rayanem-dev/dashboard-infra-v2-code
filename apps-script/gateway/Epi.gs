@@ -112,14 +112,14 @@ var EPI_LISTE_ID_DEFAUT_ = '1C1-FxQE_OS0o-9dAHhW7Mn7VYH9eh0zLqvMHHmaebR8';
 var EPI_CHAMPS_ = ['haut', 'pantalon', 'chaussures', 'bonnet', 'tete', 'veste_cuir', 'remarque'].concat(Epi.REFS);
 function epiPrets_() {
   var props = PropertiesService.getScriptProperties();
-  if (props.getProperty('EPI_PRET2') === '1') return;
+  if (props.getProperty('EPI_PRET2') === '1') { epiImportAuto_(); return; }
   try {
     var db = SpreadsheetApp.openById(prop_('DB_ID')), sh = db.getSheetByName('TaillesEPI');
     if (!sh) { sh = db.insertSheet('TaillesEPI'); sh.appendRow(SCHEMA_.TaillesEPI); sh.setFrozenRows(1); sh.getRange('A:Z').setNumberFormat('@'); }
     // colonnes ajoutées plus tard (références de taille) : posées à droite de celles qui existent, sans toucher aux données
     var ent = sh.getRange(1, 1, 1, Math.max(1, sh.getLastColumn())).getValues()[0].map(String);
     SCHEMA_.TaillesEPI.forEach(function (c) { if (ent.indexOf(c) < 0) { ent.push(c); sh.getRange(1, ent.length).setValue(c); sh.getRange(1, ent.length, Math.max(sh.getMaxRows(), 2), 1).setNumberFormat('@'); } });
-    props.setProperty('EPI_PRET2', '1'); try { CacheService.getScriptCache().remove('TBL_TaillesEPI'); } catch (e) {}
+    props.setProperty('EPI_PRET2', '1'); epiImportAuto_(); try { CacheService.getScriptCache().remove('TBL_TaillesEPI'); } catch (e) {}
   } catch (e) { /* on réessaiera à la requête suivante */ }
 }
 function epiNiveau_(u) { var n = acces_(u).epi || 0; if (n < 1) throw Object.assign(new Error('Droits insuffisants'), { code: 'DROITS' }); return n; }
@@ -164,19 +164,44 @@ function epiRemplacerBase_(req) {
   var u = Auth.userFromToken(req.token), niv = epiNiveau_(u); epiPrets_();
   if (niv < 3) throw Object.assign(new Error('Droits insuffisants'), { code: 'DROITS' });
   var lignes = req.lignes || [];
-  if (req.source === 'drive') {   // la liste finale déposée dans le Drive : lue ici, sans fichier à choisir
-    var sh; try { sh = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('EPI_LISTE_ID') || EPI_LISTE_ID_DEFAUT_).getSheets()[0]; } catch (e) { throw new Error('Liste finale illisible dans le Drive (' + (PropertiesService.getScriptProperties().getProperty('EPI_LISTE_ID') || EPI_LISTE_ID_DEFAUT_) + ') : ' + e.message + ' — la feuille doit être partagée avec le compte de la passerelle.'); }
-    var lu = Epi.tableVersLignes(sh.getDataRange().getDisplayValues()); if (lu.erreur) throw new Error(lu.erreur); lignes = lu.lignes;
-  }
-  var rap = Epi.preparerListe(lignes.slice(0, 2000), Store.table('Utilisateurs')), avant = Store.table('TaillesEPI').filter(function (r) { return String(r.email || ''); });
+  if (req.source === 'drive') lignes = epiLignesDrive_();
+  return epiRemplacerCoeur_(lignes, u.email, req.apercu === true);
+}
+/** Lit la liste finale déposée dans le Drive (feuille Google, première feuille). */
+function epiLignesDrive_() {
+  var id = PropertiesService.getScriptProperties().getProperty('EPI_LISTE_ID') || EPI_LISTE_ID_DEFAUT_, sh;
+  try { sh = SpreadsheetApp.openById(id).getSheets()[0]; } catch (e) { throw new Error('Liste finale illisible dans le Drive (' + id + ') : ' + e.message + ' — la feuille doit être partagée avec le compte de la passerelle.'); }
+  var lu = Epi.tableVersLignes(sh.getDataRange().getDisplayValues()); if (lu.erreur) throw new Error(lu.erreur); return lu.lignes;
+}
+/** Le remplacement lui-même : sauvegarde de l'ancienne base dans le journal, base vidée, puis réécrite d'après la liste. apercu = rien n'est écrit. */
+function epiRemplacerCoeur_(lignes, par, apercu) {
+  var rap = Epi.preparerListe((lignes || []).slice(0, 2000), Store.table('Utilisateurs')), avant = Store.table('TaillesEPI').filter(function (r) { return String(r.email || ''); });
   if (!rap.associes.length) throw new Error('Aucun agent de la liste ne correspond à un compte du portail : rien n\'est modifié.');
-  if (req.apercu === true) return { apercu: true, agents: rap.associes.length, supprimes: avant.length, inconnus: rap.inconnus, anomalies: rap.anomalies };
-  try { Store.journal('epi_base_avant', u.email, JSON.stringify(avant).slice(0, 45000)); } catch (e) { /* sauvegarde du journal : au mieux */ }   // l'ancienne base reste lisible dans le journal
+  if (apercu) return { apercu: true, agents: rap.associes.length, supprimes: avant.length, inconnus: rap.inconnus, anomalies: rap.anomalies };
+  try { Store.journal('epi_base_avant', par, JSON.stringify(avant).slice(0, 45000)); } catch (e) { /* sauvegarde du journal : au mieux */ }   // l'ancienne base reste lisible dans le journal
   Store.supprimerTout('TaillesEPI', {});
   var maintenant = new Date().toISOString();
-  rap.associes.forEach(function (a) { var c = a.champs; c.maj_le = maintenant; c.maj_par = u.email; Store.maj('TaillesEPI', { email: String(a.email).toLowerCase() }, c); });
-  Store.journal('epi_base_remplacee', u.email, rap.associes.length + ' agent(s) d\'après la liste finale, ' + avant.length + ' ancienne(s) ligne(s) supprimée(s), ' + rap.inconnus.length + ' sans compte');
+  rap.associes.forEach(function (a) { var c = a.champs; c.maj_le = maintenant; c.maj_par = par; Store.maj('TaillesEPI', { email: String(a.email).toLowerCase() }, c); });
+  Store.journal('epi_base_remplacee', par, rap.associes.length + ' agent(s) d\'après la liste finale, ' + avant.length + ' ancienne(s) ligne(s) supprimée(s), ' + rap.inconnus.length + ' sans compte' + (rap.inconnus.length ? ' (' + rap.inconnus.map(function (i) { return i.nom || i.matricule; }).slice(0, 8).join(' ; ') + ')' : ''));
   return { apercu: false, agents: rap.associes.length, supprimes: avant.length, inconnus: rap.inconnus, anomalies: rap.anomalies };
+}
+/**
+ * Import AUTOMATIQUE, une seule fois par liste : à la première utilisation du module après le déploiement, la liste finale du Drive remplace la base des tailles (sans rien à cliquer).
+ * Mémorisé par l'identifiant de la liste (propriété EPI_LISTE_AUTO) ; 3 essais au plus en cas d'échec ; ne bloque jamais le module ; trace dans le journal.
+ */
+function epiImportAuto_() {
+  var props = PropertiesService.getScriptProperties(), id = props.getProperty('EPI_LISTE_ID') || EPI_LISTE_ID_DEFAUT_;
+  if (props.getProperty('EPI_LISTE_AUTO') === id) return;
+  var essais = Number(props.getProperty('EPI_LISTE_ESSAIS_' + id) || 0); if (essais >= 3) return;
+  var lock = LockService.getScriptLock(); if (!lock.tryLock(5000)) return;
+  try {
+    if (props.getProperty('EPI_LISTE_AUTO') === id) return;
+    props.setProperty('EPI_LISTE_ESSAIS_' + id, String(essais + 1));
+    var r = epiRemplacerCoeur_(epiLignesDrive_(), 'import automatique', false);
+    props.setProperty('EPI_LISTE_AUTO', id);
+    Store.journal('epi_import_auto', 'import automatique', r.agents + ' agent(s), ' + r.supprimes + ' ancienne(s) ligne(s) remplacée(s), ' + r.inconnus.length + ' sans compte');
+  } catch (e) { try { Store.journal('epi_import_auto_echec', 'import automatique', String(e && e.message || e).slice(0, 400)); } catch (x) { /* rien */ } }
+  finally { try { lock.releaseLock(); } catch (e) { /* rien */ } }
 }
 
 /**
