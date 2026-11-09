@@ -82,7 +82,7 @@ var Epi = (function () {
    * Rapproche les lignes { matricule, nom, genre, division, service, modele, observation, pointure, eu1, l1, p1, eu2 } des comptes (matricule puis nom) et prépare les champs à écrire :
    * ref1 = la liste du service (chiffre EU, lettre USA, taille parka), ref2 = la mesure Parka (taille UK arrondie à la supérieure, lettre déduite de la table). Retourne { associes: [{ email, nom, champs, pointure, haut }], inconnus }.
    */
-  function preparerRefs(lignes, utilisateurs) {
+  function preparerRefs(lignes, utilisateurs, mode) {
     var cle = function (s) { return t(s).toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Z0-9]/g, ''); };
     var nomCle = function (s) { return t(s).toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Z ]/g, ' ').split(' ').filter(Boolean).sort().join(' '); };
     var parMat = {}, parNom = {};
@@ -97,6 +97,13 @@ var Epi = (function () {
         ref1_eu: t(l.eu1).replace(/\.0$/, ''), ref1_lettre: l1, ref1_parka: p1, ref2_eu: uk ? String(uk) : '', ref2_lettre: uk ? lettreDe(uk) : '', ref2_parka: uk ? lettreDe(uk) : '' };
       var note = []; if (obs) note.push(obs); if (brut && uk && String(uk) !== brut) note.push('Parka : ' + brut + ' arrondi à ' + uk); if (brut && !uk) note.push('Parka : ' + brut + ' hors table (36 à 48)');
       c.obs_ref = note.join(' — ').slice(0, 200);
+      if (mode === 'finale') {   // la liste finale est la SEULE référence : une seule série (EU · lettre · parka UK), tout autre référence ou choix est effacé, et les tailles du dossier s'alignent dessus
+        var pk = ukArrondi(l.parka), pkBrut = t(l.parka).replace(/\.0$/, '');
+        c.ref1_lettre = l1; c.ref1_parka = pk ? String(pk) : ''; c.ref2_eu = ''; c.ref2_lettre = ''; c.ref2_parka = ''; c.choix = '';
+        var n2 = []; if (obs) n2.push(obs); if (pkBrut && pk && String(pk) !== pkBrut) n2.push('Parka : ' + pkBrut + ' arrondi à ' + pk); if (pkBrut && !pk) n2.push('Parka : ' + pkBrut + ' hors table (36 à 48)'); c.obs_ref = n2.join(' — ').slice(0, 200);
+        var ap = {}; if (t(l.pointure)) ap.chaussures = t(l.pointure).replace(/\.0$/, ''); if (pk) ap.veste_cuir = String(pk);
+        res.associes.push({ email: u.email, nom: u.nom, champs: c, appliquer: ap }); return;
+      }
       res.associes.push({ email: u.email, nom: u.nom, champs: c, pointure: t(l.pointure).replace(/\.0$/, ''), haut: l1 });
     });
     return res;
@@ -186,21 +193,27 @@ function epiImporterVestes_(req) {
 function epiImporterRefs_(req) {
   var u = Auth.userFromToken(req.token), niv = epiNiveau_(u); epiPrets_();
   if (niv < 3) throw Object.assign(new Error('Droits insuffisants'), { code: 'DROITS' });
-  var rap = Epi.preparerRefs((req.lignes || []).slice(0, 2000), Store.table('Utilisateurs')), importes = 0, ecarts = 0, remplisHaut = 0, remplisPointure = 0, refsChangees = 0;
+  var finale = req.mode === 'finale', rap = Epi.preparerRefs((req.lignes || []).slice(0, 2000), Store.table('Utilisateurs'), finale ? 'finale' : ''), importes = 0, ecarts = 0, remplisHaut = 0, remplisPointure = 0, refsChangees = 0, ecrasees = 0, exemples = [];
   rap.associes.forEach(function (a) {
     var l = epiLigne_(a.email), champs = a.champs;
-    // Aucune taille déjà saisie n'est écrasée : la pointure et la lettre du haut ne remplissent que les cases vides ; seules les colonnes « références » (nouvelles) sont écrites
-    if (!l.chaussures && a.pointure) { champs.chaussures = a.pointure; remplisPointure += 1; }
-    if (!l.haut && a.haut) { champs.haut = a.haut; remplisHaut += 1; }
-    if (['ref1_eu', 'ref1_lettre', 'ref2_eu', 'ref2_lettre'].some(function (k) { return l[k] && l[k] !== champs[k]; })) refsChangees += 1;
+    if (finale) {
+      // la liste finale fait foi pour la POINTURE et la VESTE (parka) : ses valeurs REMPLACENT celles du dossier ; le reste (haut, pantalon, bonnet, remarque) est conservé
+      Object.keys(a.appliquer || {}).forEach(function (k) { if (l[k] && l[k] !== a.appliquer[k]) { ecrasees += 1; if (exemples.length < 6) exemples.push(a.nom + ' — ' + k + ' : ' + l[k] + ' → ' + a.appliquer[k]); } champs[k] = a.appliquer[k]; });
+      if (l.ref2_eu || l.ref2_lettre || l.choix) refsChangees += 1;
+    } else {
+      // Aucune taille déjà saisie n'est écrasée : la pointure et la lettre du haut ne remplissent que les cases vides ; seules les colonnes « références » (nouvelles) sont écrites
+      if (!l.chaussures && a.pointure) { champs.chaussures = a.pointure; remplisPointure += 1; }
+      if (!l.haut && a.haut) { champs.haut = a.haut; remplisHaut += 1; }
+      if (['ref1_eu', 'ref1_lettre', 'ref2_eu', 'ref2_lettre'].some(function (k) { return l[k] && l[k] !== champs[k]; })) refsChangees += 1;
+    }
     var apres = {}; Object.keys(l).forEach(function (k) { apres[k] = l[k]; }); Object.keys(champs).forEach(function (k) { apres[k] = champs[k]; }); if (Epi.ecart(apres)) ecarts += 1;
     importes += 1;
     if (req.apercu === true) return;   // aperçu : rien n'est écrit
     champs.maj_le = new Date().toISOString(); champs.maj_par = u.email;
     Store.maj('TaillesEPI', { email: String(a.email).toLowerCase() }, champs);
   });
-  if (req.apercu !== true) Store.journal('epi_import_refs', u.email, importes + ' agent(s), ' + ecarts + ' écart(s) entre les deux références, ' + rap.inconnus.length + ' non rapproché(s)');
-  return { apercu: req.apercu === true, importes: importes, ecarts: ecarts, remplis_haut: remplisHaut, remplis_pointure: remplisPointure, refs_remplacees: refsChangees, inconnus: rap.inconnus };
+  if (req.apercu !== true) Store.journal('epi_import_refs', u.email, (finale ? '[liste finale = référence unique] ' : '') + importes + ' agent(s), ' + (finale ? ecrasees + ' valeur(s) remplacée(s), ' : ecarts + ' écart(s) entre les deux références, ') + rap.inconnus.length + ' non rapproché(s)');
+  return { apercu: req.apercu === true, finale: finale, importes: importes, ecarts: ecarts, ecrasees: ecrasees, exemples: exemples, remplis_haut: remplisHaut, remplis_pointure: remplisPointure, refs_remplacees: refsChangees, inconnus: rap.inconnus };
 }
 
 /**

@@ -58,3 +58,16 @@ test('deux références de taille : liste du service (EU · lettre) et mesure Pa
   assert.equal(Epi.ecart(a), true); assert.equal(Epi.ecart(Object.assign({}, a, { choix: '2' })), false); assert.equal(Epi.ecart({ ref1_lettre: 'L', ref2_lettre: 'L' }), false); assert.equal(Epi.ecart({}), false);
   assert.deepEqual(Epi.choisirRef(a, 2).champs, { choix: '2', haut: 'M', veste_cuir: '40' }); assert.deepEqual(Epi.choisirRef(a, '1').champs, { choix: '1', haut: 'L', veste_cuir: '42' }); assert.ok(Epi.choisirRef({}, 1).erreur);
 });
+
+test('liste finale = référence unique : pointure et veste (parka UK) alignées, haut conservé, aucune autre référence', () => {
+  const us = [{ email: 'a@x', nom: 'ZARROUK SID AHMED', matricule: '05224W' }, { email: 'b@x', nom: 'SAIDI MOHAMED', matricule: '14627F' }];
+  const r = Epi.preparerRefs([
+    { matricule: '05224W', nom: 'ZARROUK SID AHMED', pointure: 43, eu1: 48, l1: '2XL', parka: 48, genre: 'H', service: 'ORD' },
+    { matricule: '14627F', nom: 'SAIDI', pointure: 44, eu1: 54, l1: '3XL', parka: 43 },
+    { matricule: '92351X', nom: 'ARIES Yasser', parka: 42 }], us, 'finale');
+  assert.equal(r.associes.length, 2); assert.equal(r.inconnus.length, 1);
+  const a = r.associes[0]; assert.deepEqual(a.appliquer, { chaussures: '43', veste_cuir: '48' }); assert.ok(!('haut' in a.appliquer));
+  assert.deepEqual([a.champs.ref1_eu, a.champs.ref1_lettre, a.champs.ref1_parka, a.champs.ref2_eu, a.champs.choix], ['48', 'XXL', '48', '', '']);
+  assert.equal(r.associes[1].appliquer.veste_cuir, '44'); assert.match(r.associes[1].champs.obs_ref, /43 arrondi à 44/);
+  assert.equal(Epi.ecart(Object.assign({}, a.champs)), false);
+});
