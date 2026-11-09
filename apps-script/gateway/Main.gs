@@ -134,6 +134,9 @@ function route_(req) {
     case 'reservation_orga': return reservationOrga_(req);
     case 'reservation_envoyer': return reservationEnvoyer_(req);
     case 'reservation_trajet_supprimer': return reservationTrajetSupprimer_(req);
+    case 'reservation_bus_orga': return reservationBusOrga_(req);
+    case 'reservation_bus_envoyer': return reservationBusEnvoyer_(req);
+    case 'reservation_bus_trajet_supprimer': return reservationBusTrajetSupprimer_(req);
     case 'vivier_liste': return vivierListe_(req);
     case 'vivier_enregistrer': return vivierEnregistrer_(req);
     case 'vivier_supprimer': return vivierSupprimer_(req);

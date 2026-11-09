@@ -31,6 +31,14 @@ var SEED_APPS = [
  ],
  [
   "logistique",
+  "Réservation Bus",
+  "Réservation de places de bus : un seul mail peut regrouper plusieurs trajets (RNS → OUARGLA, HASSI MESSAOUD → RNS…), chacun avec sa date et ses personnes (nom choisi dans l'organigramme). La demande est adressée au prestataire de transport par défaut, le secrétariat en copie.",
+  "🚌",
+  "reservation-bus.html",
+  1
+ ],
+ [
+  "logistique",
   "Affectation Véhicule – Division Infra",
   "Recherche rapide des véhicules par personne, véhicule, immatriculation, entreprise, contrat ou date d'autorisation ; le tableau est mis à jour automatiquement par chaque autorisation d'accès générée.",
   "🚗",
@@ -733,4 +741,12 @@ function masquerCarteStatsAvril_() {
     props.setProperty('CARTE_STATS_AVRIL_MASQUEE_V1', '1');
     try { CacheService.getScriptCache().remove('TBL_Applications'); } catch (e) {}
   } catch (e) { /* on réessaiera à la requête suivante */ }
+}
+
+
+/** Une seule fois : ajoute au catalogue la carte « Réservation Bus » (module logistique, niveau 1). */
+function ajouterCarteReservationBus_() {
+  var props = PropertiesService.getScriptProperties();
+  if (props.getProperty('CARTE_RESA_BUS_V1') === '1') return;
+  try { ajouterApplicationsManquantes(); props.setProperty('CARTE_RESA_BUS_V1', '1'); try { CacheService.getScriptCache().remove('TBL_Applications'); } catch (e) {} } catch (e) { /* on réessaiera à la requête suivante */ }
 }
