@@ -54,67 +54,44 @@ var Epi = (function () {
     var s = function (v) { return t(v).toLowerCase(); };
     return niv >= 2 && !!s(moi.service) && s(moi.service) === s(x.service);
   }
-  /** Rapproche les lignes de l'ancienne liste (matricule, nom, taille) des comptes : { associes: [{ email, nom, taille }], inconnus: [ligne] } ; matricule d'abord, puis nom (mots dans le désordre). */
-  function rapprocher(lignes, utilisateurs) {
-    var cle = function (s) { return t(s).toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Z0-9]/g, ''); };
-    var nomCle = function (s) { return t(s).toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Z ]/g, ' ').split(' ').filter(Boolean).sort().join(' '); };
-    var parMat = {}, parNom = {};
-    (utilisateurs || []).forEach(function (u) { if (!u.email || String(u.actif) === '0') return; if (cle(u.matricule)) parMat[cle(u.matricule)] = u; if (nomCle(u.nom)) parNom[nomCle(u.nom)] = u; });
-    var res = { associes: [], inconnus: [] }, vus = {};
-    (lignes || []).forEach(function (l) {
-      var taille = t(l.taille).replace(/\.0$/, ''), u = parMat[cle(l.matricule)] || parNom[nomCle(l.nom)];
-      if (!u || !TABLE.some(function (r) { return String(r.uk) === taille; })) { res.inconnus.push({ matricule: t(l.matricule), nom: t(l.nom), taille: taille, raison: !u ? 'Aucun compte correspondant' : 'Taille non reconnue (36 à 48 attendu)' }); return; }
-      if (vus[u.email]) return; vus[u.email] = 1; res.associes.push({ email: u.email, nom: u.nom, taille: taille });
-    });
-    return res;
-  }
-
-  // ---------- deux références de taille : la liste du service (« finale ») et la mesure Parka ----------
-  /** Champs de références (en plus des tailles) : genre, modèle de distribution, division / service / observation de la liste, puis 2 groupes « chiffre · lettre · parka » et le choix de l'agent (1 ou 2). */
-  var REFS = ['genre', 'modele', 'div_ref', 'service_ref', 'obs_ref', 'ref1_eu', 'ref1_lettre', 'ref1_parka', 'ref2_eu', 'ref2_lettre', 'ref2_parka', 'choix'];
-  /** Taille UK de la table correspondant à une mesure : la taille supérieure (« entre deux tailles, prenez la plus grande ») ; null hors de 30 à 48. */
+  // ---------- la liste finale (fichier de référence du secrétariat) ----------
+  /** Taille UK correspondant à une mesure (taille supérieure si entre deux tailles) ; null hors de 30 à 48. */
   function ukArrondi(n) { n = Number(String(n == null ? '' : n).replace(',', '.')); if (!isFinite(n) || n < 30 || n > 48) return null; var r = TABLE.filter(function (x) { return x.uk >= n; })[0]; return r ? r.uk : null; }
-  /** Lettre de taille normalisée : « 2XL » → XXL, « xl » → XL ; '' si inconnue. */
+  /** Lettre normalisée : « 2XL » → XXL, « xl » → XL ; '' si inconnue. */
   function lettreRef(x) { var v = t(x).toUpperCase().replace(/^2XL$/, 'XXL').replace(/^XXXL$/, '3XL'); return HAUTS.indexOf(v) >= 0 ? v : ''; }
-  /** Les deux références diffèrent-elles (lettres) et l'agent n'a pas encore choisi ? */
-  function ecart(l) { l = l || {}; return !!(lettreRef(l.ref1_lettre) && lettreRef(l.ref2_lettre) && lettreRef(l.ref1_lettre) !== lettreRef(l.ref2_lettre) && !t(l.choix)); }
+  /** Les champs « liste » conservés pour l'export (genre, modèle de distribution, division, service, observation, taille EU du haut). */
+  var REFS = ['genre', 'modele', 'div_ref', 'service_ref', 'obs_ref', 'ref1_eu'];
+  /** Anciennes colonnes vidées à chaque remplacement : plus de deuxième référence, de choix, de jambe ni de gants. */
+  var ANCIENNES = ['jambe', 'gants', 'bonnet', 'tete', 'remarque', 'ref1_lettre', 'ref1_parka', 'ref2_eu', 'ref2_lettre', 'ref2_parka', 'choix'];
   /**
-   * Rapproche les lignes { matricule, nom, genre, division, service, modele, observation, pointure, eu1, l1, p1, eu2 } des comptes (matricule puis nom) et prépare les champs à écrire :
-   * ref1 = la liste du service (chiffre EU, lettre USA, taille parka), ref2 = la mesure Parka (taille UK arrondie à la supérieure, lettre déduite de la table). Retourne { associes: [{ email, nom, champs, pointure, haut }], inconnus }.
+   * Lignes de la liste finale { matricule, nom, genre, division, service, modele, observation, pointure, eu, lettre, parka } → un dossier par agent :
+   *  haut (T-shirt · veste · combinaison) = la lettre ; pantalon = la même taille en chiffre (EU) ; chaussures = la pointure ; veste en cuir / parka = la taille UK de la lettre « parka ».
+   * Les agents sont rapprochés des comptes par matricule puis par nom. Retourne { associes: [{ email, nom, champs }], inconnus, anomalies }.
    */
-  function preparerRefs(lignes, utilisateurs, mode) {
+  function preparerListe(lignes, utilisateurs) {
     var cle = function (s) { return t(s).toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Z0-9]/g, ''); };
     var nomCle = function (s) { return t(s).toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Z ]/g, ' ').split(' ').filter(Boolean).sort().join(' '); };
     var parMat = {}, parNom = {};
     (utilisateurs || []).forEach(function (u) { if (!u.email || String(u.actif) === '0') return; if (cle(u.matricule)) parMat[cle(u.matricule)] = u; if (nomCle(u.nom)) parNom[nomCle(u.nom)] = u; });
-    var res = { associes: [], inconnus: [] }, vus = {};
+    var res = { associes: [], inconnus: [], anomalies: [] }, vus = {};
     (lignes || []).forEach(function (l) {
       var u = parMat[cle(l.matricule)] || parNom[nomCle(l.nom)];
-      if (!u) { res.inconnus.push({ matricule: t(l.matricule), nom: t(l.nom), raison: 'Aucun compte correspondant' }); return; }
+      if (!u) { res.inconnus.push({ matricule: t(l.matricule), nom: t(l.nom) }); return; }
       if (vus[u.email]) return; vus[u.email] = 1;
-      var uk = ukArrondi(l.eu2), brut = t(l.eu2).replace(/\.0$/, ''), obs = t(l.observation), l1 = lettreRef(l.l1), p1 = lettreRef(l.p1);
-      var c = { genre: t(l.genre).toUpperCase().slice(0, 2), modele: t(l.modele).slice(0, 40), div_ref: t(l.division).slice(0, 60), service_ref: t(l.service).slice(0, 60),
-        ref1_eu: t(l.eu1).replace(/\.0$/, ''), ref1_lettre: l1, ref1_parka: p1, ref2_eu: uk ? String(uk) : '', ref2_lettre: uk ? lettreDe(uk) : '', ref2_parka: uk ? lettreDe(uk) : '' };
-      var note = []; if (obs) note.push(obs); if (brut && uk && String(uk) !== brut) note.push('Parka : ' + brut + ' arrondi à ' + uk); if (brut && !uk) note.push('Parka : ' + brut + ' hors table (36 à 48)');
-      c.obs_ref = note.join(' — ').slice(0, 200);
-      if (mode === 'finale') {   // la liste finale est la SEULE référence : une seule série (EU · lettre · parka UK), tout autre référence ou choix est effacé, et les tailles du dossier s'alignent dessus
-        var pk = ukArrondi(l.parka), pkBrut = t(l.parka).replace(/\.0$/, '');
-        c.ref1_lettre = l1; c.ref1_parka = pk ? String(pk) : ''; c.ref2_eu = ''; c.ref2_lettre = ''; c.ref2_parka = ''; c.choix = '';
-        var n2 = []; if (obs) n2.push(obs); if (pkBrut && pk && String(pk) !== pkBrut) n2.push('Parka : ' + pkBrut + ' arrondi à ' + pk); if (pkBrut && !pk) n2.push('Parka : ' + pkBrut + ' hors table (36 à 48)'); c.obs_ref = n2.join(' — ').slice(0, 200);
-        var ap = {}; if (t(l.pointure)) ap.chaussures = t(l.pointure).replace(/\.0$/, ''); if (pk) ap.veste_cuir = String(pk);
-        res.associes.push({ email: u.email, nom: u.nom, champs: c, appliquer: ap }); return;
-      }
-      res.associes.push({ email: u.email, nom: u.nom, champs: c, pointure: t(l.pointure).replace(/\.0$/, ''), haut: l1 });
+      var lettre = lettreRef(l.lettre), eu = t(l.eu).replace(/\.0$/, ''), poi = t(l.pointure).replace(/\.0$/, ''), pk = lettreRef(l.parka), anom = [];
+      if (t(l.lettre) && !lettre) anom.push('lettre « ' + t(l.lettre) + ' » inconnue');
+      if (eu && !(entier(eu) >= 34 && entier(eu) <= 64)) { anom.push('taille « ' + eu + ' » hors 34 à 64'); eu = ''; }
+      if (poi && !(entier(poi) >= 30 && entier(poi) <= 52)) { anom.push('pointure « ' + poi + ' » hors 30 à 52'); poi = ''; }
+      if (t(l.parka) && !pk) anom.push('parka « ' + t(l.parka) + ' » inconnue');
+      var c = { haut: lettre, pantalon: eu, chaussures: poi, veste_cuir: pk ? String(ukDe(pk) || '') : '', ref1_eu: eu,
+        genre: t(l.genre).toUpperCase().slice(0, 2), modele: t(l.modele).slice(0, 40), div_ref: t(l.division).slice(0, 60), service_ref: t(l.service).slice(0, 60), obs_ref: t(l.observation).slice(0, 200) };
+      ANCIENNES.forEach(function (k) { c[k] = ''; });
+      if (anom.length) res.anomalies.push({ nom: u.nom, anomalies: anom });
+      res.associes.push({ email: u.email, nom: u.nom, champs: c });
     });
     return res;
   }
-  /** Choix de l'agent entre les deux références : { champs } à écrire (haut en lettre, veste en cuir UK, choix) ou { erreur }. */
-  function choisirRef(l, n) {
-    n = String(n); l = l || {}; if (n !== '1' && n !== '2') return { erreur: 'Choix inconnu.' };
-    var lettre = lettreRef(l['ref' + n + '_lettre']); if (!lettre) return { erreur: 'Cette référence n\'est pas renseignée.' };
-    return { champs: { choix: n, haut: lettre, veste_cuir: String(ukDe(lettre) || '') } };
-  }
-  return { valider: valider, manquants: manquants, recap: recap, portee: portee, rapprocher: rapprocher, ukDe: ukDe, lettreDe: lettreDe, TABLE: TABLE, HAUTS: HAUTS, ARTICLES: ARTICLES, ukArrondi: ukArrondi, lettreRef: lettreRef, ecart: ecart, preparerRefs: preparerRefs, choisirRef: choisirRef, REFS: REFS };
+  return { valider: valider, manquants: manquants, recap: recap, portee: portee, ukDe: ukDe, lettreDe: lettreDe, TABLE: TABLE, HAUTS: HAUTS, ARTICLES: ARTICLES, ukArrondi: ukArrondi, lettreRef: lettreRef, preparerListe: preparerListe, REFS: REFS, ANCIENNES: ANCIENNES };
 })();
 if (typeof module !== 'undefined') module.exports = Epi;
 
@@ -137,7 +114,7 @@ function epiLigne_(email) { var m = String(email || '').toLowerCase(), l = Store
 /** Mes tailles + la table de correspondance et ce que je peux faire (niveau). */
 function epiMoi_(req) {
   var u = Auth.userFromToken(req.token), niv = epiNiveau_(u); epiPrets_();
-  var l = epiLigne_(u.email); return { niveau: niv, nom: Annuaire.nomAffichable(u.nom, u.email), tailles: l, manquants: Epi.manquants(l), ecart: Epi.ecart(l), table: Epi.TABLE };
+  var l = epiLigne_(u.email); return { niveau: niv, nom: Annuaire.nomAffichable(u.nom, u.email), tailles: l, manquants: Epi.manquants(l), table: Epi.TABLE };
 }
 /** Enregistre des tailles : les siennes, ou celles d'un agent de sa portée (niveau 2 : son service ; niveau 3 : tous). */
 function epiEnregistrer_(req) {
@@ -146,15 +123,11 @@ function epiEnregistrer_(req) {
   if (!cible || String(cible.actif) === '0') throw new Error('Agent inconnu');
   if (!Epi.portee(niv, u, cible)) throw Object.assign(new Error('Droits insuffisants'), { code: 'DROITS' });
   var r = Epi.valider(req); if (r.erreur) throw new Error(r.erreur);
-  if (req.choix !== undefined && req.choix !== '') {   // choix entre les deux références de taille : la lettre du haut et la veste en cuir (UK) en découlent
-    var ch = Epi.choisirRef(epiLigne_(email), req.choix); if (ch.erreur) throw new Error(ch.erreur);
-    Object.keys(ch.champs).forEach(function (k) { r.champs[k] = ch.champs[k]; });
-  }
   if (!Object.keys(r.champs).length) throw new Error('Rien à enregistrer.');
   r.champs.maj_le = new Date().toISOString(); r.champs.maj_par = u.email;
   Store.maj('TaillesEPI', { email: email }, r.champs);
   Store.journal('epi', u.email, email + ' : ' + Object.keys(r.champs).filter(function (k) { return k !== 'maj_le' && k !== 'maj_par'; }).join(', '));
-  var l = epiLigne_(email); return { tailles: l, manquants: Epi.manquants(l), ecart: Epi.ecart(l) };
+  var l = epiLigne_(email); return { tailles: l, manquants: Epi.manquants(l) };
 }
 /** Liste des agents de la portée avec leurs tailles, et le récapitulatif à commander (niveau 2 ou 3). */
 function epiListe_(req) {
@@ -165,55 +138,27 @@ function epiListe_(req) {
     return x.email && String(x.actif) !== '0' && Droits.roleCanon(x.role) !== 'guest' && Epi.portee(niv, u, x);   /* prestataires et organismes compris : les responsables saisissent leurs tailles */
   }).map(function (x) {
     var l = parMail[String(x.email).toLowerCase()] || {}, o = { email: x.email, nom: Annuaire.nomAffichable(x.nom, x.email), matricule: x.matricule || '', organisme: String(x.dependance || '').replace(/\s+/g, ' ').trim() || 'SONATRACH', prestataire: Droits.roleCanon(x.role) === 'prestataire', service: String(x.service || '').replace(/\s+/g, ' ').trim(), fonction: x.fonction || '' };
-    EPI_CHAMPS_.forEach(function (c) { o[c] = String(l[c] || ''); }); o.maj_le = String(l.maj_le || ''); o.manquants = Epi.manquants(o); o.ecart = Epi.ecart(o); return o;
+    EPI_CHAMPS_.forEach(function (c) { o[c] = String(l[c] || ''); }); o.maj_le = String(l.maj_le || ''); o.manquants = Epi.manquants(o); return o;
   }).sort(function (a, b) { return a.nom < b.nom ? -1 : 1; });
   return { niveau: niv, agents: agents, recap: Epi.recap(agents), table: Epi.TABLE };
 }
 /**
- * Import de l'ancienne liste « Veste en cuir » (niveau 3) : lignes { matricule, nom, taille } lues dans le fichier Excel par la page ; rapprochées des comptes par matricule puis par nom.
- * Une taille de veste déjà saisie n'est jamais écrasée. Réponse : { importes, deja, inconnus: [...] }.
+ * Remplace TOUTE la base des tailles par la liste finale (niveau 3) : lignes { matricule, nom, genre, division, service, modele, observation, pointure, eu, lettre, parka } lues par la page.
+ * { apercu: true } = rien n'est écrit (comptes, anomalies, lignes sans compte). Sinon : l'ancienne base est d'abord sauvegardée dans le journal, vidée, puis réécrite d'après la liste.
+ * Réponse : { apercu, agents, supprimes, inconnus: [...], anomalies: [...] }.
  */
-function epiImporterVestes_(req) {
+function epiRemplacerBase_(req) {
   var u = Auth.userFromToken(req.token), niv = epiNiveau_(u); epiPrets_();
   if (niv < 3) throw Object.assign(new Error('Droits insuffisants'), { code: 'DROITS' });
-  var lignes = (req.lignes || []).slice(0, 2000), rap = Epi.rapprocher(lignes, Store.table('Utilisateurs')), importes = 0, deja = 0;
-  rap.associes.forEach(function (a) {
-    var l = epiLigne_(a.email); if (l.veste_cuir) { deja += 1; return; }
-    Store.maj('TaillesEPI', { email: String(a.email).toLowerCase() }, { veste_cuir: a.taille, maj_le: new Date().toISOString(), maj_par: u.email }); importes += 1;
-  });
-  Store.journal('epi_import_vestes', u.email, importes + ' taille(s) de veste importée(s), ' + deja + ' déjà renseignée(s), ' + rap.inconnus.length + ' non rapprochée(s)');
-  return { importes: importes, deja: deja, inconnus: rap.inconnus };
-}
-
-/**
- * Import des deux références de taille (niveau 3) : lignes { matricule, nom, genre, division, service, modele, observation, pointure, eu1, l1, p1, eu2 } lues par la page dans la liste finale (ref 1)
- * et dans le fichier Parka (ref 2 : mesure UK). Les références sont toujours remplacées ; la pointure et la lettre du haut ne remplissent que les cases encore vides (jamais d'écrasement d'une taille saisie).
- * Réponse : { importes, ecarts (références différentes), inconnus: [...] }.
- */
-function epiImporterRefs_(req) {
-  var u = Auth.userFromToken(req.token), niv = epiNiveau_(u); epiPrets_();
-  if (niv < 3) throw Object.assign(new Error('Droits insuffisants'), { code: 'DROITS' });
-  var finale = req.mode === 'finale', rap = Epi.preparerRefs((req.lignes || []).slice(0, 2000), Store.table('Utilisateurs'), finale ? 'finale' : ''), importes = 0, ecarts = 0, remplisHaut = 0, remplisPointure = 0, refsChangees = 0, ecrasees = 0, exemples = [];
-  rap.associes.forEach(function (a) {
-    var l = epiLigne_(a.email), champs = a.champs;
-    if (finale) {
-      // la liste finale fait foi pour la POINTURE et la VESTE (parka) : ses valeurs REMPLACENT celles du dossier ; le reste (haut, pantalon, bonnet, remarque) est conservé
-      Object.keys(a.appliquer || {}).forEach(function (k) { if (l[k] && l[k] !== a.appliquer[k]) { ecrasees += 1; if (exemples.length < 6) exemples.push(a.nom + ' — ' + k + ' : ' + l[k] + ' → ' + a.appliquer[k]); } champs[k] = a.appliquer[k]; });
-      if (l.ref2_eu || l.ref2_lettre || l.choix) refsChangees += 1;
-    } else {
-      // Aucune taille déjà saisie n'est écrasée : la pointure et la lettre du haut ne remplissent que les cases vides ; seules les colonnes « références » (nouvelles) sont écrites
-      if (!l.chaussures && a.pointure) { champs.chaussures = a.pointure; remplisPointure += 1; }
-      if (!l.haut && a.haut) { champs.haut = a.haut; remplisHaut += 1; }
-      if (['ref1_eu', 'ref1_lettre', 'ref2_eu', 'ref2_lettre'].some(function (k) { return l[k] && l[k] !== champs[k]; })) refsChangees += 1;
-    }
-    var apres = {}; Object.keys(l).forEach(function (k) { apres[k] = l[k]; }); Object.keys(champs).forEach(function (k) { apres[k] = champs[k]; }); if (Epi.ecart(apres)) ecarts += 1;
-    importes += 1;
-    if (req.apercu === true) return;   // aperçu : rien n'est écrit
-    champs.maj_le = new Date().toISOString(); champs.maj_par = u.email;
-    Store.maj('TaillesEPI', { email: String(a.email).toLowerCase() }, champs);
-  });
-  if (req.apercu !== true) Store.journal('epi_import_refs', u.email, (finale ? '[liste finale = référence unique] ' : '') + importes + ' agent(s), ' + (finale ? ecrasees + ' valeur(s) remplacée(s), ' : ecarts + ' écart(s) entre les deux références, ') + rap.inconnus.length + ' non rapproché(s)');
-  return { apercu: req.apercu === true, finale: finale, importes: importes, ecarts: ecarts, ecrasees: ecrasees, exemples: exemples, remplis_haut: remplisHaut, remplis_pointure: remplisPointure, refs_remplacees: refsChangees, inconnus: rap.inconnus };
+  var rap = Epi.preparerListe((req.lignes || []).slice(0, 2000), Store.table('Utilisateurs')), avant = Store.table('TaillesEPI').filter(function (r) { return String(r.email || ''); });
+  if (!rap.associes.length) throw new Error('Aucun agent de la liste ne correspond à un compte du portail : rien n\'est modifié.');
+  if (req.apercu === true) return { apercu: true, agents: rap.associes.length, supprimes: avant.length, inconnus: rap.inconnus, anomalies: rap.anomalies };
+  try { Store.journal('epi_base_avant', u.email, JSON.stringify(avant).slice(0, 45000)); } catch (e) { /* sauvegarde du journal : au mieux */ }   // l'ancienne base reste lisible dans le journal
+  Store.supprimerTout('TaillesEPI', {});
+  var maintenant = new Date().toISOString();
+  rap.associes.forEach(function (a) { var c = a.champs; c.maj_le = maintenant; c.maj_par = u.email; Store.maj('TaillesEPI', { email: String(a.email).toLowerCase() }, c); });
+  Store.journal('epi_base_remplacee', u.email, rap.associes.length + ' agent(s) d\'après la liste finale, ' + avant.length + ' ancienne(s) ligne(s) supprimée(s), ' + rap.inconnus.length + ' sans compte');
+  return { apercu: false, agents: rap.associes.length, supprimes: avant.length, inconnus: rap.inconnus, anomalies: rap.anomalies };
 }
 
 /**
@@ -226,11 +171,11 @@ function epiEnvoyerLien_(req) {
   if (niv < 2) throw Object.assign(new Error('Droits insuffisants'), { code: 'DROITS' });
   var parMail = {}; Store.table('TaillesEPI').forEach(function (r) { parMail[String(r.email).toLowerCase()] = r; });
   var voulus = null; if (req.emails && req.emails.length) { voulus = {}; req.emails.forEach(function (e) { voulus[String(e).toLowerCase()] = 1; }); }
-  var ecartSeul = req.mode === 'ecart', service = String(req.service || '').replace(/\s+/g, ' ').trim().toLowerCase();
+  var service = String(req.service || '').replace(/\s+/g, ' ').trim().toLowerCase();
   var cibles = Store.table('Utilisateurs').filter(function (x) {
     if (!x.email || String(x.actif) === '0' || Droits.roleCanon(x.role) === 'guest' || Droits.roleCanon(x.role) === 'prestataire' || !Epi.portee(niv, u, x)) return false;
     if (service && String(x.service || '').replace(/\s+/g, ' ').trim().toLowerCase() !== service) return false;
-    var m = String(x.email).toLowerCase(); if (ecartSeul) return Epi.ecart(parMail[m] || {});
+    var m = String(x.email).toLowerCase();
     return voulus ? !!voulus[m] : Epi.manquants(parMail[m] || {}).length > 0;
   });
   if (!cibles.length) return { envoyes: 0, sans_adresse: 0, restant: MailApp.getRemainingDailyQuota() };
@@ -239,21 +184,15 @@ function epiEnvoyerLien_(req) {
   var par = Annuaire.nomAffichable(u.nom, u.email), esc = function (t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); };
   cibles.forEach(function (x) {
     var a = Annuaire.analyserEmail(x.email_contact || x.email); if (!a.valide) { sans += 1; return; }
-    var l0 = parMail[String(x.email).toLowerCase()] || {}, deux = ecartSeul ? esc((l0.ref1_eu || '') + '-' + (l0.ref1_lettre || '')) + '</b> (liste du service) et <b>' + esc((l0.ref2_eu || '') + '-' + (l0.ref2_lettre || '')) + '</b> (mesure Parka)' : '';
-    var html = ecartSeul ? '<div style="font-family:Arial,sans-serif;font-size:14px;color:#222;max-width:600px"><p>Bonjour ' + esc(Annuaire.nomAffichable(x.nom, x.email)) + ',</p>' +
-      '<p>Pour la <b>dotation en équipements de protection individuelle (EPI)</b> et en vestes en cuir, deux tailles différentes ont été relevées pour vous : <b>' + deux + '.</p>' +
-      '<p>Merci d\'ouvrir la page et de <b>choisir celle qui vous va</b> (vous pouvez aussi corriger les autres tailles).</p>' +
-      '<p style="margin:18px 0"><a href="' + esc(lien) + '" style="background:#E85D04;color:#fff;padding:11px 18px;border-radius:8px;text-decoration:none;font-weight:bold">Choisir ma taille</a></p>' +
-      '<p>Connectez-vous avec votre compte du portail (« Première connexion ou mot de passe oublié ? » si besoin).</p>' +
-      '<p style="color:#666;font-size:12px">Message envoyé par ' + esc(par) + ' — Division Infrastructure RNS.</p></div>' :
+    var html =
       '<div style="font-family:Arial,sans-serif;font-size:14px;color:#222;max-width:600px"><p>Bonjour ' + esc(Annuaire.nomAffichable(x.nom, x.email)) + ',</p>' +
       '<p>Pour la <b>dotation en équipements de protection individuelle (EPI)</b> et en vestes en cuir, merci de renseigner vos tailles : haut (T-shirt, veste, combinaison), pantalon, pointure et, si vous la souhaitez, veste en cuir.</p>' +
       '<p style="margin:18px 0"><a href="' + esc(lien) + '" style="background:#E85D04;color:#fff;padding:11px 18px;border-radius:8px;text-decoration:none;font-weight:bold">Renseigner mes tailles</a></p>' +
       '<p>Connectez-vous avec votre compte du portail (« Première connexion ou mot de passe oublié ? » si besoin). Vous pouvez modifier vos tailles plus tard, depuis « Mon profil » ou la même page.</p>' +
       '<p style="color:#666;font-size:12px">Message envoyé par ' + esc(par) + ' — Division Infrastructure RNS.</p></div>';
-    MailApp.sendEmail({ to: a.propre, subject: ecartSeul ? 'Dotation EPI : choisissez votre taille' : 'Dotation EPI : renseignez vos tailles', htmlBody: html, replyTo: u.email, name: 'Division Infrastructure RNS' }); envoyes += 1;
+    MailApp.sendEmail({ to: a.propre, subject: 'Dotation EPI : renseignez vos tailles', htmlBody: html, replyTo: u.email, name: 'Division Infrastructure RNS' }); envoyes += 1;
   });
-  Store.journal('epi_lien', u.email, (ecartSeul ? '[écarts' + (service ? ' · ' + service : '') + '] ' : '') + envoyes + ' e-mail(s) envoyé(s), ' + sans + ' sans adresse valide');
+  Store.journal('epi_lien', u.email, (service ? '[' + service + '] ' : '') + envoyes + ' e-mail(s) envoyé(s), ' + sans + ' sans adresse valide');
   return { envoyes: envoyes, sans_adresse: sans, restant: MailApp.getRemainingDailyQuota() };
 }
 /** Nombre de tailles manquantes de l'utilisateur (rappel sur l'accueil), 0 si le rappel est coupé dans Paramètres ou sans droit. */
