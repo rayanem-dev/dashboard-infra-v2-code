@@ -53,3 +53,12 @@ test('liste finale : haut = lettre, pantalon = même taille en chiffre, pointure
   const bad = Epi.preparerListe([{ matricule: '58622D', nom: 'X', pointure: 70, eu: 99, lettre: 'ZZ', parka: 'Q' }], us);
   assert.equal(bad.associes[0].champs.haut, ''); assert.equal(bad.associes[0].champs.chaussures, ''); assert.equal(bad.anomalies[0].anomalies.length, 4);
 });
+
+test('liste finale lue depuis un classeur : en-têtes repérés, lignes vides ignorées, colonnes manquantes signalées', () => {
+  const rows = [['Genre', 'Mle', 'NOM', 'PRENOM', 'DIVISION', 'SERVICE', 'OBSERVATION', 'Model de Distribution', 'Pointure Chaussure', 'T-shirt · veste · combinaison (haut) Taille en chiffre EU', 'T-shirt · veste · combinaison (haut) taille en lettre USA', 'taille Parka'],
+    ['H', '58622D', 'ARIGUE', 'IMAD', 'INFRA', 'ELCROMEC', '', 'ADMIN', '41', '42', 'L', 'XL'], ['', '', '', '', '', '', '', '', '', '', '', '']];
+  const r = Epi.tableVersLignes(rows); assert.equal(r.lignes.length, 1);
+  assert.deepEqual([r.lignes[0].matricule, r.lignes[0].nom, r.lignes[0].pointure, r.lignes[0].eu, r.lignes[0].lettre, r.lignes[0].parka], ['58622D', 'ARIGUE IMAD', '41', '42', 'L', 'XL']);
+  assert.match(Epi.tableVersLignes([['Nom']]).erreur, /Mle/);
+  assert.match(Epi.tableVersLignes([['Mle', 'Nom']]).erreur, /chiffre EU/);
+});

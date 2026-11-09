@@ -63,6 +63,17 @@ var Epi = (function () {
   var REFS = ['genre', 'modele', 'div_ref', 'service_ref', 'obs_ref', 'ref1_eu'];
   /** Anciennes colonnes vidées à chaque remplacement : plus de deuxième référence, de choix, de jambe ni de gants. */
   var ANCIENNES = ['jambe', 'gants', 'bonnet', 'tete', 'remarque', 'ref1_lettre', 'ref1_parka', 'ref2_eu', 'ref2_lettre', 'ref2_parka', 'choix'];
+  /** Tableau lu dans un classeur (première ligne = en-têtes) → lignes { matricule, nom, genre, division, service, modele, observation, pointure, eu, lettre, parka } ; erreur si les colonnes manquent. */
+  function tableVersLignes(rows) {
+    var n = function (v) { return t(v).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }, h = ((rows && rows[0]) || []).map(n);
+    var col = function (re, k) { var i = -1, c = 0; h.forEach(function (v, j) { if (re.test(v)) { if (c === (k || 0) && i < 0) i = j; c += 1; } }); return i; };
+    var c = { gen: col(/^genre/), mle: col(/^mle|matricule/), nom: col(/^nom/), pre: col(/^prenom/), div: col(/^division/), ser: col(/^service/), obs: col(/^observ/), mod: col(/^model/), poi: col(/pointure/), eu: col(/chiffre eu/, 0), lt: col(/lettre/, 0), pk: col(/parka/, 0) };
+    if (c.mle < 0) return { erreur: 'Colonne « Mle » (matricule) introuvable.' };
+    if (c.eu < 0 || c.lt < 0) return { erreur: 'Colonnes « taille en chiffre EU » et « taille en lettre USA » introuvables.' };
+    var g = function (r, k) { return k < 0 ? '' : r[k]; };
+    var lignes = rows.slice(1).filter(function (r) { return t(g(r, c.mle)); }).map(function (r) { return { matricule: t(r[c.mle]), nom: (t(g(r, c.nom)) + ' ' + t(g(r, c.pre))).trim(), genre: g(r, c.gen), division: g(r, c.div), service: g(r, c.ser), observation: g(r, c.obs), modele: g(r, c.mod), pointure: g(r, c.poi), eu: g(r, c.eu), lettre: g(r, c.lt), parka: g(r, c.pk) }; });
+    return { lignes: lignes };
+  }
   /**
    * Lignes de la liste finale { matricule, nom, genre, division, service, modele, observation, pointure, eu, lettre, parka } → un dossier par agent :
    *  haut (T-shirt · veste · combinaison) = la lettre ; pantalon = la même taille en chiffre (EU) ; chaussures = la pointure ; veste en cuir / parka = la taille UK de la lettre « parka ».
@@ -91,11 +102,13 @@ var Epi = (function () {
     });
     return res;
   }
-  return { valider: valider, manquants: manquants, recap: recap, portee: portee, ukDe: ukDe, lettreDe: lettreDe, TABLE: TABLE, HAUTS: HAUTS, ARTICLES: ARTICLES, ukArrondi: ukArrondi, lettreRef: lettreRef, preparerListe: preparerListe, REFS: REFS, ANCIENNES: ANCIENNES };
+  return { valider: valider, manquants: manquants, recap: recap, portee: portee, ukDe: ukDe, lettreDe: lettreDe, TABLE: TABLE, HAUTS: HAUTS, ARTICLES: ARTICLES, ukArrondi: ukArrondi, lettreRef: lettreRef, preparerListe: preparerListe, tableVersLignes: tableVersLignes, REFS: REFS, ANCIENNES: ANCIENNES };
 })();
 if (typeof module !== 'undefined') module.exports = Epi;
 
 // ---------- serveur ----------
+/** Classeur de la liste finale (Drive : Logistique › « Dotation EPI — liste finale »), remplaçable par la propriété de script EPI_LISTE_ID. */
+var EPI_LISTE_ID_DEFAUT_ = '1C1-FxQE_OS0o-9dAHhW7Mn7VYH9eh0zLqvMHHmaebR8';
 var EPI_CHAMPS_ = ['haut', 'pantalon', 'chaussures', 'bonnet', 'tete', 'veste_cuir', 'remarque'].concat(Epi.REFS);
 function epiPrets_() {
   var props = PropertiesService.getScriptProperties();
@@ -150,7 +163,12 @@ function epiListe_(req) {
 function epiRemplacerBase_(req) {
   var u = Auth.userFromToken(req.token), niv = epiNiveau_(u); epiPrets_();
   if (niv < 3) throw Object.assign(new Error('Droits insuffisants'), { code: 'DROITS' });
-  var rap = Epi.preparerListe((req.lignes || []).slice(0, 2000), Store.table('Utilisateurs')), avant = Store.table('TaillesEPI').filter(function (r) { return String(r.email || ''); });
+  var lignes = req.lignes || [];
+  if (req.source === 'drive') {   // la liste finale déposée dans le Drive : lue ici, sans fichier à choisir
+    var sh; try { sh = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('EPI_LISTE_ID') || EPI_LISTE_ID_DEFAUT_).getSheets()[0]; } catch (e) { throw new Error('Liste finale illisible dans le Drive : ' + e.message); }
+    var lu = Epi.tableVersLignes(sh.getDataRange().getDisplayValues()); if (lu.erreur) throw new Error(lu.erreur); lignes = lu.lignes;
+  }
+  var rap = Epi.preparerListe(lignes.slice(0, 2000), Store.table('Utilisateurs')), avant = Store.table('TaillesEPI').filter(function (r) { return String(r.email || ''); });
   if (!rap.associes.length) throw new Error('Aucun agent de la liste ne correspond à un compte du portail : rien n\'est modifié.');
   if (req.apercu === true) return { apercu: true, agents: rap.associes.length, supprimes: avant.length, inconnus: rap.inconnus, anomalies: rap.anomalies };
   try { Store.journal('epi_base_avant', u.email, JSON.stringify(avant).slice(0, 45000)); } catch (e) { /* sauvegarde du journal : au mieux */ }   // l'ancienne base reste lisible dans le journal
