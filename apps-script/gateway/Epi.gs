@@ -1,5 +1,5 @@
 /**
- * Dotation EPI et vestes en cuir : les tailles de chaque agent (haut, pantalon, chaussures, gants, tour de tête si bonnet, veste en cuir).
+ * Dotation EPI et vestes en cuir : les tailles de chaque agent (haut, pantalon, pointure, veste en cuir).
  * Module « epi » : 1 = renseigner ses propres tailles · 2 = voir et renseigner celles des agents de son service, avec le récapitulatif à commander · 3 = toute la division, import de l'ancienne liste « Veste en cuir ».
  * Onglet « TaillesEPI » (email, haut, pantalon, jambe, chaussures, gants, bonnet, tete, veste_cuir, remarque, maj_le, maj_par). Une valeur déjà saisie n'est jamais écrasée par un import.
  */
@@ -8,7 +8,7 @@ var Epi = (function () {
   /** Table de correspondance des vestes : taille UK → { lettre, poitrine (cm) }. */
   var TABLE = [{ lettre: 'XS', poitrine: '85–90', uk: 36 }, { lettre: 'S', poitrine: '90–96', uk: 38 }, { lettre: 'M', poitrine: '96–102', uk: 40 }, { lettre: 'L', poitrine: '102–108', uk: 42 },
     { lettre: 'XL', poitrine: '108–114', uk: 44 }, { lettre: 'XXL', poitrine: '114–120', uk: 46 }, { lettre: '3XL', poitrine: '120–126', uk: 48 }];
-  var ARTICLES = [['haut', 'T-shirt, veste, combinaison (haut)'], ['pantalon', 'Pantalon'], ['chaussures', 'Chaussures de sécurité'], ['tete', 'Bonnet / sous-casque'], ['veste_cuir', 'Veste en cuir (UK)']];
+  var ARTICLES = [['haut', 'T-shirt, veste, combinaison (haut)'], ['pantalon', 'Pantalon'], ['chaussures', 'Chaussures de sécurité'], ['veste_cuir', 'Veste en cuir (UK)']];
 
   function t(x) { return String(x == null ? '' : x).replace(/\s+/g, ' ').trim(); }
   function entier(x) { var s = t(x); return /^\d+$/.test(s) ? Number(s) : NaN; }
@@ -18,12 +18,8 @@ var Epi = (function () {
     if (req.haut !== undefined) { v = t(req.haut).toUpperCase().replace(/^XXXL$/, '3XL'); if (v && HAUTS.indexOf(v) < 0 && !(entier(v) >= 34 && entier(v) <= 64)) return { erreur: 'Taille du haut : XS, S, M, L, XL, XXL, 3XL, 4XL ou une taille numérique (34 à 64).' }; c.haut = v; }
     if (req.pantalon !== undefined) { v = t(req.pantalon); if (v && !(entier(v) >= 34 && entier(v) <= 140)) return { erreur: 'Pantalon : une taille numérique (34 à 66) ou un tour de taille en cm (60 à 140).' }; c.pantalon = v; }
     if (req.chaussures !== undefined) { v = t(req.chaussures); if (v && !(entier(v) >= 30 && entier(v) <= 52)) return { erreur: 'Pointure : un nombre entre 30 et 52.' }; c.chaussures = v; }
-    if (req.bonnet !== undefined) c.bonnet = (req.bonnet === true || req.bonnet === '1' || req.bonnet === 1 || req.bonnet === 'oui') ? '1' : '';
-    if (req.tete !== undefined) { v = t(req.tete); if (v && !(entier(v) >= 50 && entier(v) <= 66)) return { erreur: 'Tour de tête : en cm, entre 50 et 66.' }; c.tete = v; }
     if (req.veste_cuir !== undefined) { v = t(req.veste_cuir); if (v && !TABLE.some(function (x) { return String(x.uk) === v; })) return { erreur: 'Veste en cuir : une taille UK de 36 à 48 (36, 38, 40, 42, 44, 46 ou 48).' }; c.veste_cuir = v; }
     if (req.remarque !== undefined) { v = t(req.remarque); if (v.length > 200) return { erreur: 'Remarque : 200 caractères au plus.' }; c.remarque = v; }
-    if (c.bonnet === '' && req.tete === undefined) c.tete = '';   // plus de bonnet demandé : pas de tour de tête
-    if (c.tete && req.bonnet !== undefined && c.bonnet !== '1') return { erreur: 'Le tour de tête ne se renseigne que pour un bonnet ou un sous-casque (le casque de sécurité est réglable).' };
     return { champs: c };
   }
   /** Taille UK correspondant à une lettre (et inversement) : aide à remplir la veste en cuir. */
@@ -33,17 +29,15 @@ var Epi = (function () {
   function manquants(l) {
     var m = []; l = l || {};
     if (!t(l.haut)) m.push('haut'); if (!t(l.pantalon)) m.push('pantalon'); if (!t(l.chaussures)) m.push('chaussures');
-    if (String(l.bonnet) === '1' && !t(l.tete)) m.push('tête');
     return m;
   }
   /** Récapitulatif à commander : pour chaque article, le nombre de pièces par taille. lignes = tailles des agents. */
   function recap(lignes) {
     var out = {}, complets = 0;
-    ['haut', 'pantalon', 'chaussures', 'tete', 'veste_cuir'].forEach(function (a) { out[a] = {}; });
+    ['haut', 'pantalon', 'chaussures', 'veste_cuir'].forEach(function (a) { out[a] = {}; });
     (lignes || []).forEach(function (l) {
       if (!manquants(l).length) complets += 1;
       ['haut', 'pantalon', 'chaussures', 'veste_cuir'].forEach(function (a) { var v = t(l[a]); if (v) out[a][v] = (out[a][v] || 0) + 1; });
-      if (String(l.bonnet) === '1' && t(l.tete)) out.tete[t(l.tete)] = (out.tete[t(l.tete)] || 0) + 1;
     });
     return { articles: out, agents: (lignes || []).length, complets: complets, incomplets: (lignes || []).length - complets };
   }
@@ -109,7 +103,7 @@ if (typeof module !== 'undefined') module.exports = Epi;
 // ---------- serveur ----------
 /** Classeur de la liste finale (Drive : Logistique › « Dotation EPI — liste finale »), remplaçable par la propriété de script EPI_LISTE_ID. */
 var EPI_LISTE_ID_DEFAUT_ = '1C1-FxQE_OS0o-9dAHhW7Mn7VYH9eh0zLqvMHHmaebR8';
-var EPI_CHAMPS_ = ['haut', 'pantalon', 'chaussures', 'bonnet', 'tete', 'veste_cuir', 'remarque'].concat(Epi.REFS);
+var EPI_CHAMPS_ = ['haut', 'pantalon', 'chaussures', 'veste_cuir', 'remarque'].concat(Epi.REFS);
 function epiPrets_() {
   var props = PropertiesService.getScriptProperties();
   if (props.getProperty('EPI_PRET2') === '1') { epiImportAuto_(); return; }
@@ -214,11 +208,13 @@ function epiEnvoyerLien_(req) {
   if (niv < 2) throw Object.assign(new Error('Droits insuffisants'), { code: 'DROITS' });
   var parMail = {}; Store.table('TaillesEPI').forEach(function (r) { parMail[String(r.email).toLowerCase()] = r; });
   var voulus = null; if (req.emails && req.emails.length) { voulus = {}; req.emails.forEach(function (e) { voulus[String(e).toLowerCase()] = 1; }); }
-  var service = String(req.service || '').replace(/\s+/g, ' ').trim().toLowerCase();
+  var service = String(req.service || '').replace(/\s+/g, ' ').trim().toLowerCase(), maj = req.mode === 'maj', organisme = String(req.organisme || '').replace(/\s+/g, ' ').trim().toUpperCase();
   var cibles = Store.table('Utilisateurs').filter(function (x) {
     if (!x.email || String(x.actif) === '0' || Droits.roleCanon(x.role) === 'guest' || Droits.roleCanon(x.role) === 'prestataire' || !Epi.portee(niv, u, x)) return false;
     if (service && String(x.service || '').replace(/\s+/g, ' ').trim().toLowerCase() !== service) return false;
+    if (organisme && (String(x.dependance || '').replace(/\s+/g, ' ').trim().toUpperCase() || 'SONATRACH') !== organisme) return false;
     var m = String(x.email).toLowerCase();
+    if (maj) return true;   // relance de mise à jour : tout l'organisme (ou la structure), même les dossiers complets
     return voulus ? !!voulus[m] : Epi.manquants(parMail[m] || {}).length > 0;
   });
   if (!cibles.length) return { envoyes: 0, sans_adresse: 0, restant: MailApp.getRemainingDailyQuota() };
@@ -227,15 +223,22 @@ function epiEnvoyerLien_(req) {
   var par = Annuaire.nomAffichable(u.nom, u.email), esc = function (t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); };
   cibles.forEach(function (x) {
     var a = Annuaire.analyserEmail(x.email_contact || x.email); if (!a.valide) { sans += 1; return; }
-    var html =
+    var l0 = parMail[String(x.email).toLowerCase()] || {}, actuelles = [l0.haut ? 'T-shirt · veste · combinaison : <b>' + esc(l0.haut) + '</b>' : '', l0.pantalon ? 'pantalon : <b>' + esc(l0.pantalon) + '</b>' : '', l0.chaussures ? 'pointure : <b>' + esc(l0.chaussures) + '</b>' : '', l0.veste_cuir ? 'veste en cuir / parka : <b>UK ' + esc(l0.veste_cuir) + ' · ' + esc(Epi.lettreDe(l0.veste_cuir) || '') + '</b>' : ''].filter(Boolean).join(' · ');
+    var html = maj ?
+      '<div style="font-family:Arial,sans-serif;font-size:14px;color:#222;max-width:600px"><p>Bonjour ' + esc(Annuaire.nomAffichable(x.nom, x.email)) + ',</p>' +
+      '<p>Pour la <b>dotation en équipements de protection individuelle (EPI)</b> et en vestes en cuir, nous mettons à jour les tailles.</p>' +
+      '<p>' + (actuelles ? 'Vos tailles actuellement enregistrées : ' + actuelles + '.' : 'Aucune taille n\'est encore enregistrée pour vous.') + ' Merci de les <b>vérifier et de les corriger si besoin</b>.</p>' +
+      '<p style="margin:18px 0"><a href="' + esc(lien) + '" style="background:#E85D04;color:#fff;padding:11px 18px;border-radius:8px;text-decoration:none;font-weight:bold">Vérifier mes tailles</a></p>' +
+      '<p>Connectez-vous avec votre compte du portail (« Première connexion ou mot de passe oublié ? » si besoin).</p>' +
+      '<p style="color:#666;font-size:12px">Message envoyé par ' + esc(par) + ' — Division Infrastructure RNS.</p></div>' :
       '<div style="font-family:Arial,sans-serif;font-size:14px;color:#222;max-width:600px"><p>Bonjour ' + esc(Annuaire.nomAffichable(x.nom, x.email)) + ',</p>' +
       '<p>Pour la <b>dotation en équipements de protection individuelle (EPI)</b> et en vestes en cuir, merci de renseigner vos tailles : haut (T-shirt, veste, combinaison), pantalon, pointure et, si vous la souhaitez, veste en cuir.</p>' +
       '<p style="margin:18px 0"><a href="' + esc(lien) + '" style="background:#E85D04;color:#fff;padding:11px 18px;border-radius:8px;text-decoration:none;font-weight:bold">Renseigner mes tailles</a></p>' +
       '<p>Connectez-vous avec votre compte du portail (« Première connexion ou mot de passe oublié ? » si besoin). Vous pouvez modifier vos tailles plus tard, depuis « Mon profil » ou la même page.</p>' +
       '<p style="color:#666;font-size:12px">Message envoyé par ' + esc(par) + ' — Division Infrastructure RNS.</p></div>';
-    MailApp.sendEmail({ to: a.propre, subject: 'Dotation EPI : renseignez vos tailles', htmlBody: html, replyTo: u.email, name: 'Division Infrastructure RNS' }); envoyes += 1;
+    MailApp.sendEmail({ to: a.propre, subject: maj ? 'Dotation EPI : vérifiez vos tailles' : 'Dotation EPI : renseignez vos tailles', htmlBody: html, replyTo: u.email, name: 'Division Infrastructure RNS' }); envoyes += 1;
   });
-  Store.journal('epi_lien', u.email, (service ? '[' + service + '] ' : '') + envoyes + ' e-mail(s) envoyé(s), ' + sans + ' sans adresse valide');
+  Store.journal('epi_lien', u.email, (maj ? '[mise à jour' + (organisme ? ' · ' + organisme : '') + '] ' : '') + (service ? '[' + service + '] ' : '') + envoyes + ' e-mail(s) envoyé(s), ' + sans + ' sans adresse valide');
   return { envoyes: envoyes, sans_adresse: sans, restant: MailApp.getRemainingDailyQuota() };
 }
 /** Nombre de tailles manquantes de l'utilisateur (rappel sur l'accueil), 0 si le rappel est coupé dans Paramètres ou sans droit. */

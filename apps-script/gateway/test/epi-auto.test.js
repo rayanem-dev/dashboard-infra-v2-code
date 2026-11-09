@@ -26,3 +26,17 @@ test('liste illisible : le module continue, l\'échec est tracé et limité à 3
 test('verrou pris par un autre traitement : rien n\'est fait et rien ne casse', () => {
   const m = monde(); m.etat.verrou = false; m.ctx.prets(); assert.equal(m.ecrit.length, 0); assert.ok(!m.props.EPI_LISTE_AUTO);
 });
+
+test('relance de mise à jour par organisme : tout l\'organisme choisi (dossiers complets compris), jamais les prestataires, avec les tailles actuelles', () => {
+  const m = monde(); const envoyes = [];
+  m.ctx.MailApp = { getRemainingDailyQuota: () => 50, sendEmail: o => envoyes.push(o) };
+  m.ctx.parametre_ = () => 'https://site/'; m.ctx.Annuaire.analyserEmail = e => ({ valide: true, propre: e });
+  m.ctx.Droits.roleCanon = r => r; m.ctx.Epi_portee = null;
+  const users = [{ email: 'a@x', nom: 'A', dependance: 'ACOSCO', role: 'agent', actif: 1 }, { email: 'b@x', nom: 'B', dependance: 'ACOSCO', role: 'agent', actif: 1 }, { email: 'c@x', nom: 'C', dependance: '', role: 'agent', actif: 1 }, { email: 'd@x', nom: 'D', dependance: 'ACOSCO', role: 'prestataire', actif: 1 }];
+  m.ctx.Store.table = n => n === 'Utilisateurs' ? users : [{ email: 'a@x', haut: 'XL', pantalon: '46', chaussures: '41', veste_cuir: '44' }];
+  vm.runInContext('this.relance = epiEnvoyerLien_;', m.ctx);
+  const r = m.ctx.relance({ token: 't', mode: 'maj', organisme: 'ACOSCO' });
+  assert.equal(r.envoyes, 2); assert.deepEqual(envoyes.map(e => e.to).sort(), ['a@x', 'b@x']);
+  assert.match(envoyes.find(e => e.to === 'a@x').htmlBody, /<b>XL<\/b>/); assert.match(envoyes.find(e => e.to === 'a@x').htmlBody, /UK 44 · XL/); assert.match(envoyes[0].subject, /vérifiez vos tailles/);
+  assert.match(envoyes.find(e => e.to === 'b@x').htmlBody, /Aucune taille/);
+});

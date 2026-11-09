@@ -12,24 +12,17 @@ test('tailles refusées avec un message clair', () => {
   assert.match(Epi.valider({ haut: 'XXXXL' }).erreur, /Taille du haut/); assert.match(Epi.valider({ pantalon: 'abc' }).erreur, /Pantalon/); assert.match(Epi.valider({ chaussures: '70' }).erreur, /Pointure/);
   assert.match(Epi.valider({ veste_cuir: '41' }).erreur, /36 à 48/);
 });
-test('tour de tête : seulement avec un bonnet ou un sous-casque', () => {
-  assert.deepEqual(Epi.valider({ bonnet: '1', tete: '58' }).champs, { bonnet: '1', tete: '58' });
-  assert.match(Epi.valider({ bonnet: '', tete: '58' }).erreur, /bonnet|sous-casque/);
-  assert.equal(Epi.valider({ bonnet: '' }).champs.tete, '');                      // plus de bonnet : le tour de tête est effacé
-  assert.match(Epi.valider({ bonnet: '1', tete: '20' }).erreur, /Tour de tête/);
-});
-test('dossier complet : haut, pantalon, pointure ; la tête seulement si bonnet ; la veste en cuir est facultative', () => {
+test('dossier complet : haut, pantalon, pointure ; la veste en cuir est facultative', () => {
   assert.deepEqual(Epi.manquants({}), ['haut', 'pantalon', 'chaussures']);
   assert.deepEqual(Epi.manquants({ haut: 'M', pantalon: '42', chaussures: '43' }), []);
-  assert.deepEqual(Epi.manquants({ haut: 'M', pantalon: '42', chaussures: '43', bonnet: '1' }), ['tête']);
 });
 test('table de correspondance : lettre ↔ taille UK', () => {
   assert.equal(Epi.ukDe('m'), 40); assert.equal(Epi.ukDe('3XL'), 48); assert.equal(Epi.ukDe('4XL'), null); assert.equal(Epi.lettreDe(44), 'XL'); assert.equal(Epi.lettreDe('35'), null);
 });
 test('récapitulatif à commander : pièces par article et par taille', () => {
-  const l = [{ haut: 'L', pantalon: '44', chaussures: '43', gants: 'M', veste_cuir: '42' }, { haut: 'L', pantalon: '46', chaussures: '43', gants: 'L', bonnet: '1', tete: '57' }, { haut: 'M' }];
+  const l = [{ haut: 'L', pantalon: '44', chaussures: '43', veste_cuir: '42' }, { haut: 'L', pantalon: '46', chaussures: '43' }, { haut: 'M' }];
   const r = Epi.recap(l);
-  assert.deepEqual(r.articles.haut, { L: 2, M: 1 }); assert.deepEqual(r.articles.chaussures, { 43: 2 }); assert.deepEqual(r.articles.tete, { 57: 1 }); assert.deepEqual(r.articles.veste_cuir, { 42: 1 });
+  assert.deepEqual(r.articles.haut, { L: 2, M: 1 }); assert.deepEqual(r.articles.chaussures, { 43: 2 }); assert.deepEqual(r.articles.veste_cuir, { 42: 1 });
   assert.equal(r.agents, 3); assert.equal(r.complets, 2); assert.equal(r.incomplets, 1);
 });
 test('portée : soi-même ; niveau 2 = son service ; niveau 3 = tout le monde', () => {
