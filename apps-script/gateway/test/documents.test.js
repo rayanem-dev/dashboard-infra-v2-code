@@ -14,7 +14,7 @@ test('chaque modèle se génère, vide ou prérempli, sans « undefined »', () 
   D.modeles.forEach(m => {
     [{}, D.valeursInitiales(m, user, '2026-10-19')].forEach(v => {
       const h = D.rendre(m, v);
-      assert.ok(/class="doc( odm)?"/.test(h) && (h.includes('logo-sonatrach') || (m.entete === 'odm' && h.includes('odm-logo'))), m.id);   // l'ordre de mission a sa propre mise en page (logo grand format)
+      assert.ok(/class="doc( odm| bord)?"/.test(h) && (h.includes('logo-sonatrach') || (m.entete === 'odm' && h.includes('odm-logo')) || (m.entete === 'bord' && h.includes('odm-logo'))), m.id);   // l'ordre de mission a sa propre mise en page (logo grand format)
       assert.ok(!/undefined|\[object|NaN/.test(h), m.id + ' : ' + (h.match(/.{20}(undefined|\[object|NaN).{20}/) || [''])[0]);
     });
   });
@@ -60,4 +60,13 @@ test('décharge de matériel et feuille de présence : présents, rendus fidèle
   assert.ok(/Je soussigné\(e\) MEZROUA ABDELJALIL/.test(t) && /Marque : Leica/.test(t) && /État : En marche/.test(t) && /Décharge valable du 06\/11\/2026 au 18\/11\/2026/.test(t) && /Visa du cédant/.test(t) && /Visa du preneur/.test(t));
   const f = D.rendre(fp, Object.assign(D.valeursInitiales(fp, {}, '2026-11-06'), { personnes: [{ nom: 'A B', fonction: 'Chef' }] }));
   assert.ok(/Feuille de présence/.test(f) && /NOM &amp; PRÉNOM/.test(f) && (f.match(/<tr style="height:9mm">/g) || []).length === 20);
+});
+
+test('bordereau d\'envoi : champs du gabarit PDF, case cochée, 4 lignes au minimum', () => {
+  const m = D.trouver('bordereau'), h = D.rendre(m, { date: '2026-08-08', numero: '12', em_nom: 'X <b>', dest_nom: 'Division HSE', objet: 'Etude', lignes: [{ des: 'Un flash disk', nbr: '01', act: 'Pour avis / Visa' }] });
+  assert.ok(h.includes('N° 12 / 2026'));
+  assert.ok(h.includes('ÉMETTEUR') && h.includes('DESTINATAIRE') && h.includes("Objet de l'envoi"));
+  assert.ok(h.includes('☒ Pour avis / Visa') && h.includes('☐ Pour attribution') && h.includes('X &lt;b&gt;'));
+  assert.strictEqual((h.match(/<td class="c">0[1-4]<\/td>/g) || []).length, 5);   // 4 numéros + le nombre « 01 » saisi
+  assert.ok(h.includes('Prière nous retourner le deuxième exemplaire'));
 });
