@@ -66,7 +66,7 @@ test('bordereau d\'envoi : champs du gabarit PDF, case cochée, 4 lignes au mini
   const m = D.trouver('bordereau'), h = D.rendre(m, { date: '2026-08-08', numero: '12', em_nom: 'X <b>', dest_nom: 'Division HSE', objet: 'Etude', lignes: [{ des: 'Un flash disk', nbr: '01', act: 'Pour avis / Visa' }] });
   assert.ok(h.includes('N° 12 / 2026'));
   assert.ok(h.includes('ÉMETTEUR') && h.includes('DESTINATAIRE') && h.includes("Objet de l'envoi"));
-  assert.ok(h.includes('☒ Pour avis / Visa') && h.includes('☐ Pour attribution') && h.includes('X &lt;b&gt;'));
+  assert.ok(h.includes('☒ Pour avis / Visa') && !h.includes('☐ Pour attribution') && h.includes('X &lt;b&gt;'));
   assert.strictEqual((h.match(/<td class="c">0[1-4]<\/td>/g) || []).length, 5);   // 4 numéros + le nombre « 01 » saisi
   assert.ok(h.includes('Prière nous retourner le deuxième exemplaire'));
 });
