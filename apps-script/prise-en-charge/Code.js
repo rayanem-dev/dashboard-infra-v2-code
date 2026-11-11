@@ -3,7 +3,8 @@
  ******************************/
 const SUIVI_CPM_ID = "1gCOLKACGOTgzSs7pY_qYESD27du0O3Q6OmrHiqjrJ2I";
 const SUIVI_CPM_TAB = "suivi";
-const TEMPLATE_PEC_ID = "1V9e3k4eCCSzRPosjtTrAewCQrErDf2xDX1L0V9979xQ";
+// Modèle « Demande de Prise en Charge » de la Division Moyens Généraux (nouveau format du 11/11/2026) : copie Google Docs du fichier « Modele de Prise en charge.docx »
+const TEMPLATE_PEC_ID = "1w9eZ7_WPrf3wj4nUR_mifBbCtvjEh40fvC4qOGz6pM8";
 
 // Modèles pour les autorisations d'accès
 const AUTORISATION_ID = "1U0Xg-_QenJJtCHhJC5O-IyzXU683XMzqtLyykPkAQG4";
@@ -509,7 +510,7 @@ function soumettreFormulairePEC(formData) {
       const fonctions = [];
       g.personnes.forEach(p => { const f = (p.fonction || "").toString().trim(); if (p.nom && f && fonctions.indexOf(f) === -1) fonctions.push(f); });
       const suffixe = groupesPEC.length > 1 ? "_" + safeName(g.base) + (g.parties > 1 ? "_" + g.partie : "") : "";
-      const resultatPEC = genererPEC(ss, true, { observation: formData.fonctionObservation ? fonctions.join(" / ") : "", suffixe: suffixe, renouvellement: !!formData.renouvellement });
+      const resultatPEC = genererPEC(ss, true, { observation: formData.fonctionObservation ? fonctions.join(" / ") : "", fonctions: g.personnes.filter(p => p.nom).map(p => (p.fonction || "").toString().trim()), suffixe: suffixe, renouvellement: !!formData.renouvellement });
       const etiquette = groupesPEC.length > 1 ? " — " + g.base + (g.parties > 1 ? " (" + g.partie + "/" + g.parties + ")" : "") : "";
       if (resultatPEC && resultatPEC.url) liens.push({ nom: "Prise en charge" + etiquette + " (PDF)", url: resultatPEC.url });
     });
@@ -764,6 +765,15 @@ function extraireDonneesPEC(doc) {
   return { personnes, dateDetectee: pecLireDate_(fullText), contrat: pecLireContrat_(fullText), texte: fullText };
 }
 
+/** Pur : cases du modèle MG. Il n'offre que « Prise en charge complète » et « Uniquement Restauration » : l'hébergement (avec ou sans restauration) coche la première, la restauration seule la seconde. */
+function pecChoixCases_(hebergement, restauration) {
+  return { complete: !!hebergement, restauration: !hebergement && !!restauration };
+}
+/** Pur : vrai si l'entreprise est SONATRACH / SH (colonne « SH » du modèle) et non un sous-traitant. */
+function pecEstSh_(entreprise) {
+  const t = String(entreprise || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  return t === "sh" || t.indexOf("sonatrach") !== -1;
+}
 /******************************
  *  GÉNÉRATION DE LA PRISE EN CHARGE
  ******************************/
@@ -836,153 +846,64 @@ function genererPEC(ss, silencieux, options) {
   const doc = DocumentApp.openById(copie.getId());
   const body = doc.getBody();
 
-  // Forcer la page en paysage (largeur > hauteur), quelle que soit
-  // l'orientation d'origine du modèle — on garde le même format physique
-  // (A4, Letter...), on inverse juste largeur/hauteur si besoin.
+  // Page en paysage (le modèle l'est déjà ; on garde le format physique et on inverse largeur / hauteur si besoin)
   if (body.getPageHeight() > body.getPageWidth()) {
     const largeur = body.getPageWidth();
-    const hauteur = body.getPageHeight();
-    body.setPageWidth(hauteur);
+    body.setPageWidth(body.getPageHeight());
     body.setPageHeight(largeur);
   }
 
-  body.replaceText("{{today}}", jour);
-  body.replaceText("{{Date d’arriver}}", dateArrivee);
-  body.replaceText("{{Date de départ}}", dateDepart);
-  body.replaceText("{{CheckHebergement}}", hebergement ? "☒" : "☐");
-  body.replaceText("{{CheckRestauration}}", restauration ? "☒" : "☐");
-  body.replaceText("{{Nombre}}", personnes.length.toString());
-  body.replaceText("{{Entreprise}}", entreprise);
-  body.replaceText("{{Numero de contrat}}", numContrat);
-  body.replaceText("{{IntituleContrat}}", intituleContrat || "");
-  body.replaceText("{{CodeImputation}}", codeEmputation);
-  body.replaceText("{{Base de vie}}", base);
-  // « Remplacement » et/ou « Renouvellement » cochés : le ou les mots s'affichent à la même place dans la prise en charge
-  body.replaceText("{{Remplacement}}", [estRemplacement ? "Remplacement" : "", options && options.renouvellement ? "Renouvellement" : ""].filter(Boolean).join(" / "));
-  body.replaceText("{{Numero de chambre}}", numeroChambre || "");
+  // « Rhourde Nouss, le : » + date du jour (la mise en forme du modèle est conservée)
+  body.replaceText("Rhourde Nouss, le[\\x{00A0} ]*:[ \\x{00A0}]*", "Rhourde Nouss, le : " + jour);
 
-  for (let i = 0; i < 12; i++) {
-    const num = i + 1;
-    const nom = personnes[i] ? personnes[i][0] : "";
-    const prenom = personnes[i] ? personnes[i][1] : "";
-    body.replaceText("{{Nom" + num + "}}", nom);
-    body.replaceText("{{Prénom" + num + "}}", prenom);
-  }
+  // Les deux choix du modèle : « Prise en charge complète » / « Uniquement Restauration » → case cochée (☒) ou vide (☐)
+  const choix = pecChoixCases_(hebergement, restauration);
+  body.getListItems().forEach(li => {
+    const t = li.getText().trim();
+    const complete = /^Prise en charge compl/i.test(t), restoSeule = /^Uniquement Restauration/i.test(t);
+    if (!complete && !restoSeule) return;
+    const coche = complete ? choix.complete : choix.restauration;
+    const idx = body.getChildIndex(li);
+    const p = body.insertParagraph(idx, (coche ? "☒ " : "☐ ") + t);
+    p.setAlignment(DocumentApp.HorizontalAlignment.LEFT).setIndentStart(0).setIndentFirstLine(0).setSpacingBefore(0).setSpacingAfter(8);
+    p.editAsText().setBold(true).setFontFamily("Tahoma").setFontSize(11);
+    li.removeFromParent();
+  });
 
-  // Cellule du tableau des noms/prénoms (alignés à gauche plus bas)
+  // Tableau : 1re ligne d'en-tête, ligne de données = Nom Prénom | Arrivée | Départ | Nbr | S/traitant | SH | Fonction | Base d'hébergement (réservée à la Division MG) | Centre de coût
   const table = body.getTables()[0];
-  const dataRow = table.getRow(1);
-  const nomCell = dataRow.getCell(0);
-
-  const totalSlots = nomCell.getNumChildren();
-  const filled = personnes.length;
-
-  // Le modèle physique n'a qu'un nombre fixe d'emplacements pour les noms.
-  // Au-delà, on donnait un message Google Docs illisible ("index de l'enfant...").
-  // On détecte le dépassement AVANT de toucher au document et on renvoie un
-  // message clair, en nettoyant le fichier partiellement créé.
-  if (filled > totalSlots) {
+  const dataRow = table.getRow(table.getNumRows() - 1);
+  if (dataRow.getNumCells() < 9) {
     doc.saveAndClose();
     try { DriveApp.getFileById(copie.getId()).setTrashed(true); } catch (e) {}
-    const msg = "Le modèle de Prise en Charge accepte au maximum " + totalSlots
-      + " personnes. Tu en as saisi " + filled
-      + ". Réduis la liste ou fais une seconde prise en charge.";
+    const msg = "Le modèle de Prise en Charge a changé de forme (le tableau n'a plus 9 colonnes) : prévenez l'administrateur.";
     if (silencieux) throw new Error(msg);
     SpreadsheetApp.getUi().alert(msg);
     return;
   }
-
-  const emptyTotal = Math.max(totalSlots - filled, 0);
-  // 1 seule ligne vide en haut (si dispo), 1 seule ligne vide en bas (si dispo) —
-  // le reste des lignes vides est supprimé du document pour resserrer le tableau
-  // au lieu de laisser un grand espace vide quand il y a peu de personnes.
-  const topPad = emptyTotal >= 1 ? 1 : 0;
-  const bottomPad = emptyTotal >= 2 ? 1 : 0;
-  const totalUtilise = topPad + filled + bottomPad;
-
-  let filledTexts = [];
-  for (let i = 0; i < filled; i++) {
-    filledTexts.push(nomCell.getChild(i).asParagraph().getText());
-  }
-  for (let i = 0; i < totalSlots; i++) {
-    nomCell.getChild(i).asParagraph().setText(" ");
-  }
-  for (let i = 0; i < filled; i++) {
-    nomCell.getChild(topPad + i).asParagraph().setText(nomAvecTiret_(filledTexts[i]));
-  }
-
-  // Supprime les lignes vides en trop (au-delà d'1 en haut + 1 en bas) pour que
-  // le tableau ne garde pas un grand espace inutilisé quand il y a peu de monde.
-  for (let i = totalSlots - 1; i >= totalUtilise; i--) {
-    try { nomCell.removeChild(nomCell.getChild(i)); } catch (e) { /* dernière ligne de la cellule, on ne peut pas la retirer */ }
-  }
-
-  // Case « Observations » (dernière de la ligne) : base / remplacement / chambre, puis UNE ligne vide, puis la fonction (si demandée).
-  // Les paragraphes vides laissés par les balises {{…}} du modèle (remplacement, chambre absents) sont supprimés pour que le bloc soit compact,
-  // puis tout est centré horizontalement et verticalement.
-  try {
-    const obsCell = dataRow.getCell(dataRow.getNumCells() - 1);
-    for (let i = obsCell.getNumChildren() - 1; i >= 0; i--) {
-      const enfant = obsCell.getChild(i);
-      if (enfant.getType() === DocumentApp.ElementType.PARAGRAPH && !enfant.asParagraph().getText().trim() && obsCell.getNumChildren() > 1) obsCell.removeChild(enfant);
-    }
-    if (options.observation) {
-      obsCell.appendParagraph(" ");
-      obsCell.appendParagraph(options.observation);
-    }
-    obsCell.setVerticalAlignment(DocumentApp.VerticalAlignment.CENTER);
-    for (let i = 0; i < obsCell.getNumChildren(); i++) {
-      const enfant = obsCell.getChild(i);
-      if (enfant.getType() === DocumentApp.ElementType.PARAGRAPH) {
-        enfant.asParagraph().setAlignment(DocumentApp.HorizontalAlignment.CENTER).setSpacingBefore(0).setSpacingAfter(0);
-      }
-    }
-  } catch (e) { /* la mise en forme ne doit jamais bloquer la génération */ }
-
-  // Colonne des noms assez large pour que « - NOM PRÉNOM » tienne sur UNE ligne : la place est prise sur les autres colonnes (nombre de personnes d'abord)
-  try {
-    const nbCol = dataRow.getNumCells(), actuelles = [];
-    for (let c = 0; c < nbCol; c++) actuelles.push(table.getColumnWidth(c));
-    const plusLong = filledTexts.reduce((m, t) => Math.max(m, nomAvecTiret_(t).length), 0);
-    const nouvelles = largeursColonnes_(actuelles, plusLong);
-    for (let c = 0; c < nbCol; c++) if (Math.abs(nouvelles[c] - actuelles[c]) > 0.5) table.setColumnWidth(c, nouvelles[c]);
-  } catch (e) { /* la mise en forme ne doit jamais bloquer la génération */ }
-
-  // Imputation analytique (colonne 5) : centrée horizontalement et verticalement
-  try {
-    if (dataRow.getNumCells() > 4) {
-      const impCell = dataRow.getCell(4);
-      impCell.setVerticalAlignment(DocumentApp.VerticalAlignment.CENTER);
-      for (let i = 0; i < impCell.getNumChildren(); i++) {
-        const enfant = impCell.getChild(i);
-        if (enfant.getType() === DocumentApp.ElementType.PARAGRAPH) enfant.asParagraph().setAlignment(DocumentApp.HorizontalAlignment.CENTER);
-      }
-    }
-  } catch (e) { /* la mise en forme ne doit jamais bloquer la génération */ }
-
-  // Code (colonne 6) : entreprise, n° de contrat et intitulé centrés, sans retrait ; un nom d'entreprise long passe en plus petit pour tenir dans la case
-  try {
-    if (dataRow.getNumCells() > 5) {
-      const codeCell = dataRow.getCell(5);
-      codeCell.setVerticalAlignment(DocumentApp.VerticalAlignment.CENTER);
-      for (let i = 0; i < codeCell.getNumChildren(); i++) {
-        const enfant = codeCell.getChild(i);
-        if (enfant.getType() !== DocumentApp.ElementType.PARAGRAPH) continue;
-        const p = enfant.asParagraph();
-        p.setAlignment(DocumentApp.HorizontalAlignment.CENTER).setIndentStart(0).setIndentFirstLine(0).setIndentEnd(0);
-        if (entreprise.length > 20 && p.getText().indexOf(entreprise) !== -1) p.editAsText().setFontSize(entreprise.length > 28 ? 7 : 8);
-      }
-    }
-  } catch (e) { /* la mise en forme ne doit jamais bloquer la génération */ }
-
-  // Noms alignés à gauche dans leur case (centrés verticalement)
-  try {
-    nomCell.setVerticalAlignment(DocumentApp.VerticalAlignment.CENTER);
-    for (let i = 0; i < nomCell.getNumChildren(); i++) {
-      const enfant = nomCell.getChild(i);
-      if (enfant.getType() === DocumentApp.ElementType.PARAGRAPH) enfant.asParagraph().setAlignment(DocumentApp.HorizontalAlignment.LEFT);
-    }
-  } catch (e) { /* la mise en forme ne doit jamais bloquer la génération */ }
+  const fonctions = (options && options.fonctions) || [];
+  const noms = personnes.map(p => (p[0] + (p[1] ? " " + p[1] : "")).trim());
+  const ecrire = (cell, lignes, o) => {
+    o = o || {};
+    cell.clear();
+    cell.setVerticalAlignment(o.haut ? DocumentApp.VerticalAlignment.TOP : DocumentApp.VerticalAlignment.CENTER);
+    lignes.forEach((l, i) => {
+      const par = i === 0 ? cell.getChild(0).asParagraph().setText(l) : cell.appendParagraph(l);
+      par.setAlignment(o.gauche ? DocumentApp.HorizontalAlignment.LEFT : DocumentApp.HorizontalAlignment.CENTER).setSpacingBefore(0).setSpacingAfter(o.espace || 0).setIndentStart(0).setIndentFirstLine(0);
+      par.editAsText().setBold(false).setFontFamily("Tahoma").setFontSize(o.taille || 10);
+    });
+  };
+  const longueur = (l) => l.reduce((m, t) => Math.max(m, String(t).length), 0);
+  ecrire(dataRow.getCell(0), noms, { haut: true, gauche: true, espace: 4, taille: longueur(noms) > 24 ? 8 : 10 });
+  ecrire(dataRow.getCell(1), [dateArrivee], {});
+  ecrire(dataRow.getCell(2), [dateDepart], {});
+  ecrire(dataRow.getCell(3), [String(personnes.length)], {});
+  const sh = pecEstSh_(entreprise);
+  ecrire(dataRow.getCell(4), sh ? [""] : [entreprise].concat(numContrat ? ["(" + numContrat + ")"] : []), { taille: entreprise.length > 28 ? 7 : entreprise.length > 18 ? 8 : 10 });
+  ecrire(dataRow.getCell(5), [sh ? "X" : ""], {});
+  ecrire(dataRow.getCell(6), noms.map((n, i) => String(fonctions[i] || "").trim() || " "), { haut: true, gauche: true, espace: 4, taille: longueur(fonctions) > 22 ? 8 : 10 });
+  ecrire(dataRow.getCell(7), [""], {});   // « Case réservée à la Division MG » : laissée vide
+  ecrire(dataRow.getCell(8), [String(codeEmputation || "")].concat([[estRemplacement ? "Remplacement" : "", options && options.renouvellement ? "Renouvellement" : ""].filter(Boolean).join(" / ")].filter(Boolean)), { taille: 10 });
 
   doc.saveAndClose();
   const pdf = copie.getAs("application/pdf");
@@ -1894,4 +1815,4 @@ function definirSitesFichier(fileId, sites) {
   } catch (err) { return { success: false, error: err.message }; }
 }
 
-if (typeof module !== 'undefined') module.exports = { cleSitesPrestataire_, cocherNuit_, appliquerSitesAutorisation_, appliquerSitesMacaron_, lireSitesAutorisation_, contratDeAutorisation_, cleSite_, sitesNormaliser_, texteCase_, SITES_AUTORISATION, SITES_MACARON, repartirParBase_, typeFichier_, dateLue_, finContrat_, departManuel_, datesFin_, nomAvecTiret_, largeursColonnes_ };
+if (typeof module !== 'undefined') module.exports = { pecChoixCases_, pecEstSh_, cleSitesPrestataire_, cocherNuit_, appliquerSitesAutorisation_, appliquerSitesMacaron_, lireSitesAutorisation_, contratDeAutorisation_, cleSite_, sitesNormaliser_, texteCase_, SITES_AUTORISATION, SITES_MACARON, repartirParBase_, typeFichier_, dateLue_, finContrat_, departManuel_, datesFin_, nomAvecTiret_, largeursColonnes_ };
