@@ -778,7 +778,7 @@ function pecConstruireDoc_(doc, d) {
   const H = DocumentApp.HorizontalAlignment, V = DocumentApp.VerticalAlignment;
   const texte = (el, o) => { o = o || {}; el.editAsText().setFontFamily(o.police || "Arial").setFontSize(o.taille || 11).setBold(!!o.gras); return el; };
   const para = (p, o) => { o = o || {}; p.setAlignment(o.align || H.LEFT).setSpacingBefore(0).setSpacingAfter(o.apres || 0).setIndentStart(0).setIndentFirstLine(0); return p; };
-  const cellule = (c, t, o) => { o = o || {}; c.setText(String(t == null ? "" : t)); c.setVerticalAlignment(o.v || V.CENTER).setPaddingTop(3).setPaddingBottom(3).setPaddingLeft(4).setPaddingRight(4); texte(c, o); para(c.getChild(0).asParagraph(), o); };
+  const cellule = (c, t, o) => { o = o || {}; c.setText(String(t == null ? "" : t)); c.setVerticalAlignment(o.v || V.CENTER).setPaddingTop(3).setPaddingBottom(3).setPaddingLeft(4).setPaddingRight(4); texte(c, o); for (let i = 0; i < c.getNumChildren(); i++) para(c.getChild(i).asParagraph(), o); };
 
   // En-tête : logo et trois lignes à gauche, titre encadré et date à droite
   const tete = body.appendTable([["", ""]]);
@@ -801,15 +801,20 @@ function pecConstruireDoc_(doc, d) {
 
   // Tableau : en-tête puis une ligne par personne
   const entetes = ["Nom Prénom", "Date d’arrivée", "Date de Départ", "Nbr de personnes", "Entreprise S/traitant", "Entreprise SH", "Fonction", "Base d’hébergement (Case Réservée à la Division MG)", "Centre de coût"];
-  const lignes = d.personnes.map((p, i) => [p.nom, d.dateArrivee, d.dateDepart, i === 0 ? String(d.personnes.length) : "", d.sh ? "" : d.entreprise + (d.numContrat ? " (" + d.numContrat + ")" : ""), d.sh ? "X" : "", p.fonction, "", d.centre + (i === 0 && d.mention ? "\n" + d.mention : "")]);
-  const tab = body.appendTable([entetes].concat(lignes));
-  [150, 62, 62, 52, 88, 34, 98, 110, 106].forEach((w, c) => tab.setColumnWidth(c, w));
-  for (let r = 0; r < tab.getNumRows(); r++) {
-    const row = tab.getRow(r);
-    row.setMinimumHeight(r === 0 ? 44 : 26);
+  // Une seule ligne de données : les valeurs communes (dates, nombre, entreprise, centre de coût) ne sont écrites qu'une fois ; noms et fonctions sont listés, un par paragraphe
+  const noms = d.personnes.map(p => p.nom).join("\n"), fonctions = d.personnes.map(p => p.fonction || " ").join("\n");
+  const entrepriseTexte = d.sh ? "" : d.entreprise + (d.numContrat ? " (" + d.numContrat + ")" : "");
+  const tab = body.appendTable([entetes, [noms, d.dateArrivee, d.dateDepart, String(d.personnes.length), entrepriseTexte, d.sh ? "X" : "", fonctions, "", d.centre + (d.mention ? "\n" + d.mention : "")]]);
+  [140, 62, 62, 58, 88, 40, 98, 110, 104].forEach((w, c) => tab.setColumnWidth(c, w));
+  tab.getRow(0).setMinimumHeight(44);
+  tab.getRow(1).setMinimumHeight(Math.max(60, 20 * d.personnes.length + 14));
+  for (let r = 0; r < 2; r++) {
     for (let c = 0; c < 9; c++) {
-      const cel = row.getCell(c), t = cel.getText(), gauche = r > 0 && (c === 0 || c === 6);
-      cellule(cel, t, { taille: r === 0 ? 9 : (c === 4 && t.length > 24 ? 8 : (c === 0 && t.length > 26 ? 8 : 10)), gras: r === 0, align: gauche ? H.LEFT : H.CENTER });
+      const cel = tab.getRow(r).getCell(c), t = cel.getText(), liste = r === 1 && (c === 0 || c === 6);
+      cellule(cel, t, { taille: r === 0 ? 9 : (c === 4 && t.length > 24 ? 8 : (c === 0 && t.split("\n").some(x => x.length > 24) ? 8 : 10)), gras: r === 0, align: liste ? H.LEFT : H.CENTER, v: liste ? V.TOP : V.CENTER });
+      if (liste) {   // un paragraphe par ligne, espacement identique dans les deux colonnes pour que le nom et la fonction restent face à face
+        for (let i = 0; i < cel.getNumChildren(); i++) para(cel.getChild(i).asParagraph(), { align: H.LEFT, apres: 6 });
+      }
     }
   }
 
