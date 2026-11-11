@@ -765,6 +765,17 @@ function extraireDonneesPEC(doc) {
   return { personnes, dateDetectee: pecLireDate_(fullText), contrat: pecLireContrat_(fullText), texte: fullText };
 }
 
+/** Ouvre la copie du modèle : quelques essais (la copie peut mettre un instant à être prête) ; en cas d'échec, message clair (type, propriétaire) et copie supprimée. */
+function pecOuvrirDoc_(fichier) {
+  let derniere = null;
+  for (let i = 1; i <= 4; i++) {
+    try { return DocumentApp.openById(fichier.getId()); } catch (e) { derniere = e; Utilities.sleep(1200 * i); }
+  }
+  let infos = "";
+  try { infos = " (type : " + fichier.getMimeType() + ", propriétaire : " + fichier.getOwner().getEmail() + ")"; } catch (e) { /* infos facultatives */ }
+  try { fichier.setTrashed(true); } catch (e) { /* copie déjà partie */ }
+  throw new Error("Impossible d'ouvrir la copie du modèle de prise en charge" + infos + " : " + (derniere && derniere.message || derniere));
+}
 /** Pur : cases du modèle MG. Il n'offre que « Prise en charge complète » et « Uniquement Restauration » : l'hébergement (avec ou sans restauration) coche la première, la restauration seule la seconde. */
 function pecChoixCases_(hebergement, restauration) {
   return { complete: !!hebergement, restauration: !hebergement && !!restauration };
@@ -842,8 +853,10 @@ function genererPEC(ss, silencieux, options) {
   let docFolder = outputFolder.getFoldersByName("doc").hasNext() ? outputFolder.getFoldersByName("doc").next() : outputFolder.createFolder("doc");
 
   const nomFichier = "PEC_" + safeName(entreprise) + "_" + safeName(jour) + ((options && options.suffixe) || "");
-  const copie = DriveApp.getFileById(TEMPLATE_PEC_ID).makeCopy(nomFichier, docFolder);
-  const doc = DocumentApp.openById(copie.getId());
+  const modeleFichier = DriveApp.getFileById(TEMPLATE_PEC_ID);
+  if (modeleFichier.getMimeType() !== "application/vnd.google-apps.document") throw new Error("Le modèle de prise en charge n'est pas un document Google Docs (type : " + modeleFichier.getMimeType() + "). Ouvrez-le avec Google Docs et enregistrez-le en tant que Google Docs.");
+  const copie = modeleFichier.makeCopy(nomFichier, docFolder);
+  const doc = pecOuvrirDoc_(copie);
   const body = doc.getBody();
 
   // Page en paysage (le modèle l'est déjà ; on garde le format physique et on inverse largeur / hauteur si besoin)
