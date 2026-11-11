@@ -3,8 +3,8 @@
  ******************************/
 const SUIVI_CPM_ID = "1gCOLKACGOTgzSs7pY_qYESD27du0O3Q6OmrHiqjrJ2I";
 const SUIVI_CPM_TAB = "suivi";
-// Modèle « Demande de Prise en Charge » de la Division Moyens Généraux (nouveau format du 11/11/2026) : copie Google Docs du fichier « Modele de Prise en charge.docx »
-const TEMPLATE_PEC_ID = "1w9eZ7_WPrf3wj4nUR_mifBbCtvjEh40fvC4qOGz6pM8";
+// Ancien modèle (plus utilisé pour générer : la prise en charge est construite par le code, au format de la Division Moyens Généraux) ; sert encore à vérifier les autorisations Docs
+const TEMPLATE_PEC_ID = "1V9e3k4eCCSzRPosjtTrAewCQrErDf2xDX1L0V9979xQ";
 
 // Modèles pour les autorisations d'accès
 const AUTORISATION_ID = "1U0Xg-_QenJJtCHhJC5O-IyzXU683XMzqtLyykPkAQG4";
@@ -765,16 +765,62 @@ function extraireDonneesPEC(doc) {
   return { personnes, dateDetectee: pecLireDate_(fullText), contrat: pecLireContrat_(fullText), texte: fullText };
 }
 
-/** Ouvre la copie du modèle : quelques essais (la copie peut mettre un instant à être prête) ; en cas d'échec, message clair (type, propriétaire) et copie supprimée. */
-function pecOuvrirDoc_(fichier) {
-  let derniere = null;
-  for (let i = 1; i <= 4; i++) {
-    try { return DocumentApp.openById(fichier.getId()); } catch (e) { derniere = e; Utilities.sleep(1200 * i); }
+const PEC_LOGO_B64_ = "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";
+/**
+ * Construit la « Demande de Prise en Charge » (modèle MG) dans un document vide : logo + trois lignes, titre encadré, « Rhourde Nouss, le : », deux cases,
+ * tableau (une ligne par personne : nom, dates, nombre, S/traitant, SH, fonction, base réservée à la Division MG, centre de coût), trois signatures.
+ * d = { jour, dateArrivee, dateDepart, cases: { complete, restauration }, personnes: [{ nom, fonction }], entreprise, numContrat, sh, centre, mention }.
+ */
+function pecConstruireDoc_(doc, d) {
+  const body = doc.getBody();
+  body.clear();
+  body.setPageWidth(842).setPageHeight(595).setMarginTop(28).setMarginBottom(28).setMarginLeft(40).setMarginRight(40);
+  const H = DocumentApp.HorizontalAlignment, V = DocumentApp.VerticalAlignment;
+  const texte = (el, o) => { o = o || {}; el.editAsText().setFontFamily(o.police || "Arial").setFontSize(o.taille || 11).setBold(!!o.gras); return el; };
+  const para = (p, o) => { o = o || {}; p.setAlignment(o.align || H.LEFT).setSpacingBefore(0).setSpacingAfter(o.apres || 0).setIndentStart(0).setIndentFirstLine(0); return p; };
+  const cellule = (c, t, o) => { o = o || {}; c.setText(String(t == null ? "" : t)); c.setVerticalAlignment(o.v || V.CENTER).setPaddingTop(3).setPaddingBottom(3).setPaddingLeft(4).setPaddingRight(4); texte(c, o); para(c.getChild(0).asParagraph(), o); };
+
+  // En-tête : logo et trois lignes à gauche, titre encadré et date à droite
+  const tete = body.appendTable([["", ""]]);
+  tete.setBorderWidth(0).setColumnWidth(0, 340).setColumnWidth(1, 422);
+  const gauche = tete.getCell(0, 0), droite = tete.getCell(0, 1);
+  gauche.setVerticalAlignment(V.TOP); droite.setVerticalAlignment(V.TOP);
+  const pl = gauche.getChild(0).asParagraph(); para(pl);
+  pl.appendInlineImage(Utilities.newBlob(Utilities.base64Decode(PEC_LOGO_B64_), "image/png", "logo.png")).setWidth(44).setHeight(66);
+  ["Activité Exploration Production", "Division Production", "Direction Régionale Rhourde-Nouss"].forEach(t => texte(para(gauche.appendParagraph(t)), { gras: true }));
+  const boite = droite.appendTable([["Demande de Prise en Charge"]]);
+  boite.setColumnWidth(0, 300);
+  cellule(boite.getCell(0, 0), "Demande de Prise en Charge", { police: "Times New Roman", taille: 14, gras: true, align: H.CENTER });
+  texte(para(droite.appendParagraph("Rhourde Nouss, le : " + d.jour), { align: H.RIGHT, apres: 0 }), { gras: true });
+  const vide0 = droite.getChild(0); if (vide0.getType() === DocumentApp.ElementType.PARAGRAPH && !vide0.asParagraph().getText() && droite.getNumChildren() > 1) droite.removeChild(vide0);
+
+  // Les deux choix du modèle
+  texte(para(body.appendParagraph(""), { apres: 4 }));
+  texte(para(body.appendParagraph((d.cases.complete ? "☒ " : "☐ ") + "Prise en charge complète (Hébergement et Restauration)."), { apres: 6 }), { gras: true });
+  texte(para(body.appendParagraph((d.cases.restauration ? "☒ " : "☐ ") + "Uniquement Restauration."), { apres: 10 }), { gras: true });
+
+  // Tableau : en-tête puis une ligne par personne
+  const entetes = ["Nom Prénom", "Date d’arrivée", "Date de Départ", "Nbr de personnes", "Entreprise S/traitant", "Entreprise SH", "Fonction", "Base d’hébergement (Case Réservée à la Division MG)", "Centre de coût"];
+  const lignes = d.personnes.map((p, i) => [p.nom, d.dateArrivee, d.dateDepart, i === 0 ? String(d.personnes.length) : "", d.sh ? "" : d.entreprise + (d.numContrat ? " (" + d.numContrat + ")" : ""), d.sh ? "X" : "", p.fonction, "", d.centre + (i === 0 && d.mention ? "\n" + d.mention : "")]);
+  const tab = body.appendTable([entetes].concat(lignes));
+  [150, 62, 62, 52, 88, 34, 98, 110, 106].forEach((w, c) => tab.setColumnWidth(c, w));
+  for (let r = 0; r < tab.getNumRows(); r++) {
+    const row = tab.getRow(r);
+    row.setMinimumHeight(r === 0 ? 44 : 26);
+    for (let c = 0; c < 9; c++) {
+      const cel = row.getCell(c), t = cel.getText(), gauche = r > 0 && (c === 0 || c === 6);
+      cellule(cel, t, { taille: r === 0 ? 9 : (c === 4 && t.length > 24 ? 8 : (c === 0 && t.length > 26 ? 8 : 10)), gras: r === 0, align: gauche ? H.LEFT : H.CENTER });
+    }
   }
-  let infos = "";
-  try { infos = " (type : " + fichier.getMimeType() + ", propriétaire : " + fichier.getOwner().getEmail() + ")"; } catch (e) { /* infos facultatives */ }
-  try { fichier.setTrashed(true); } catch (e) { /* copie déjà partie */ }
-  throw new Error("Impossible d'ouvrir la copie du modèle de prise en charge" + infos + " : " + (derniere && derniere.message || derniere));
+
+  // Signatures
+  texte(para(body.appendParagraph(""), { apres: 6 }));
+  const sig = body.appendTable([["LE DEMANDEUR", "LE CHEF DE DIVISION", "LE CHEF DE DIVISION MOYENS GENERAUX"]]);
+  sig.setBorderWidth(0).getRow(0).setMinimumHeight(80);
+  for (let c = 0; c < 3; c++) cellule(sig.getCell(0, c), sig.getCell(0, c).getText(), { gras: true, v: V.TOP, align: H.CENTER });
+
+  const premier = body.getChild(0);
+  if (premier.getType() === DocumentApp.ElementType.PARAGRAPH && !premier.asParagraph().getText() && body.getNumChildren() > 1) body.removeChild(premier);
 }
 /** Pur : cases du modèle MG. Il n'offre que « Prise en charge complète » et « Uniquement Restauration » : l'hébergement (avec ou sans restauration) coche la première, la restauration seule la seconde. */
 function pecChoixCases_(hebergement, restauration) {
@@ -853,70 +899,17 @@ function genererPEC(ss, silencieux, options) {
   let docFolder = outputFolder.getFoldersByName("doc").hasNext() ? outputFolder.getFoldersByName("doc").next() : outputFolder.createFolder("doc");
 
   const nomFichier = "PEC_" + safeName(entreprise) + "_" + safeName(jour) + ((options && options.suffixe) || "");
-  const modeleFichier = DriveApp.getFileById(TEMPLATE_PEC_ID);
-  if (modeleFichier.getMimeType() !== "application/vnd.google-apps.document") throw new Error("Le modèle de prise en charge n'est pas un document Google Docs (type : " + modeleFichier.getMimeType() + "). Ouvrez-le avec Google Docs et enregistrez-le en tant que Google Docs.");
-  const copie = modeleFichier.makeCopy(nomFichier, docFolder);
-  const doc = pecOuvrirDoc_(copie);
-  const body = doc.getBody();
-
-  // Page en paysage (le modèle l'est déjà ; on garde le format physique et on inverse largeur / hauteur si besoin)
-  if (body.getPageHeight() > body.getPageWidth()) {
-    const largeur = body.getPageWidth();
-    body.setPageWidth(body.getPageHeight());
-    body.setPageHeight(largeur);
-  }
-
-  // « Rhourde Nouss, le : » + date du jour (la mise en forme du modèle est conservée)
-  body.replaceText("Rhourde Nouss, le[\\x{00A0} ]*:[ \\x{00A0}]*", "Rhourde Nouss, le : " + jour);
-
-  // Les deux choix du modèle : « Prise en charge complète » / « Uniquement Restauration » → case cochée (☒) ou vide (☐)
-  const choix = pecChoixCases_(hebergement, restauration);
-  body.getListItems().forEach(li => {
-    const t = li.getText().trim();
-    const complete = /^Prise en charge compl/i.test(t), restoSeule = /^Uniquement Restauration/i.test(t);
-    if (!complete && !restoSeule) return;
-    const coche = complete ? choix.complete : choix.restauration;
-    const idx = body.getChildIndex(li);
-    const p = body.insertParagraph(idx, (coche ? "☒ " : "☐ ") + t);
-    p.setAlignment(DocumentApp.HorizontalAlignment.LEFT).setIndentStart(0).setIndentFirstLine(0).setSpacingBefore(0).setSpacingAfter(8);
-    p.editAsText().setBold(true).setFontFamily("Tahoma").setFontSize(11);
-    li.removeFromParent();
-  });
-
-  // Tableau : 1re ligne d'en-tête, ligne de données = Nom Prénom | Arrivée | Départ | Nbr | S/traitant | SH | Fonction | Base d'hébergement (réservée à la Division MG) | Centre de coût
-  const table = body.getTables()[0];
-  const dataRow = table.getRow(table.getNumRows() - 1);
-  if (dataRow.getNumCells() < 9) {
-    doc.saveAndClose();
-    try { DriveApp.getFileById(copie.getId()).setTrashed(true); } catch (e) {}
-    const msg = "Le modèle de Prise en Charge a changé de forme (le tableau n'a plus 9 colonnes) : prévenez l'administrateur.";
-    if (silencieux) throw new Error(msg);
-    SpreadsheetApp.getUi().alert(msg);
-    return;
-  }
+  // Document construit par le code (modèle « Demande de Prise en Charge » de la Division Moyens Généraux, 11/11/2026) : aucune dépendance à un fichier modèle
+  const doc = DocumentApp.create(nomFichier);
+  const copie = DriveApp.getFileById(doc.getId());
+  copie.moveTo(docFolder);
   const fonctions = (options && options.fonctions) || [];
-  const noms = personnes.map(p => (p[0] + (p[1] ? " " + p[1] : "")).trim());
-  const ecrire = (cell, lignes, o) => {
-    o = o || {};
-    cell.clear();
-    cell.setVerticalAlignment(o.haut ? DocumentApp.VerticalAlignment.TOP : DocumentApp.VerticalAlignment.CENTER);
-    lignes.forEach((l, i) => {
-      const par = i === 0 ? cell.getChild(0).asParagraph().setText(l) : cell.appendParagraph(l);
-      par.setAlignment(o.gauche ? DocumentApp.HorizontalAlignment.LEFT : DocumentApp.HorizontalAlignment.CENTER).setSpacingBefore(0).setSpacingAfter(o.espace || 0).setIndentStart(0).setIndentFirstLine(0);
-      par.editAsText().setBold(false).setFontFamily("Tahoma").setFontSize(o.taille || 10);
-    });
-  };
-  const longueur = (l) => l.reduce((m, t) => Math.max(m, String(t).length), 0);
-  ecrire(dataRow.getCell(0), noms, { haut: true, gauche: true, espace: 4, taille: longueur(noms) > 24 ? 8 : 10 });
-  ecrire(dataRow.getCell(1), [dateArrivee], {});
-  ecrire(dataRow.getCell(2), [dateDepart], {});
-  ecrire(dataRow.getCell(3), [String(personnes.length)], {});
-  const sh = pecEstSh_(entreprise);
-  ecrire(dataRow.getCell(4), sh ? [""] : [entreprise].concat(numContrat ? ["(" + numContrat + ")"] : []), { taille: entreprise.length > 28 ? 7 : entreprise.length > 18 ? 8 : 10 });
-  ecrire(dataRow.getCell(5), [sh ? "X" : ""], {});
-  ecrire(dataRow.getCell(6), noms.map((n, i) => String(fonctions[i] || "").trim() || " "), { haut: true, gauche: true, espace: 4, taille: longueur(fonctions) > 22 ? 8 : 10 });
-  ecrire(dataRow.getCell(7), [""], {});   // « Case réservée à la Division MG » : laissée vide
-  ecrire(dataRow.getCell(8), [String(codeEmputation || "")].concat([[estRemplacement ? "Remplacement" : "", options && options.renouvellement ? "Renouvellement" : ""].filter(Boolean).join(" / ")].filter(Boolean)), { taille: 10 });
+  pecConstruireDoc_(doc, {
+    jour: jour, dateArrivee: dateArrivee, dateDepart: dateDepart, cases: pecChoixCases_(hebergement, restauration),
+    personnes: personnes.map((p, i) => ({ nom: (p[0] + (p[1] ? " " + p[1] : "")).trim(), fonction: String(fonctions[i] || "").trim() })),
+    entreprise: entreprise, numContrat: numContrat, sh: pecEstSh_(entreprise), centre: String(codeEmputation || ""),
+    mention: [estRemplacement ? "Remplacement" : "", options && options.renouvellement ? "Renouvellement" : ""].filter(Boolean).join(" / ")
+  });
 
   doc.saveAndClose();
   const pdf = copie.getAs("application/pdf");
@@ -1828,4 +1821,4 @@ function definirSitesFichier(fileId, sites) {
   } catch (err) { return { success: false, error: err.message }; }
 }
 
-if (typeof module !== 'undefined') module.exports = { pecChoixCases_, pecEstSh_, cleSitesPrestataire_, cocherNuit_, appliquerSitesAutorisation_, appliquerSitesMacaron_, lireSitesAutorisation_, contratDeAutorisation_, cleSite_, sitesNormaliser_, texteCase_, SITES_AUTORISATION, SITES_MACARON, repartirParBase_, typeFichier_, dateLue_, finContrat_, departManuel_, datesFin_, nomAvecTiret_, largeursColonnes_ };
+if (typeof module !== 'undefined') module.exports = { pecConstruireDoc_, pecChoixCases_, pecEstSh_, cleSitesPrestataire_, cocherNuit_, appliquerSitesAutorisation_, appliquerSitesMacaron_, lireSitesAutorisation_, contratDeAutorisation_, cleSite_, sitesNormaliser_, texteCase_, SITES_AUTORISATION, SITES_MACARON, repartirParBase_, typeFichier_, dateLue_, finContrat_, departManuel_, datesFin_, nomAvecTiret_, largeursColonnes_ };
