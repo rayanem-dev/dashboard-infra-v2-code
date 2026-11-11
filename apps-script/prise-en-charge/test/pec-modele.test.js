@@ -34,13 +34,3 @@ test('construction du document : une ligne par personne, cases, logo, sans erreu
   const t = journal.join('\n');
   assert.ok(t.includes('☒ Prise en charge complète (Hébergement et Restauration).') && t.includes('☐ Uniquement Restauration.') && t.includes('Rhourde Nouss, le : 11/11/2026'));
 });
-
-test('HTML du modèle : en-tête « Entreprise » fusionné, une ligne de données, cases, échappement', () => {
-  const h = P.pecHtml_({ jour: '11/11/2026', dateArrivee: '12/11/2026', dateDepart: '10/12/2026', cases: { complete: false, restauration: true },
-    personnes: [{ nom: 'A <B>', fonction: 'Chef' }, { nom: 'C D', fonction: '' }], entreprise: 'ACOSCO', numContrat: '12', sh: false, centre: '43000451000', mention: 'Remplacement' });
-  assert.ok(h.includes('colspan="2"') && h.includes('>Entreprise<') && h.includes('>S/traitant<') && h.includes('>SH<'));
-  assert.ok(h.includes('☐ Prise en charge complète') && h.includes('☒ Uniquement Restauration.') && h.includes('Rhourde Nouss, le : 11/11/2026'));
-  assert.ok(h.includes('A &lt;B&gt;') && h.includes('ACOSCO (12)') && h.includes('43000451000<br>Remplacement'));
-  assert.strictEqual((h.match(/<tr style/g) || []).length, 4);   // 2 lignes d'en-tête, 1 ligne de données, signatures
-  assert.ok(P.pecHtml_({ jour: 'x', dateArrivee: '', dateDepart: '', cases: { complete: true, restauration: false }, personnes: [{ nom: 'Z', fonction: '' }], entreprise: 'SONATRACH', numContrat: '', sh: true, centre: '', mention: '' }).includes('>X<'));
-});

@@ -766,64 +766,6 @@ function extraireDonneesPEC(doc) {
 }
 
 const PEC_LOGO_B64_ = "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";
-/** Rend aux trois tableaux (en-tête, données, signatures) et au cadre du titre leur largeur d'origine, une fois la page passée en paysage (762 pt utiles). Chaque réglage est isolé : un échec ne bloque pas la génération. */
-function pecAjusterTableaux_(body) {
-  const regler = (tab, largeurs) => { largeurs.forEach((w, c) => { try { tab.setColumnWidth(c, w); } catch (e) { /* colonne absente */ } }); };
-  const tables = body.getTables();
-  try {
-    if (tables[0]) {
-      regler(tables[0], [330, 432]);
-      const cel = tables[0].getCell(0, 1);
-      for (let i = 0; i < cel.getNumChildren(); i++) {
-        const enfant = cel.getChild(i);
-        if (enfant.getType() === DocumentApp.ElementType.TABLE) regler(enfant.asTable(), [262]);
-      }
-    }
-  } catch (e) { /* mise en forme facultative */ }
-  try { if (tables[1]) regler(tables[1], [140, 62, 62, 56, 82, 52, 96, 108, 104]); } catch (e) { /* idem */ }
-  try { if (tables[2]) regler(tables[2], [254, 254, 254]); } catch (e) { /* idem */ }
-}
-/** Pur : HTML de la « Demande de Prise en Charge » (mise en page du modèle MG : en-tête fusionné « Entreprise » S/traitant | SH, une seule ligne de données). */
-function pecHtml_(d) {
-  const e = t => String(t == null ? "" : t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  const bord = "border:1pt solid #000000;";
-  const th = (txt, extra, w) => '<td ' + (extra || "") + ' style="' + bord + 'padding:3pt 3.5pt;text-align:center;vertical-align:middle;font-weight:700;font-size:9pt;width:' + w + 'pt">' + txt + '</td>';
-  const liste = arr => arr.map(x => '<p style="margin:0 0 6pt 0;text-align:left;font-size:10pt">' + (e(x) || "&nbsp;") + '</p>').join("");
-  const centre = (txt, taille) => '<td style="' + bord + 'padding:3pt 3.5pt;text-align:center;vertical-align:middle;font-size:' + (taille || 10) + 'pt">' + txt + '</td>';
-  const entreprise = d.sh ? "" : e(d.entreprise) + (d.numContrat ? " (" + e(d.numContrat) + ")" : "");
-  const noms = d.personnes.map(p => p.nom), fonctions = d.personnes.map(p => p.fonction || "");
-  const petit = noms.some(n => n.length > 24) ? 8 : 10;
-  return '<html><head><meta charset="utf-8"></head><body style="font-family:Arial,sans-serif;font-size:11pt">' +
-    '<table style="border-collapse:collapse;width:100%"><tr>' +
-    '<td style="width:330pt;vertical-align:top;border:0"><img src="data:image/png;base64,' + PEC_LOGO_B64_ + '" width="44" height="66"><p style="margin:0;font-weight:700">Activité Exploration Production</p><p style="margin:0;font-weight:700">Division Production</p><p style="margin:0;font-weight:700">Direction Régionale Rhourde-Nouss</p></td>' +
-    '<td style="vertical-align:top;border:0"><table style="border-collapse:collapse;margin-left:20pt"><tr><td style="' + bord + 'padding:6pt 14pt;text-align:center;font-family:\'Times New Roman\',serif;font-size:14pt;font-weight:700;width:262pt">Demande de Prise en Charge</td></tr></table>' +
-    '<p style="margin:44pt 0 0 0;text-align:right;font-weight:700">Rhourde Nouss, le : ' + e(d.jour) + '</p></td></tr></table>' +
-    '<p style="margin:14pt 0 4pt 0;font-weight:700">' + (d.cases.complete ? "☒" : "☐") + ' Prise en charge complète (Hébergement et Restauration).</p>' +
-    '<p style="margin:0 0 14pt 0;font-weight:700">' + (d.cases.restauration ? "☒" : "☐") + ' Uniquement Restauration.</p>' +
-    '<table style="border-collapse:collapse"><tr style="height:20pt">' +
-    th("Nom Prénom", 'rowspan="2"', 140) + th("Date d’arrivée", 'rowspan="2"', 62) + th("Date de Départ", 'rowspan="2"', 62) + th("Nbr de personnes", 'rowspan="2"', 56) + th("Entreprise", 'colspan="2"', 134) +
-    th("Fonction", 'rowspan="2"', 96) + th("Base d’hébergement (Case Réservée à la Division MG)", 'rowspan="2"', 108) + th("Centre de coût", 'rowspan="2"', 104) + '</tr>' +
-    '<tr style="height:20pt">' + th("S/traitant", "", 82) + th("SH", "", 52) + '</tr>' +
-    '<tr style="height:' + Math.max(60, 22 * d.personnes.length + 14) + 'pt">' +
-    '<td style="' + bord + 'padding:3pt 3.5pt;vertical-align:top;font-size:' + petit + 'pt">' + liste(noms) + '</td>' +
-    centre(e(d.dateArrivee)) + centre(e(d.dateDepart)) + centre(String(d.personnes.length)) + centre(entreprise, entreprise.length > 24 ? 8 : 10) + centre(d.sh ? "X" : "") +
-    '<td style="' + bord + 'padding:3pt 3.5pt;vertical-align:top;font-size:10pt">' + liste(fonctions) + '</td>' +
-    centre("") + centre(e(d.centre) + (d.mention ? "<br>" + e(d.mention) : "")) + '</tr></table>' +
-    '<table style="border-collapse:collapse;width:100%;margin-top:14pt"><tr style="height:80pt">' +
-    ["LE DEMANDEUR", "LE CHEF DE DIVISION", "LE CHEF DE DIVISION MOYENS GENERAUX"].map(t => '<td style="border:0;text-align:center;vertical-align:top;font-weight:700">' + t + '</td>').join("") + '</tr></table></body></html>';
-}
-/** Convertit un HTML en document Google Docs (API Drive, envoi multipart) rangé dans le dossier donné ; retourne l'identifiant du document. */
-function pecImporterHtml_(nom, html, dossierId) {
-  const frontiere = "pecimport" + new Date().getTime();
-  const meta = JSON.stringify({ name: nom, mimeType: "application/vnd.google-apps.document", parents: [dossierId] });
-  const corps = "--" + frontiere + "\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n" + meta + "\r\n--" + frontiere + "\r\nContent-Type: text/html; charset=UTF-8\r\n\r\n" + html + "\r\n--" + frontiere + "--";
-  const r = UrlFetchApp.fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true&fields=id", {
-    method: "post", contentType: "multipart/related; boundary=" + frontiere, payload: corps, muteHttpExceptions: true,
-    headers: { Authorization: "Bearer " + ScriptApp.getOAuthToken() }
-  });
-  if (r.getResponseCode() !== 200) throw new Error("Conversion HTML → Docs refusée (" + r.getResponseCode() + ")");
-  return JSON.parse(r.getContentText()).id;
-}
 /**
  * Construit la « Demande de Prise en Charge » (modèle MG) dans un document vide : logo + trois lignes, titre encadré, « Rhourde Nouss, le : », deux cases,
  * tableau (une ligne par personne : nom, dates, nombre, S/traitant, SH, fonction, base réservée à la Division MG, centre de coût), trois signatures.
@@ -962,31 +904,17 @@ function genererPEC(ss, silencieux, options) {
   let docFolder = outputFolder.getFoldersByName("doc").hasNext() ? outputFolder.getFoldersByName("doc").next() : outputFolder.createFolder("doc");
 
   const nomFichier = "PEC_" + safeName(entreprise) + "_" + safeName(jour) + ((options && options.suffixe) || "");
-  // Document construit par le code (modèle « Demande de Prise en Charge » de la Division Moyens Généraux, 11/11/2026) : aucune dépendance à un fichier modèle.
-  // Voie principale : le tableau est écrit en HTML (cellules fusionnées, bordures, largeurs) puis converti en vrai Google Docs par Drive ; repli : construction directe avec DocumentApp.
+  // Document construit par le code (modèle « Demande de Prise en Charge » de la Division Moyens Généraux, 11/11/2026) : aucune dépendance à un fichier modèle
+  const doc = DocumentApp.create(nomFichier);
+  const copie = DriveApp.getFileById(doc.getId());
+  copie.moveTo(docFolder);
   const fonctions = (options && options.fonctions) || [];
-  const donnees = {
+  pecConstruireDoc_(doc, {
     jour: jour, dateArrivee: dateArrivee, dateDepart: dateDepart, cases: pecChoixCases_(hebergement, restauration),
     personnes: personnes.map((p, i) => ({ nom: (p[0] + (p[1] ? " " + p[1] : "")).trim(), fonction: String(fonctions[i] || "").trim() })),
     entreprise: entreprise, numContrat: numContrat, sh: pecEstSh_(entreprise), centre: String(codeEmputation || ""),
     mention: [estRemplacement ? "Remplacement" : "", options && options.renouvellement ? "Renouvellement" : ""].filter(Boolean).join(" / ")
-  };
-  let doc = null, copie = null;
-  try {
-    const id = pecImporterHtml_(nomFichier, pecHtml_(donnees), docFolder.getId());
-    copie = DriveApp.getFileById(id);
-    try {
-      doc = DocumentApp.openById(id);
-      doc.getBody().setPageWidth(842).setPageHeight(595).setMarginTop(28).setMarginBottom(28).setMarginLeft(40).setMarginRight(40);   // A4 paysage
-      pecAjusterTableaux_(doc.getBody());   // la conversion a calé les tableaux sur la largeur d'une page portrait : on leur rend la largeur du paysage
-    } catch (e) { try { copie.setTrashed(true); } catch (x) {} doc = null; copie = null; }
-  } catch (e) { doc = null; copie = null; }
-  if (!doc) {
-    doc = DocumentApp.create(nomFichier);
-    copie = DriveApp.getFileById(doc.getId());
-    copie.moveTo(docFolder);
-    pecConstruireDoc_(doc, donnees);
-  }
+  });
 
   doc.saveAndClose();
   const pdf = copie.getAs("application/pdf");
@@ -1898,4 +1826,4 @@ function definirSitesFichier(fileId, sites) {
   } catch (err) { return { success: false, error: err.message }; }
 }
 
-if (typeof module !== 'undefined') module.exports = { pecHtml_, pecConstruireDoc_, pecChoixCases_, pecEstSh_, cleSitesPrestataire_, cocherNuit_, appliquerSitesAutorisation_, appliquerSitesMacaron_, lireSitesAutorisation_, contratDeAutorisation_, cleSite_, sitesNormaliser_, texteCase_, SITES_AUTORISATION, SITES_MACARON, repartirParBase_, typeFichier_, dateLue_, finContrat_, departManuel_, datesFin_, nomAvecTiret_, largeursColonnes_ };
+if (typeof module !== 'undefined') module.exports = { pecConstruireDoc_, pecChoixCases_, pecEstSh_, cleSitesPrestataire_, cocherNuit_, appliquerSitesAutorisation_, appliquerSitesMacaron_, lireSitesAutorisation_, contratDeAutorisation_, cleSite_, sitesNormaliser_, texteCase_, SITES_AUTORISATION, SITES_MACARON, repartirParBase_, typeFichier_, dateLue_, finContrat_, departManuel_, datesFin_, nomAvecTiret_, largeursColonnes_ };
