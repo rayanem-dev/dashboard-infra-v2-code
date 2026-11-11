@@ -65,7 +65,14 @@ var MEDIAS_RACINE_ = 'Rapports journaliers – médias';
 function mediasDossier_(nom, parent) {
   var it = parent.getFoldersByName(nom); return it.hasNext() ? it.next() : parent.createFolder(nom);
 }
-function mediasDossierJour_(date) { return mediasDossier_(date, mediasDossier_(MEDIAS_RACINE_, DriveApp.getRootFolder())); }
+/** Dossier racine des médias : retrouvé par son identifiant mémorisé, sinon par son nom où qu'il soit dans le Drive (il peut être rangé dans le dossier du site), sinon créé à la racine. */
+function mediasRacine_() {
+  var props = PropertiesService.getScriptProperties(), id = props.getProperty('MEDIAS_RACINE_ID');
+  if (id) { try { var d = DriveApp.getFolderById(id); if (!d.isTrashed()) return d; } catch (e) { /* supprimé ou inaccessible : on le retrouve par son nom */ } }
+  var it = DriveApp.getFoldersByName(MEDIAS_RACINE_), dossier = it.hasNext() ? it.next() : DriveApp.getRootFolder().createFolder(MEDIAS_RACINE_);
+  props.setProperty('MEDIAS_RACINE_ID', dossier.getId()); return dossier;
+}
+function mediasDossierJour_(date) { return mediasDossier_(date, mediasRacine_()); }
 /** Reçoit un morceau (une photo = 1 morceau) ; au dernier morceau, assemble et classe le fichier. Réponse : { partie } ou { media: { id, type, nom, taille } }. */
 function rapportMediaEnvoyer_(req) {
   var u = Auth.userFromToken(req.token), niv = niveauRapports_(u, 2);
