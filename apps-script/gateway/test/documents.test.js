@@ -70,3 +70,18 @@ test('bordereau d\'envoi : champs du gabarit PDF, case cochée, 4 lignes au mini
   assert.strictEqual((h.match(/<td class="c">0[1-4]<\/td>/g) || []).length, 5);   // 4 numéros + le nombre « 01 » saisi
   assert.ok(h.includes('Prière nous retourner le deuxième exemplaire'));
 });
+
+test('feuille de présence : classement hiérarchique, agents SH et prestataires sur deux pages', () => {
+  const m = D.trouver('feuille-presence');
+  const h = D.rendre(m, { lignes: '3', personnes: [
+    { nom: 'ZIANI Omar', fonction: 'Technicien', societe: '' }, { nom: 'ARAB Sami', fonction: 'Chef de service Maintenance', societe: 'SONATRACH' },
+    { nom: 'BENALI Karim', fonction: 'Chef de division Infrastructure', societe: 'SONATRACH' }, { nom: 'MEZIANE Sofia', fonction: 'Ingénieur', societe: 'SONATRACH' },
+    { nom: 'KACI Ali', fonction: 'Chef de chantier', societe: 'ACOSCO' }, { nom: 'DJABRI Samir', fonction: 'Chef de projet', societe: 'ACOSCO' }] });
+  const ordre = ['BENALI Karim', 'ARAB Sami', 'MEZIANE Sofia', 'ZIANI Omar'].map(n => h.indexOf(n));
+  assert.ok(ordre.every((x, i) => x > 0 && (i === 0 || x > ordre[i - 1])), ordre.join());
+  const coupe = h.indexOf('page-break-before:always');
+  assert.ok(coupe > ordre[3] && h.indexOf('KACI Ali') > coupe && h.indexOf('DJABRI Samir') > coupe && h.indexOf('DJABRI Samir') < h.indexOf('KACI Ali'));
+  assert.ok(!h.slice(0, coupe).includes('ACOSCO') && h.slice(coupe).includes('EMPLOYEUR'));
+  assert.ok(!D.rendre(m, { personnes: [{ nom: 'A', fonction: 'Agent' }] }).includes('page-break-before'));
+  assert.deepStrictEqual(['Chef de division', 'Adjoint du chef de division', 'Chef de service', 'Ingénieur', 'Chef d\'atelier', 'Conducteur des travaux', 'Technicien', 'Agent de sécurité'].map(D.rangFonction), [0, 1, 2, 4, 5, 6, 7, 9]);
+});
