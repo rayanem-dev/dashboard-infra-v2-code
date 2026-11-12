@@ -253,6 +253,7 @@ function route_(req) {
     case 'donnees_multi': return donneesMulti_(req);
     case 'rapport_diapos': return rapportDiaposInjecter_(req);
     case 'rapports_chantiers': return rapportsChantiers_(req);
+    case 'pv_projets': return pvProjets_(req);
     case 'rapport_chantier_ouvrir': return rapportChantierOuvrir_(req);
     case 'tableau_bord': return tableauBord_(req);
     case 'diffusion_options': return diffusionOptions_(req);
@@ -632,6 +633,17 @@ function rapportsLus_() {
       avancement: r.avancement === '' || r.avancement == null ? '' : Number(r.avancement),
       visa_par: String(r.visa_par || ''), visa_note: String(r.visa_note || ''), visa_le: String(r.visa_le || ''), corrige_par: String(r.corrige_par || ''), corrige_le: String(r.corrige_le || ''), medias: RapportMedias.listeDe(r.medias) };
   });
+}
+/** Projets (chantiers en cours) et leur entreprise, pour la page « PV de réception coffrage et ferraillage » : mêmes chantiers que les rapports journaliers (droit rapports niveau 1). */
+function pvProjets_(req) {
+  var u = Auth.userFromToken(req.token), niv = niveauRapports_(u, 1);
+  assurerColonnes_('Utilisateurs', ['chantiers_sup']); u = Auth.userFromToken(req.token);
+  var vis = Rapports.chantiersVisibles(chantiersActifs_(), u, niv);
+  return { projets: vis.map(function (c) {
+    var ent = String(c.entreprise || '').trim(), nom = String(c.nom || '').trim();
+    if (ent && nom.toLowerCase().slice(-ent.length) === ent.toLowerCase()) nom = nom.slice(0, nom.length - ent.length).replace(/\s*[—–-]\s*$/, '').trim();   // « Intitulé — Entreprise » → « Intitulé »
+    return { nom: nom, entreprise: ent, contrat: String(c.contrat || '') };
+  }).filter(function (x) { return x.nom; }) };
 }
 function rapportsChantiers_(req) {
   var u = Auth.userFromToken(req.token), niv = niveauRapports_(u, 1);
