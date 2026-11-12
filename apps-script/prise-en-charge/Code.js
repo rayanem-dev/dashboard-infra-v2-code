@@ -793,7 +793,8 @@ function pecConstruireDoc_(doc, d) {
   cellule(boite.getCell(0, 0), "Demande de Prise en Charge", { police: "Times New Roman", taille: 14, gras: true, align: H.CENTER });
   const vide0 = milieu.getChild(0); if (vide0.getType() === DocumentApp.ElementType.PARAGRAPH && !vide0.asParagraph().getText() && milieu.getNumChildren() > 1) milieu.removeChild(vide0);
   const datePar = para(droite.getChild(0).asParagraph(), { align: H.RIGHT });
-  datePar.setText("Rhourde Nouss, le : " + d.jour).setSpacingBefore(44);
+  datePar.setText("Rhourde Nouss, le : " + d.jour);
+  datePar.setSpacingBefore(44);
   texte(datePar, { gras: true });
 
   // Les deux choix du modèle
