@@ -8,7 +8,7 @@ var Epi = (function () {
   /** Table de correspondance des vestes : taille UK → { lettre, poitrine (cm) }. */
   var TABLE = [{ lettre: 'XS', poitrine: '85–90', uk: 36 }, { lettre: 'S', poitrine: '90–96', uk: 38 }, { lettre: 'M', poitrine: '96–102', uk: 40 }, { lettre: 'L', poitrine: '102–108', uk: 42 },
     { lettre: 'XL', poitrine: '108–114', uk: 44 }, { lettre: 'XXL', poitrine: '114–120', uk: 46 }, { lettre: '3XL', poitrine: '120–126', uk: 48 }];
-  var ARTICLES = [['haut', 'T-shirt, veste, combinaison (haut)'], ['pantalon', 'Pantalon'], ['chaussures', 'Chaussures de sécurité'], ['veste_cuir', 'Veste en cuir (UK)']];
+  var ARTICLES = [['haut', 'T-shirt, veste, combinaison (haut)'], ['pantalon', 'Pantalon'], ['chaussures', 'Chaussures de sécurité'], ['veste_cuir', 'Veste / Parka (UK)']];
 
   function t(x) { return String(x == null ? '' : x).replace(/\s+/g, ' ').trim(); }
   function entier(x) { var s = t(x); return /^\d+$/.test(s) ? Number(s) : NaN; }
