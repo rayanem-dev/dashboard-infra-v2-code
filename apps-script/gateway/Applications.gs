@@ -6,6 +6,7 @@
 var SEED_APPS = [
  ["badges", "Badges prestataires", "Prépare et imprime les badges des prestataires (recto-verso, A4), numérotation automatique et historique de tout ce qui a été imprimé. Entreprises et contrats lus dans le CPM, noms et fonctions dans les Enquêtes administratives.", "🪪", "badges.html", 1, ""],
  ["rapports", "Rapports journaliers", "Saisie du rapport du jour par chantier (effectif, travaux, difficultés, commentaire) et suivi par la hiérarchie.", "📝", "rapports.html", 1],
+ ["rapports", "PV de réception coffrage et ferraillage", "Procès-verbal de réception du coffrage et du ferraillage avant autorisation de bétonnage : 21 points à cocher conforme / non conforme avec observations, conclusion (bétonnage autorisé ou réserves), recommandations générales et signatures ; à imprimer ou à envoyer.", "🏗️", "pv-coffrage.html", 1],
  ["rapports", "Statistiques", "Tous les carrés du tableau de bord de l'accueil en détail : présence sur site, rapports du jour, effectif, classement, suivi de la saisie, avancement, contrats, planning de la division, inventaire, documents établis.", "📊", "statistiques.html", 1],
  ["planning", "Planning & rotations", "Votre planning et, selon vos droits, celui de la division : 1 mois, 3 mois, 6 mois, 1 an.", "🗓️", "planning.html", 1],
  ["affectation", "Affectation du personnel", "Changez le service d'une personne directement dans l'Organigramme (BDDORGA) et dans le portail, avec historique et e-mail à l'intéressé, au chef de division et au secrétariat.", "🔀", "affectation.html", 2],
@@ -749,4 +750,12 @@ function ajouterCarteReservationBus_() {
   var props = PropertiesService.getScriptProperties();
   if (props.getProperty('CARTE_RESA_BUS_V1') === '1') return;
   try { ajouterApplicationsManquantes(); props.setProperty('CARTE_RESA_BUS_V1', '1'); try { CacheService.getScriptCache().remove('TBL_Applications'); } catch (e) {} } catch (e) { /* on réessaiera à la requête suivante */ }
+}
+
+
+/** Une seule fois : ajoute au catalogue la carte « PV de réception coffrage et ferraillage » (module rapports, niveau 1). */
+function ajouterCartePvCoffrage_() {
+  var props = PropertiesService.getScriptProperties();
+  if (props.getProperty('CARTE_PV_COFFRAGE_V1') === '1') return;
+  try { ajouterApplicationsManquantes(); props.setProperty('CARTE_PV_COFFRAGE_V1', '1'); try { CacheService.getScriptCache().remove('TBL_Applications'); } catch (e) {} } catch (e) { /* on réessaiera à la requête suivante */ }
 }

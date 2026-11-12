@@ -327,6 +327,7 @@ function preparerSimulation_() {
   if (typeof ajouterCarteStatistiques_ === 'function' && props.getProperty('SIMU_PRET') === '1') ajouterCarteStatistiques_();
   if (typeof ajouterCarteDechets_ === 'function' && props.getProperty('SIMU_PRET') === '1') ajouterCarteDechets_();
   if (typeof ajouterCarteReservationBus_ === 'function' && props.getProperty('SIMU_PRET') === '1') ajouterCarteReservationBus_();
+  if (typeof ajouterCartePvCoffrage_ === 'function' && props.getProperty('SIMU_PRET') === '1') ajouterCartePvCoffrage_();
   if (typeof masquerCarteStatsAvril_ === 'function' && props.getProperty('SIMU_PRET') === '1') masquerCarteStatsAvril_();
   if (typeof ajouterCarteParametres_ === 'function' && props.getProperty('SIMU_PRET') === '1') ajouterCarteParametres_();
   if (typeof migrerIconeBanchy_ === 'function' && props.getProperty('SIMU_PRET') === '1') migrerIconeBanchy_();
