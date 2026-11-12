@@ -74,6 +74,10 @@ function route_(req) {
     }
     case 'profil_enregistrer': return profilEnregistrer_(req);
     case 'profil_moi': return profilMoi_(req);
+    case 'perso_moi': return persoMoi_(req);
+    case 'perso_moi_maj': return persoMoiMaj_(req);
+    case 'perso_importer': return persoImporter_(req);
+    case 'perso_exporter': return persoExporter_(req);
     case 'epi_moi': return epiMoi_(req);
     case 'epi_enregistrer': return epiEnregistrer_(req);
     case 'epi_liste': return epiListe_(req);
