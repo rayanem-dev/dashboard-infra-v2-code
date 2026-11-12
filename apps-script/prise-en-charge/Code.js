@@ -780,19 +780,21 @@ function pecConstruireDoc_(doc, d) {
   const para = (p, o) => { o = o || {}; p.setAlignment(o.align || H.LEFT).setSpacingBefore(0).setSpacingAfter(o.apres || 0).setIndentStart(0).setIndentFirstLine(0); return p; };
   const cellule = (c, t, o) => { o = o || {}; c.setText(String(t == null ? "" : t)); c.setVerticalAlignment(o.v || V.CENTER).setPaddingTop(3).setPaddingBottom(3).setPaddingLeft(4).setPaddingRight(4); texte(c, o); for (let i = 0; i < c.getNumChildren(); i++) para(c.getChild(i).asParagraph(), o); };
 
-  // En-tête : logo et trois lignes à gauche, titre encadré et date à droite
-  const tete = body.appendTable([["", ""]]);
-  tete.setBorderWidth(0).setColumnWidth(0, 340).setColumnWidth(1, 422);
-  const gauche = tete.getCell(0, 0), droite = tete.getCell(0, 1);
-  gauche.setVerticalAlignment(V.TOP); droite.setVerticalAlignment(V.TOP);
+  // En-tête sur trois colonnes : logo et trois lignes à gauche, titre encadré CENTRÉ au milieu de la page, date à droite (plus bas que le haut du cadre)
+  const tete = body.appendTable([["", "", ""]]);
+  tete.setBorderWidth(0).setColumnWidth(0, 231).setColumnWidth(1, 300).setColumnWidth(2, 231);
+  const gauche = tete.getCell(0, 0), milieu = tete.getCell(0, 1), droite = tete.getCell(0, 2);
+  [gauche, milieu, droite].forEach(c => c.setVerticalAlignment(V.TOP));
   const pl = gauche.getChild(0).asParagraph(); para(pl);
   pl.appendInlineImage(Utilities.newBlob(Utilities.base64Decode(PEC_LOGO_B64_), "image/png", "logo.png")).setWidth(44).setHeight(66);
   ["Activité Exploration Production", "Division Production", "Direction Régionale Rhourde-Nouss"].forEach(t => texte(para(gauche.appendParagraph(t)), { gras: true }));
-  const boite = droite.appendTable([["Demande de Prise en Charge"]]);
-  boite.setColumnWidth(0, 300);
+  const boite = milieu.appendTable([["Demande de Prise en Charge"]]);
+  boite.setColumnWidth(0, 288);
   cellule(boite.getCell(0, 0), "Demande de Prise en Charge", { police: "Times New Roman", taille: 14, gras: true, align: H.CENTER });
-  texte(para(droite.appendParagraph("Rhourde Nouss, le : " + d.jour), { align: H.RIGHT, apres: 0 }), { gras: true });
-  const vide0 = droite.getChild(0); if (vide0.getType() === DocumentApp.ElementType.PARAGRAPH && !vide0.asParagraph().getText() && droite.getNumChildren() > 1) droite.removeChild(vide0);
+  const vide0 = milieu.getChild(0); if (vide0.getType() === DocumentApp.ElementType.PARAGRAPH && !vide0.asParagraph().getText() && milieu.getNumChildren() > 1) milieu.removeChild(vide0);
+  const datePar = para(droite.getChild(0).asParagraph(), { align: H.RIGHT });
+  datePar.setText("Rhourde Nouss, le : " + d.jour).setSpacingBefore(44);
+  texte(datePar, { gras: true });
 
   // Les deux choix du modèle
   texte(para(body.appendParagraph(""), { apres: 4 }));
