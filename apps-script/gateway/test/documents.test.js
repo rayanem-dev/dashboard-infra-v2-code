@@ -85,3 +85,10 @@ test('feuille de présence : classement hiérarchique, agents SH et prestataires
   assert.ok(!D.rendre(m, { personnes: [{ nom: 'A', fonction: 'Agent' }] }).includes('page-break-before'));
   assert.deepStrictEqual(['Chef de division', 'Adjoint du chef de division', 'Chef de service', 'Ingénieur', 'Chef d\'atelier', 'Conducteur des travaux', 'Technicien', 'Agent de sécurité'].map(D.rangFonction), [0, 1, 2, 4, 5, 6, 7, 9]);
 });
+
+test('les données personnelles de l\'agent préremplissent la date de naissance des documents', () => {
+  const u = { nom: 'X', naissance: '1984-03-04' };
+  ['pret-construction', 'attestation-conge', 'absence'].forEach(id => { const m = D.trouver(id); if (!m) return; const f = m.champs.find(c => c.k === 'naissance'); if (f) assert.strictEqual(D.valeursInitiales(m, u, '2026-11-12').naissance, '1984-03-04', id); });
+  const avec = D.modeles.filter(m => m.champs.some(c => c.k === 'naissance'));
+  assert.ok(avec.length >= 2); avec.forEach(m => assert.strictEqual(D.valeursInitiales(m, u, '2026-11-12').naissance, '1984-03-04', m.id));
+});
