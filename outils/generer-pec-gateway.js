@@ -17,7 +17,12 @@ function declarations(src) {
     if (!m) continue;
     const fn = /^(?:async\s+)?function/.test(L[i]), nom = fn ? m[1] : m[2];
     let fin = i;
-    if (fn) { while (fin < L.length && !/^\}\s*$/.test(L[fin])) fin += 1; }
+    if (fn) {
+      // fonction écrite sur UNE ligne (« function f() { … } ») : elle finit là ; sans cela elle avalait les déclarations suivantes jusqu'au prochain « } » en début de ligne
+      const ouv = (L[i].match(/\{/g) || []).length, fer = (L[i].match(/\}/g) || []).length;
+      if (ouv > 0 && ouv === fer && /\}\s*(\/\/.*)?$/.test(L[i])) fin = i;
+      else while (fin < L.length && !/^\}\s*$/.test(L[fin])) fin += 1;
+    }
     else { while (fin < L.length && !/;\s*(\/\/.*)?$/.test(L[fin])) fin += 1; }
     let debut = i;
     while (debut > 0 && (/^\s*(\/\*\*|\*|\*\/|\/\/)/.test(L[debut - 1]))) debut -= 1;
