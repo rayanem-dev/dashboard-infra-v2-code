@@ -139,3 +139,11 @@ test('données du rapport : mouvements avec motif, ancien et nouvel emplacement 
   assert.equal(r.kpis.deplaces, 1); assert.equal(r.kpis.articles, Object.keys(e.articles).length);
   assert.ok(r.positions.length >= 2);
 });
+
+test('rapport : une photo d\'un article sans mouvement ni écart apparaît (« vu, photo seule ») au lieu de compter sans jamais s\'afficher', () => {
+  const e = charge(); e.historique = e.historique.filter(h => M.invCle(h.inv) !== 'RR3');   // article sans aucune ligne d'historique (ex. importé avant la tenue de l'historique)
+  assert.ok(!M.rapportDonnees(e, '2026', {}).mouvements.some(m => M.invCle(m.inv) === 'RR3'));
+  const r = M.rapportDonnees(e, '2026', { RR3: { par: 'AGENT X', le: '2026-11-10T09:00:00Z' } });
+  assert.equal(r.kpis.photos, 1); assert.equal(r.vusPhoto.length, 1); assert.equal(r.vusPhoto[0].par, 'AGENT X'); assert.equal(r.vusPhoto[0].date, '2026-11-10'); assert.equal(r.vusPhoto[0].vu, true);
+  assert.equal(M.rapportDonnees(e, '2026', {}).vusPhoto.length, 0);
+});
