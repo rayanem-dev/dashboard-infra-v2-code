@@ -147,3 +147,13 @@ test('rapport : une photo d\'un article sans mouvement ni écart apparaît (« v
   assert.equal(r.kpis.photos, 1); assert.equal(r.vusPhoto.length, 1); assert.equal(r.vusPhoto[0].par, 'AGENT X'); assert.equal(r.vusPhoto[0].date, '2026-11-10'); assert.equal(r.vusPhoto[0].vu, true);
   assert.equal(M.rapportDonnees(e, '2026', {}).vusPhoto.length, 0);
 });
+
+test('marquer trouvé un article photographié : ligne « Article retrouvé » à la date de la photo, il quitte la liste « photo seule »', () => {
+  let e = charge(); e.historique = e.historique.filter(h => M.invCle(h.inv) !== 'RR3');
+  const photos = { RR3: { par: 'FEKHAR Abdelmadjid', le: '2026-11-06T10:00:00Z' } };
+  assert.equal(M.rapportDonnees(e, '2026', photos).vusPhoto.length, 1);
+  const a = e.articles.RR3, n = M.marquerTrouve(e, a.inv, a.position, undefined, new Date(photos.RR3.le).toISOString());
+  const h = n.historique[n.historique.length - 1]; assert.equal(h.source, 'Article retrouvé'); assert.equal(h.date.slice(0, 10), '2026-11-06'); assert.equal(n.articles.RR3.position, a.position);
+  const r = M.rapportDonnees(n, '2026', photos);
+  assert.equal(r.vusPhoto.length, 0); assert.ok(r.mouvements.some(m => m.inv === 'RR3' && m.trouve));
+});
