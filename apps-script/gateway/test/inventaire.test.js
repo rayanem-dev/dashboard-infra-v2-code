@@ -90,7 +90,7 @@ test('lecture de feuille : en-têtes repérés, valeurs « 91 000,00 », colonne
 });
 test('exports : inventaire avec ancienne position et date, historique, positions', () => {
   let e = M.deplacer(charge(), 'RR2', 'HANGAR 4', 'ok', '2026-11-02T09:00:00Z'); const t = M.versTableaux(e);
-  const l = t.inventaire.find(x => x[0] === 'RR2'); assert.equal(l[10], 'HANGAR 4'); assert.equal(l[11], 'ATELIER N°1 TRAVAUX NEUFS BASE DE VIE'); assert.equal(l[12], '2026-11-02');
+  const l = t.inventaire.find(x => x[0] === 'RR2'); assert.equal(l[10], 'HANGAR 4'); assert.equal(l[20], 'ATELIER N°1 TRAVAUX NEUFS BASE DE VIE'); assert.equal(l[21], '2026-11-02');
   assert.equal(t.historique.length, 1 + 7); assert.ok(t.positions.length > 1);
 });
 
@@ -108,14 +108,17 @@ test('résumé : « Trouvés » = statut « non trouvé AAAA » levé, hors arti
   const r = M.resume(e, 2026); assert.deepStrictEqual([r.articles, r.trouves, r.nonTrouves], [2, 1, 1]);
 });
 
-test('export : colonne « Objet trouvé » (OUI / NON), par, date, photo, et feuille Résumé cohérente avec les chiffres de la page', () => {
+test('export : colonnes du fichier source d\'abord (mêmes titres), puis statut, par, date, photo ; couleurs par statut ; résumé cohérent', () => {
   const M = require('../../../js/inventaire-moteur.js');
-  let e = M.nouvelEtat(); e = M.appliquerImport(e, [{ inv: 'A', position: 'P1' }, { inv: 'B', position: 'P2' }, { inv: 'C', position: 'P3' }], {}, { mode: 'ecarts', annee: 2026, date: '2026-11-01T08:00:00Z' }).etat;
+  let e = M.nouvelEtat(); e = M.appliquerImport(e, [{ inv: 'A', position: 'P1', ai: 'A' }, { inv: 'B', position: 'P2' }, { inv: 'C', position: 'P3' }], {}, { mode: 'ecarts', annee: 2026, date: '2026-11-01T08:00:00Z' }).etat;
   e = M.marquerTrouve(e, 'A', 'P1', 2026, '2026-11-03T08:00:00Z'); e.historique[e.historique.length - 1].par = 'BENALI Karim';
   e = M.marquerTrouve(e, 'B', 'P9', 2026, '2026-11-04T08:00:00Z');
-  const t = M.versTableaux(e, 2026, { A: true }), h = t.inventaire[0], ligne = x => t.inventaire.find(l => l[0] === x);
-  assert.deepEqual(h.slice(3, 7), ['Objet trouvé', 'Trouvé par', 'Trouvé le', 'Photo']);
-  assert.deepEqual(ligne('A').slice(3, 7), ['OUI', 'BENALI Karim', '2026-11-03', 'OUI']); assert.deepEqual(ligne('B').slice(3, 5), ['OUI', '']); assert.equal(ligne('C')[3], 'NON');
+  const t = M.versTableaux(e, 2026, { A: { par: 'FEKHAR', le: '2026-11-05T10:00:00Z' } }), h = t.inventaire[0], ligne = x => t.inventaire.find(l => l[0] === x);
+  assert.deepEqual(h.slice(0, 14), [' N ° Inv', ' Code SH', 'A/I', 'Indice', 'Strc', 'Inv', 'Désignation', 'Marque', 'Type', 'N° Série', 'Position', 'Imput', 'Etat', 'Valeur (DA)']);
+  assert.deepEqual(h.slice(14, 20), ['Statut', 'Trouvé par', 'Trouvé le', 'Photo', 'Photo par', 'Photo le']);
+  assert.deepEqual(ligne('A').slice(14, 20), ['Trouvé', 'BENALI Karim', '2026-11-03', 'OUI', 'FEKHAR', '2026-11-05']); assert.equal(ligne('A')[2], 'A');
+  assert.deepEqual(ligne('B').slice(14, 16), ['Trouvé', '']); assert.equal(ligne('C')[14], 'Non trouvé');
+  assert.deepEqual(t.statuts, t.inventaire.slice(1).map(l => ({ 'Trouvé': 'OUI', 'Non trouvé': 'NON', 'Hors liste': 'HORS LISTE' })[l[14]]));
   const r = M.resume(e, 2026); assert.equal(t.resume[2][1], r.trouves); assert.equal(t.resume[3][1], r.nonTrouves); assert.equal(t.resume[1][1], r.articles);
 });
 
