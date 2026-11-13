@@ -170,3 +170,12 @@ test('motif « Article créé » : affiché comme un article du fichier reçu (j
   const r = M.rapportDonnees(e, '2026', {}); assert.ok(r.mouvements.every(m => !/créé/i.test(m.motif)));
   assert.ok(M.versTableaux(e, 2026).historique.slice(1).every(l => !/créé/i.test(l[5])));
 });
+
+test('rapport : un article trouvé sans ligne d\'historique est listé (sans auteur ni date) : la liste des retrouvés égale le nombre de trouvés', () => {
+  let e = M.appliquerImport(M.nouvelEtat(), [L('T1', 'PC', 'B1'), L('T2', 'PC', 'B2'), L('T3', 'PC', 'B3')], {}, { mode: 'ecarts', annee: 2026, date: '2026-11-01T08:00:00Z' }).etat;
+  e.articles.T1.nonTrouve = {}; e.articles.T2.nonTrouve = {}; e.historique = e.historique.filter(h => !['T1', 'T2'].includes(h.inv));   // T1, T2 levés sans trace ; T3 reste non trouvé
+  const r = M.rapportDonnees(e, 2026, {});
+  assert.equal(r.sansTrace.length, 2); assert.ok(r.sansTrace.every(x => x.trouve && x.sansTrace));
+  const listes = r.mouvements.filter(x => x.trouve).length + r.vusPhoto.length + r.sansTrace.length;
+  assert.equal(listes, r.kpis.trouves);
+});
