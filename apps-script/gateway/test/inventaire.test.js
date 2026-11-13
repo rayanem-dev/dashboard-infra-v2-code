@@ -160,3 +160,13 @@ test('marquer trouvé un article photographié : ligne « Article retrouvé » �
   const r = M.rapportDonnees(n, '2026', photos);
   assert.equal(r.vusPhoto.length, 0); assert.ok(r.mouvements.some(m => m.inv === 'RR3' && m.trouve));
 });
+
+test('motif « Article créé » : affiché comme un article du fichier reçu (jamais « créé »), le texte technique reste en base', () => {
+  assert.equal(M.libelleMotif('Article créé', 'Import écarts 2026'), 'Article du fichier des écarts 2026 (importé)');
+  assert.equal(M.libelleMotif('Article créé', 'Import positions'), 'Article du fichier des positions (importé)');
+  assert.equal(M.libelleMotif('Rangé au magasin', 'Correction'), 'Rangé au magasin');
+  const e = M.appliquerImport(M.nouvelEtat(), [L('Z1', 'PC', 'BUREAU 1')], {}, { mode: 'ecarts', annee: 2026, date: '2026-11-01T08:00:00Z' }).etat;
+  assert.equal(e.historique[0].motif, 'Article créé');                                  // la logique du programme s'appuie sur ce texte
+  const r = M.rapportDonnees(e, '2026', {}); assert.ok(r.mouvements.every(m => !/créé/i.test(m.motif)));
+  assert.ok(M.versTableaux(e, 2026).historique.slice(1).every(l => !/créé/i.test(l[5])));
+});
