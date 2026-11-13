@@ -84,7 +84,9 @@ var NoteInterim = (function () {
   }
   /** Même personne ? (mots du nom dans n'importe quel ordre, accents et casse indifférents). */
   function memePersonne(a, b) { var k = function (s) { return sans(s).split(' ').filter(Boolean).sort().join(' '); }; return !!k(a) && k(a) === k(b); }
-  return { POSTES: POSTES, liste: liste, posteDe: posteDe, valider: valider, remplacements: remplacements, nomFichier: nomFichier, nomFamille: nomFamille, planParLibelles: planParLibelles, memePersonne: memePersonne, frDate: frDate };
+  /** Vrai si le texte d'un paragraphe est la mention « Édité par : … » du modèle (espaces insécables et casse tolérés : la lecture par RE2 de \s ne couvre pas les espaces insécables). */
+  function mentionEdite(texte) { return /^[\s\u00A0\u200B]*[ÉEé]dit[ée][\s\u00A0]+par\b/i.test(String(texte == null ? '' : texte)) || /\bHAMZA[\s\u00A0]+LO?UCIF\b/i.test(String(texte == null ? '' : texte)) && /dit[ée][\s\u00A0]+par/i.test(String(texte)); }
+  return { mentionEdite: mentionEdite, POSTES: POSTES, liste: liste, posteDe: posteDe, valider: valider, remplacements: remplacements, nomFichier: nomFichier, nomFamille: nomFamille, planParLibelles: planParLibelles, memePersonne: memePersonne, frDate: frDate };
 })();
 if (typeof module !== 'undefined') module.exports = NoteInterim;
 
@@ -148,7 +150,15 @@ function niGenerer_(req) {
       if (!edits.length) throw new Error('Le modèle n\'a pas la forme attendue (libellés « Durant l\'absence de Monsieur », « Fonction », « Code Fonction »…). Utilisez le modèle fourni (modele-note-interim.docx).');
       edits.sort(function (a, b) { return a.para !== b.para ? a.para - b.para : b.debut - a.debut; }).forEach(function (ed) { var tx = paras[ed.para].editAsText(); if (ed.fin > ed.debut) tx.deleteText(ed.debut, ed.fin - 1); if (ed.texte) tx.insertText(ed.debut, ed.texte); });
     }
-    parties.forEach(function (p) { p.replaceText('[ÉEé]dit[ée]\\s+par\\s*:?\\s*HAMZA\\s+LOUCIF', ''); p.replaceText('HAMZA\\s+LOUCIF', ''); p.replaceText('[ÉEé]dit[ée]\\s+par\\s*:?\\s*$', ''); });   // plus de mention « Édité par » (ni nom de l'ancien éditeur)
+    // mention « Édité par : … » : on vide le paragraphe qui la porte (en-tête, corps, pied, tableaux), quel que soit le nom et même avec des espaces insécables
+    parties.forEach(function (p) {   // findText parcourt aussi les tableaux et les cadres : on collecte d'abord les paragraphes, puis on les vide
+      try {
+        var trouves = [], r = p.findText('dit[ée][\\s\\x{00A0}]+par');
+        while (r) { var par = r.getElement().getParent(); if (par && par.getType() === DocumentApp.ElementType.PARAGRAPH && NoteInterim.mentionEdite(par.asParagraph().getText())) trouves.push(par.asParagraph()); r = p.findText('dit[ée][\\s\\x{00A0}]+par', r); }
+        trouves.forEach(function (t) { t.editAsText().setText(''); });
+      } catch (x) { /* mise en forme facultative */ }
+    });
+    parties.forEach(function (p) { p.replaceText('[ÉEé]dit[ée][\\s\\x{00A0}]+par[\\s\\x{00A0}]*:?[\\s\\x{00A0}]*HAMZA[\\s\\x{00A0}]+LOUCIF', ''); p.replaceText('HAMZA\\s+LOUCIF', ''); p.replaceText('[ÉEé]dit[ée]\\s+par\\s*:?\\s*$', ''); });   // plus de mention « Édité par » (ni nom de l'ancien éditeur)
     doc.saveAndClose();
     var pdf = dossier.createFile(DriveApp.getFileById(copie.getId()).getAs('application/pdf').setName(nom + '.pdf'));
     var id = Utilities.getUuid().slice(0, 12), sh = niFeuille_(), r = sh.getRange(sh.getLastRow() + 1, 1, 1, NI_ENTETES_.length); r.setNumberFormat('@');

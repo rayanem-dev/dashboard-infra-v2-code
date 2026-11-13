@@ -52,3 +52,9 @@ test('modèle d\'origine sans zones : valeurs remplacées après chaque libellé
   assert.strictEqual(appliquer('Code Fonction :                   4300045100', esp.filter(e => e.para === 1)), 'Code Fonction :                   4300045300');
   assert.strictEqual(appliquer('Du : 22 SEPTEMBRE 2026 Au : 18 OCTOBRE 2026', esp.filter(e => e.para === 2)), 'Du : 15/10/2026 Au : 08/11/2026');
 });
+
+test('mention « Édité par » reconnue (espaces insécables, majuscules, autre nom), pas les libellés de la note', () => {
+  const N = require('../NoteInterim.gs');
+  ['Édité par : HAMZA LOUCIF', 'Edité par : HAMZA LOUCIF', 'Édité par : HAMZA LOUCIF', '  édité par HAMZA LOUCIF', 'Édité par : ZERROUKI AREZKI'].forEach(t => assert.ok(N.mentionEdite(t), t));
+  ['Durant l\'absence de Monsieur : HADJADJ LAMINE', 'LE DIRECTEUR REGIONAL', 'Fait Rhourde-Nouss le : 13/11/2026', ''].forEach(t => assert.ok(!N.mentionEdite(t), t));
+});
