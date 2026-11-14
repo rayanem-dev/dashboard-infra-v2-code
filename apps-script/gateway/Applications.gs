@@ -288,6 +288,14 @@ var SEED_APPS = [
  ],
  [
   "cpm",
+  "Suivi CPM V6",
+  "Le fichier Suivi CPM dans le portail : tous les dossiers par statut, saisie et correction directes (type, étape, dates, ODS, durée, arrêts, prolongations…). Le fichier est mis à jour tout de suite et les calculs (statut, échéance, commentaire) suivent les mêmes règles que le script du fichier.",
+  "🧾",
+  "suivi-cpm-v6.html",
+  1
+ ],
+ [
+  "cpm",
   "Dossiers CPM — Détail",
   "Fiche détaillée de chaque cahier des charges, regroupée par statut : attribution, contrat, coordonnées fournisseur et échéances.",
   "🗂️",
@@ -758,4 +766,12 @@ function ajouterCartePvCoffrage_() {
   var props = PropertiesService.getScriptProperties();
   if (props.getProperty('CARTE_PV_COFFRAGE_V1') === '1') return;
   try { ajouterApplicationsManquantes(); props.setProperty('CARTE_PV_COFFRAGE_V1', '1'); try { CacheService.getScriptCache().remove('TBL_Applications'); } catch (e) {} } catch (e) { /* on réessaiera à la requête suivante */ }
+}
+
+
+/** Une seule fois : ajoute au catalogue la carte « Suivi CPM V6 » (module cpm, niveau 1 ; la modification exige le niveau 2). */
+function ajouterCarteSuiviCpmV6_() {
+  var props = PropertiesService.getScriptProperties();
+  if (props.getProperty('CARTE_SUIVI_CPM_V6') === '1') return;
+  try { ajouterApplicationsManquantes(); props.setProperty('CARTE_SUIVI_CPM_V6', '1'); try { CacheService.getScriptCache().remove('TBL_Applications'); } catch (e) {} } catch (e) { /* on réessaiera à la requête suivante */ }
 }
