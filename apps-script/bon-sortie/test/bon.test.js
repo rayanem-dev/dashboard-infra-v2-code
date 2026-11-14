@@ -51,3 +51,17 @@ test('« Je soussigné » signe comme preneur : il est dans le visa Preneur et l
   assert.ok(h.includes('<i>DAMECHE Reda</i>') && h.split('<i>DAMECHE Reda</i>').length === 2 && !h.includes('<i>BEN ARAB'));
   assert.ok(h.indexOf('Preneur') < h.indexOf('<i>DAMECHE Reda</i>') && h.indexOf('<i>DAMECHE Reda</i>') > h.indexOf('Personne habilitée'));
 });
+
+test('bons générés : liste du plus récent au plus ancien, suppression limitée au dossier de l\'application, « tout supprimer »', () => {
+  const C = require('../Code.js');
+  const fichier = (id, nom, date, parent) => { const f = { id, trashed: false, getId: () => id, getName: () => nom, getUrl: () => 'u/' + id, getSize: () => 2048, isTrashed: () => f.trashed, setTrashed(v) { f.trashed = v; return f; }, getDateCreated: () => ({ getTime: () => date }), getParents: () => { let d = false; return { hasNext: () => !d, next: () => { d = true; return parent; } }; } }; return f; };
+  const dossier = { getId: () => 'D1', getFiles() { const l = fich.filter(f => f.parent === dossier).map(f => f.f); let i = 0; return { hasNext: () => i < l.length, next: () => l[i++] }; } }, autre = { getId: () => 'D2' };
+  const fich = [{ f: fichier('a', 'Bon_ancien.pdf', 1000, dossier), parent: dossier }, { f: fichier('b', 'Bon_recent.pdf', 3000, dossier), parent: dossier }, { f: fichier('x', 'Autre.pdf', 2000, autre), parent: autre }];
+  global.DriveApp = { getFoldersByName: () => ({ hasNext: () => true, next: () => dossier }), getFileById: id => fich.filter(x => x.f.id === id)[0].f };
+  const r = C.listerBons(); assert.ok(r.success); assert.deepStrictEqual(r.fichiers.map(f => f.id), ['b', 'a']); assert.strictEqual(r.total, 2);
+  assert.strictEqual(C.supprimerBon('x').success, false);                       // hors du dossier : refusé
+  assert.strictEqual(fich[2].f.trashed, false);
+  assert.strictEqual(C.supprimerBon('a').success, true); assert.strictEqual(fich[0].f.trashed, true);
+  assert.deepStrictEqual(C.listerBons().fichiers.map(f => f.id), ['b']);
+  const t = C.supprimerTousLesBons(); assert.strictEqual(t.n, 1); assert.strictEqual(fich[1].f.trashed, true); assert.strictEqual(fich[2].f.trashed, false);
+});

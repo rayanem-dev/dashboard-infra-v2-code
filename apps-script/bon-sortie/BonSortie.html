@@ -102,6 +102,11 @@
       <button class="danger" id="btnSuppr" type="button">🗑️ Supprimer ce PDF</button>
     </div>
   </div>
+  <div class="carte" id="listeBons">
+    <h2>Bons générés <span id="nbBons" style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--doux)"></span></h2>
+    <div id="zoneBons"><p class="aide">Chargement…</p></div>
+    <div class="actions" style="margin-top:10px"><button class="sec" id="btnActualiser" type="button">↻ Actualiser</button><button class="danger" id="btnToutSuppr" type="button" hidden>🗑️ Tout supprimer</button></div>
+  </div>
 </main>
 
 <script>
@@ -165,7 +170,7 @@
         if (!r.success) { dire('❌ ' + r.error, true); return; }
         courant = r; $('resultat').style.display = 'block';
         $('liens').innerHTML = '<a href="' + r.pdfUrl + '" target="_blank" rel="noopener">📄 Ouvrir le PDF</a><a href="' + r.downloadUrl + '" target="_blank" rel="noopener">⬇️ Télécharger</a><span style="color:var(--doux)">' + r.fileName + '</span>';
-        dire('✅ Le bon est généré : imprimez-le en deux exemplaires ou envoyez-le par e-mail.');
+        dire('✅ Le bon est généré : imprimez-le en deux exemplaires ou envoyez-le par e-mail.'); chargerBons();
         $('resultat').scrollIntoView({ behavior: 'smooth' });
       })
       .withFailureHandler(e => { occupe(0, false); $('btnGenerer').textContent = '📄 Générer le bon (PDF)'; dire('❌ ' + e.message, true); })
@@ -185,11 +190,44 @@
   });
   $('btnSuppr').addEventListener('click', () => {
     if (!courant || !confirm('Supprimer ce PDF de Drive ?')) return; occupe(0, true);
-    google.script.run.withSuccessHandler(r => { occupe(0, false); if (r.success) { courant = null; $('resultat').style.display = 'none'; dire('PDF supprimé.'); } else dire('❌ ' + r.error, true); })
+    google.script.run.withSuccessHandler(r => { occupe(0, false); if (r.success) { courant = null; $('resultat').style.display = 'none'; dire('PDF supprimé.'); chargerBons(); } else dire('❌ ' + r.error, true); })
       .withFailureHandler(e => { occupe(0, false); dire('❌ ' + e.message, true); }).supprimerBon(courant.fileId);
   });
   $('btnVider').addEventListener('click', () => { document.querySelectorAll('input:not([type=date]), textarea').forEach(e => e.value = ''); ['hDate', 'pDate'].forEach(i => $(i).value = aujourdhui()); $('cDate').value = ''; $('resultat').style.display = 'none'; courant = null; dire(''); });
-  initialiser();
+  /* ---------- bons générés : ouvrir, imprimer en un clic, supprimer, tout supprimer ---------- */
+  const fr = ms => { const d = new Date(ms); return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+  function bouton(txt, cls, fn) { const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.textContent = txt; b.style.cssText = 'padding:6px 10px;font-size:13px'; b.addEventListener('click', fn); return b; }
+  function imprimerDirect(id, b) {
+    const txt = b.textContent; b.disabled = true; b.textContent = '⏳';
+    google.script.run.withSuccessHandler(r => {
+      b.disabled = false; b.textContent = txt; if (!r.success) { dire('❌ ' + r.error, true); return; }
+      const oct = Uint8Array.from(atob(r.data), c => c.charCodeAt(0)), url = URL.createObjectURL(new Blob([oct], { type: 'application/pdf' })), fr0 = document.createElement('iframe');
+      fr0.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'; fr0.src = url; document.body.appendChild(fr0);
+      fr0.onload = () => { try { fr0.contentWindow.focus(); fr0.contentWindow.print(); } catch (e) { window.open(url, '_blank'); } setTimeout(() => { URL.revokeObjectURL(url); fr0.remove(); }, 60000); };
+    }).withFailureHandler(e => { b.disabled = false; b.textContent = txt; dire('❌ ' + e.message, true); }).lireBonPourImpression(id);
+  }
+  function chargerBons() {
+    google.script.run.withSuccessHandler(r => {
+      const z = $('zoneBons'); z.textContent = '';
+      if (!r.success) { z.innerHTML = '<p class="aide">⚠ ' + String(r.error || '').replace(/</g, '&lt;') + '</p>'; return; }
+      $('nbBons').textContent = '(' + r.total + ')'; $('btnToutSuppr').hidden = !r.total;
+      if (!r.fichiers.length) { z.innerHTML = '<p class="aide">Aucun bon généré pour le moment.</p>'; return; }
+      r.fichiers.forEach(f => {
+        const l = document.createElement('div'); l.style.cssText = 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--bord)';
+        const t = document.createElement('div'); t.style.cssText = 'flex:1 1 260px;min-width:0'; const n = document.createElement('div'); n.style.cssText = 'font-weight:700;font-size:13.5px;overflow-wrap:anywhere'; n.textContent = f.nom.replace(/\.pdf$/i, '').replace(/_/g, ' '); const d = document.createElement('div'); d.style.cssText = 'font-size:12px;color:var(--doux)'; d.textContent = fr(f.date) + (f.taille ? ' · ' + Math.max(1, Math.round(f.taille / 1024)) + ' Ko' : ''); t.appendChild(n); t.appendChild(d); l.appendChild(t);
+        const a = document.createElement('a'); a.href = f.url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = '📄 Ouvrir'; a.style.cssText = 'font-size:13px;font-weight:700;color:var(--orange);text-decoration:none'; l.appendChild(a);
+        l.appendChild(bouton('🖨 Imprimer', 'sec', ev => imprimerDirect(f.id, ev.currentTarget)));
+        l.appendChild(bouton('🗑', 'danger', () => { if (!confirm('Supprimer « ' + f.nom + ' » ?')) return; google.script.run.withSuccessHandler(x => { x.success ? chargerBons() : dire('❌ ' + x.error, true); }).withFailureHandler(e => dire('❌ ' + e.message, true)).supprimerBon(f.id); }));
+        z.appendChild(l);
+      });
+    }).withFailureHandler(e => { $('zoneBons').textContent = '⚠ ' + e.message; }).listerBons();
+  }
+  $('btnActualiser').addEventListener('click', chargerBons);
+  $('btnToutSuppr').addEventListener('click', () => {
+    if (!confirm('Supprimer TOUS les bons générés ? (ils vont dans la corbeille de Drive, récupérables 30 jours)')) return;
+    google.script.run.withSuccessHandler(r => { if (r.success) { courant = null; $('resultat').style.display = 'none'; dire(r.n + ' bon(s) supprimé(s).'); chargerBons(); } else dire('❌ ' + r.error, true); }).withFailureHandler(e => dire('❌ ' + e.message, true)).supprimerTousLesBons();
+  });
+  initialiser(); chargerBons();
 </script>
 <script src="https://rayanem-dev.github.io/DashBoard-Infra-v2/js/pied.js" data-nom="Bon de sortie matériel"></script>
 <style>
