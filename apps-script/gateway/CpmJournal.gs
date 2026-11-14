@@ -15,6 +15,8 @@ var CPM_CHAMPS_ = [
   { k: 'n_contrat', c: 13, l: 'N° de contrat' }, { k: 'montant', c: 14, l: 'Montant' }, { k: 'date_signature', c: 15, l: 'Date de signature' },
   { k: 'date_ods', c: 16, l: 'Date ODS' }, { k: 'duree_contrat', c: 17, l: 'Durée du contrat (mois)' }, { k: 'echeance', c: 18, l: 'Échéance du contrat' }
 ];
+// Arrêts / reprises de chantier (colonnes AK à AR) : lus pour le calcul du délai, hors suivi des changements ci-dessus
+var CPM_CHAMPS_ARRETS_ = [{ k: 'arret1', c: 36 }, { k: 'reprise1', c: 37 }, { k: 'arret2', c: 38 }, { k: 'reprise2', c: 39 }, { k: 'prol1', c: 40 }, { k: 'prol2', c: 41 }, { k: 'fin1', c: 42 }, { k: 'fin2', c: 43 }];
 var CPM_COL_N_DOSSIER_ = 2, CPM_COL_TYPE_ = 1;
 var CPM_URL_PORTAIL_ = 'https://rayanem-dev.github.io/DashBoard-Infra-v2/Dossiers_CPM.html';
 
@@ -36,6 +38,7 @@ function cpmEnregistrements_(lignes) {
     if (vus[cle]) { vus[cle] += 1; cle += '#' + vus[cle]; } else vus[cle] = 1;
     var rec = { cle: cle, n_dossier: n, categorie: cpmVal_(r[CPM_COL_TYPE_]) };
     CPM_CHAMPS_.forEach(function (f) { rec[f.k] = cpmVal_(r[f.c]); });
+    CPM_CHAMPS_ARRETS_.forEach(function (f) { rec[f.k] = cpmVal_(r[f.c]); });
     dossiers[cle] = rec; ordre.push(cle);
   });
   return { ordre: ordre, dossiers: dossiers };
@@ -76,10 +79,9 @@ function cpmEcheances_(etat, aujourdhui) {
     var ods = cpmDateFr_(d.date_ods), duree = parseFloat(String(d.duree_contrat).replace(',', '.')) || null, ech = cpmDateFr_(d.echeance);
     if (!ech && ods && duree) { ech = new Date(ods); ech.setMonth(ech.getMonth() + Math.round(duree)); }
     if (!ech || !ods) return;
-    var total = Math.round((ech - ods) / 864e5), restants = Math.round((ech - auj) / 864e5);
-    if (total <= 0) return;
-    var pct = Math.max(0, Math.min(100, Math.round(((total - restants) / total) * 100)));
-    if (pct >= 60) res.push({ dossier: d.intitule, restants: restants, pct: pct, echeance: ech });
+    if (Math.round((ech - ods) / 864e5) <= 0) return;
+    var an = Arrets.analyser({ echeance: ech, ods: ods, aujourdhui: auj, arrets: Arrets.lireArrets(d, cpmDateFr_) });
+    if (an.pctDelai !== null && an.pctDelai >= 60) res.push({ dossier: d.intitule, restants: an.joursRestants, pct: an.pctDelai, echeance: an.finEffective, joursArret: an.joursArret });
   });
   return res.sort(function (a, b) { return a.restants - b.restants; });
 }

@@ -212,10 +212,12 @@ var Rapports = (function () {
       var d = parContrat[c.id] || null, ods = d ? dateFr(d.date_ods) : null, ech = d ? dateFr(d.echeance) : null;
       var duree = d ? parseFloat(String(d.duree_contrat).replace(',', '.')) || null : null;
       if (ech == null && ods != null && duree) { var x = new Date(ods); x.setUTCMonth(x.getUTCMonth() + Math.round(duree)); ech = x.getTime(); }
-      var delai = null, restants = null;
+      var delai = null, restants = null, arretTxt = '';
       if (ods != null && ech != null && aujMs != null && ech > ods) {
-        delai = Math.max(0, Math.min(100, Math.round(((aujMs - ods) / (ech - ods)) * 100)));
-        restants = Math.round((ech - aujMs) / 864e5);
+        // arrêts / reprises de chantier : le délai ne court pas pendant un arrêt et la fin est repoussée d'autant
+        var an = Arrets.analyser({ echeance: new Date(ech), ods: new Date(ods), aujourdhui: new Date(aujMs), arrets: Arrets.lireArrets(d, function (v) { var m = dateFr(v); return m == null ? null : new Date(m); }) });
+        delai = an.pctDelai; restants = an.joursRestants; ech = an.finEffective.getTime();
+        if (an.joursArret > 0) arretTxt = an.enArret ? 'arrêté depuis le ' + isoDe(an.arretDepuis.getTime()).split('-').reverse().join('/') + ' (' + an.joursArret + ' j)' : 'dont ' + an.joursArret + ' j d\'arrêt';
       }
       var rs = rapports.filter(function (r) { return norm(r.chantier) === norm(c.id); }).sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
       var dern = rs[0] || null, avancement = null, lignes = [];
@@ -228,7 +230,7 @@ var Rapports = (function () {
       }
       return {
         id: c.id, nom: d && d.intitule ? d.intitule : c.nom, contrat: c.contrat, entreprise: c.entreprise || (d ? d.attribue_a : ''), service: c.service || '',
-        fiche: c.fiche || '', suivi: c.suivi || '', montant: d ? d.montant : '', ods: ods == null ? '' : isoDe(ods), echeance: ech == null ? '' : isoDe(ech), delai_pct: delai, jours_restants: restants,
+        fiche: c.fiche || '', suivi: c.suivi || '', montant: d ? d.montant : '', ods: ods == null ? '' : isoDe(ods), echeance: ech == null ? '' : isoDe(ech), delai_pct: delai, jours_restants: restants, delai_arret: arretTxt,
         avancement: avancement, dernier: dern ? { date: dern.date, auteur: dern.auteur_nom || '', effectif: dern.effectif, difficultes: dern.difficultes || '', lignes: lignes.slice(0, 30) } : null,
         rapports_7j: il7 == null ? 0 : rs.filter(function (r) { return r.date >= il7 && r.date <= auj; }).length
       };

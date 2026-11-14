@@ -2,6 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 global.Dates = require('../Dates.gs');
+global.Arrets = require('../ArretsCpm.gs');
 const Rapports = require('../Rapports.gs');
 
 const AUJ = '2026-10-13', IDS = ['forage_rns', 'terrassement_rns'];
