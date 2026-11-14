@@ -215,9 +215,9 @@ var Rapports = (function () {
       var delai = null, restants = null, arretTxt = '';
       if (ods != null && ech != null && aujMs != null && ech > ods) {
         // arrêts / reprises de chantier : le délai ne court pas pendant un arrêt et la fin est repoussée d'autant
-        var an = Arrets.analyser({ echeance: new Date(ech), ods: new Date(ods), aujourdhui: new Date(aujMs), arrets: Arrets.lireArrets(d, function (v) { var m = dateFr(v); return m == null ? null : new Date(m); }) });
-        delai = an.pctDelai; restants = an.joursRestants; ech = an.finEffective.getTime();
-        if (an.joursArret > 0) arretTxt = an.enArret ? 'arrêté depuis le ' + isoDe(an.arretDepuis.getTime()).split('-').reverse().join('/') + ' (' + an.joursArret + ' j)' : 'dont ' + an.joursArret + ' j d\'arrêt';
+        var an = Arrets.analyser(Object.assign({ echeance: new Date(ech), inclus: !!d.echeance, ods: new Date(ods), aujourdhui: new Date(aujMs) }, Arrets.lireChamps(d, function (v) { var m = dateFr(v); return m == null ? null : new Date(m); })));
+        delai = an.pctDelai; restants = an.joursRestants; ech += Math.round((an.finEffective.getTime() - new Date(ech).getTime()) / 864e5) * 864e5;
+        arretTxt = Arrets.mention(an);
       }
       var rs = rapports.filter(function (r) { return norm(r.chantier) === norm(c.id); }).sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
       var dern = rs[0] || null, avancement = null, lignes = [];

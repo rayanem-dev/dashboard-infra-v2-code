@@ -80,7 +80,7 @@ function cpmEcheances_(etat, aujourdhui) {
     if (!ech && ods && duree) { ech = new Date(ods); ech.setMonth(ech.getMonth() + Math.round(duree)); }
     if (!ech || !ods) return;
     if (Math.round((ech - ods) / 864e5) <= 0) return;
-    var an = Arrets.analyser({ echeance: ech, ods: ods, aujourdhui: auj, arrets: Arrets.lireArrets(d, cpmDateFr_) });
+    var an = Arrets.analyser(Object.assign({ echeance: ech, inclus: !!cpmDateFr_(d.echeance), ods: ods, aujourdhui: auj }, Arrets.lireChamps(d, cpmDateFr_)));
     if (an.pctDelai !== null && an.pctDelai >= 60) res.push({ dossier: d.intitule, restants: an.joursRestants, pct: an.pctDelai, echeance: an.finEffective, joursArret: an.joursArret });
   });
   return res.sort(function (a, b) { return a.restants - b.restants; });
