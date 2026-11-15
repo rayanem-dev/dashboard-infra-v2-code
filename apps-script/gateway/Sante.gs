@@ -9,17 +9,18 @@
  * Partie PURE (testée en Node : test/sante.test.js) puis les actions de la passerelle.
  */
 var Sante = (function () {
-  var LIMITE_CELLULES = 10000000, SEUIL_ONGLET = 500000, MARGE_LIGNES = 10, JOURNAL_JOURS = 180, TOLERANCE_VIDE = 100;
+  var LIMITE_CELLULES = 10000000, SEUIL_ONGLET = 500000, MARGE_LIGNES = 200, MARGE_COLONNES = 5, COLONNES_MIN = 26, JOURNAL_JOURS = 180, TOLERANCE_VIDE = 100;   // marges larges : le code écrit parfois dans une colonne ou des lignes pas encore utilisées, et certains onglets ont un format « texte » sur toute la grille
   function nombre(n) { return Number(n) || 0; }
   /** infos = [{ nom, lignes (utilisées), maxLignes, colonnes (utilisées), maxColonnes }] → onglets avec cellules, cellules vides inutiles, drapeaux. */
   function onglets(infos) {
     var total = 0, videsTotal = 0;
     var l = (infos || []).map(function (o) {
       var cel = nombre(o.maxLignes) * nombre(o.maxColonnes), utiles = Math.max(nombre(o.lignes), 1) * Math.max(nombre(o.colonnes), 1);
-      var vides = Math.max(0, cel - Math.max(nombre(o.lignes) + MARGE_LIGNES, 1) * Math.max(nombre(o.colonnes) + 1, 1));
+      var gardeL = Math.min(nombre(o.maxLignes), nombre(o.lignes) + MARGE_LIGNES), gardeC = Math.min(nombre(o.maxColonnes), Math.max(nombre(o.colonnes) + MARGE_COLONNES, COLONNES_MIN));
+      var vides = Math.max(0, cel - gardeL * gardeC);
       total += cel; videsTotal += vides;
       return { nom: o.nom, lignes: nombre(o.lignes), colonnes: nombre(o.colonnes), cellules: cel, utiles: utiles, vides: vides, gros: cel >= SEUIL_ONGLET,
-               optimisable: nombre(o.maxLignes) - nombre(o.lignes) > TOLERANCE_VIDE || nombre(o.maxColonnes) - nombre(o.colonnes) > 4 };
+               optimisable: nombre(o.maxLignes) - nombre(o.lignes) > MARGE_LIGNES + TOLERANCE_VIDE || nombre(o.maxColonnes) > Math.max(nombre(o.colonnes) + MARGE_COLONNES, COLONNES_MIN) };
     }).sort(function (a, b) { return b.cellules - a.cellules; });
     return { onglets: l, cellules: total, part: total / LIMITE_CELLULES, vides: videsTotal, limite: LIMITE_CELLULES };
   }
@@ -44,7 +45,7 @@ var Sante = (function () {
   }
   /** Note globale : 'ok' | 'attention' | 'probleme' à partir de compteurs { erreurs, avertissements }. */
   function niveau(c) { return c.erreurs > 0 ? 'probleme' : c.avertissements > 0 ? 'attention' : 'ok'; }
-  return { onglets: onglets, declencheurs: declencheurs, planJournal: planJournal, niveau: niveau, JOURNAL_JOURS: JOURNAL_JOURS, MARGE_LIGNES: MARGE_LIGNES, TOLERANCE_VIDE: TOLERANCE_VIDE };
+  return { onglets: onglets, declencheurs: declencheurs, planJournal: planJournal, niveau: niveau, JOURNAL_JOURS: JOURNAL_JOURS, MARGE_LIGNES: MARGE_LIGNES, MARGE_COLONNES: MARGE_COLONNES, COLONNES_MIN: COLONNES_MIN, TOLERANCE_VIDE: TOLERANCE_VIDE };
 })();
 
 // ---------- actions de la passerelle ----------
@@ -143,9 +144,10 @@ function santeOptimiser_(req) {
       res.push({ id: 'journal', titre: 'Journal « ' + nom + ' » : lignes de plus de ' + jours + ' jours', n: p.aSupprimer, fait: !simulation && p.aSupprimer > 0, detail: p.aSupprimer ? p.aSupprimer + ' ligne(s) sur ' + p.total : 'rien à purger' });
     });
     if (actions.indexOf('grille') >= 0) santeOngletsDe_(db).forEach(function (o) {
-      var s = db.getSheetByName(o.nom), gain = 0, lignesVides = o.maxLignes - o.lignes, colsVides = o.maxColonnes - o.colonnes;
-      if (lignesVides > Sante.TOLERANCE_VIDE) { var garde = Math.max(o.lignes + Sante.MARGE_LIGNES, s.getFrozenRows() + 1); if (o.maxLignes > garde) { gain += (o.maxLignes - garde) * o.maxColonnes; if (!simulation) s.deleteRows(garde + 1, o.maxLignes - garde); } }
-      if (colsVides > 4) { var gardeC = Math.max(o.colonnes + 1, s.getFrozenColumns() + 1); var maxL = simulation ? o.maxLignes : s.getMaxRows(); if (o.maxColonnes > gardeC) { gain += (o.maxColonnes - gardeC) * maxL; if (!simulation) s.deleteColumns(gardeC + 1, o.maxColonnes - gardeC); } }
+      var s = db.getSheetByName(o.nom), gain = 0, garde = Math.max(o.lignes + Sante.MARGE_LIGNES, s.getFrozenRows() + 1), gardeC = Math.max(o.colonnes + Sante.MARGE_COLONNES, Sante.COLONNES_MIN, s.getFrozenColumns() + 1);
+      // lignes : on garde une large réserve sous les données ; colonnes : on ne retire que celles au-delà de la grille standard (Z) et de 5 colonnes de réserve
+      if (o.maxLignes - garde > Sante.TOLERANCE_VIDE) { gain += (o.maxLignes - garde) * Math.min(o.maxColonnes, gardeC); if (!simulation) s.deleteRows(garde + 1, o.maxLignes - garde); }
+      if (o.maxColonnes > gardeC) { gain += (o.maxColonnes - gardeC) * Math.min(o.maxLignes, garde); if (!simulation) s.deleteColumns(gardeC + 1, o.maxColonnes - gardeC); }
       if (gain > 0) res.push({ id: 'grille', titre: 'Onglet « ' + o.nom + ' » : lignes et colonnes vides', n: gain, fait: !simulation, detail: gain.toLocaleString('fr-FR') + ' cellule(s) vide(s) libérée(s)' });
     });
     if (actions.indexOf('declencheurs') >= 0) {
