@@ -35,6 +35,7 @@ jobs:
           rm -f _site/*-ancien.html         # anciennes pages (données non protégées) : non publiées
           # version.json = version de js/version.js (comparée par le pied de page : ✓ à jour / ⚠ à déployer)
           node -e "const v=require('fs').readFileSync('js/version.js','utf8').match(/PORTAIL_VERSION = '([^']+)'/)[1]; require('fs').writeFileSync('_site/version.json', JSON.stringify({version: v}))"
+          node outils/sante-site.js _site/sante-site.json   # contrôle global (page Santé) : poids, scripts, appels sans route
           find _site -name '*.md' -delete   # notes de documentation (ex. badges/README.md) : pas dans le site
           # contrôle : aucun fichier qui n'a pas à être public
           if find _site -name '*.gs' -o -name '*.md' -o -name '.env*' | grep -q .; then echo '::error::Fichier non public dans le site'; find _site -name '*.gs' -o -name '*.md' -o -name '.env*'; exit 1; fi

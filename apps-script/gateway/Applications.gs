@@ -13,6 +13,7 @@ var SEED_APPS = [
  ["simulation", "Simulation de planning", "Testez une modification de rotation sans rien enregistrer, mettez deux agents en vis-à-vis, puis émettez la demande de modification à signer.", "🧪", "simulation.html", 1],
  ["admin", "Contrôle de l'annuaire", "Compare les fiches contact avec BDDORGA et liste les divergences (téléphone, e-mail, matricule, identifiant SONA, employeur) pour les corriger.", "🔎", "divergences.html", 3, "secretariat"],
  ["admin", "Paramètres", "Les petits réglages de tous les programmes au même endroit : destinataires des envois, heures par agent, taux et seuils du benchmark, adresse du portail. Réservé au secrétariat.", "⚙️", "parametres.html", 3, "secretariat"],
+ ["admin", "Santé du site", "Vue globale de la santé du portail : poids du site, contrôle des scripts et des appels, taille du classeur, dossiers de documents générés (et ceux qu'on aurait oubliés), déclencheurs, quotas, avec un bouton qui optimise tout ce qui peut l'être.", "🩺", "sante.html", 3, "secretariat"],
  ["admin", "Gestion des privilèges", "Rôles, droits par module, exceptions individuelles, comptes et codes de secours.", "🛡️", "privileges.html", 3, "secretariat"],
  [
   "logistique",
@@ -774,4 +775,12 @@ function ajouterCarteSuiviCpmV6_() {
   var props = PropertiesService.getScriptProperties();
   if (props.getProperty('CARTE_SUIVI_CPM_V6') === '1') return;
   try { ajouterApplicationsManquantes(); props.setProperty('CARTE_SUIVI_CPM_V6', '1'); try { CacheService.getScriptCache().remove('TBL_Applications'); } catch (e) {} } catch (e) { /* on réessaiera à la requête suivante */ }
+}
+
+
+/** Une seule fois : ajoute au catalogue la carte « Santé du site » (module administration, secrétariat). */
+function ajouterCarteSante_() {
+  var props = PropertiesService.getScriptProperties();
+  if (props.getProperty('CARTE_SANTE_V1') === '1') return;
+  try { ajouterApplicationsManquantes(); props.setProperty('CARTE_SANTE_V1', '1'); try { CacheService.getScriptCache().remove('TBL_Applications'); } catch (e) {} } catch (e) { /* on réessaiera à la requête suivante */ }
 }

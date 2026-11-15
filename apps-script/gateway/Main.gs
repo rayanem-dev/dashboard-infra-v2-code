@@ -143,6 +143,9 @@ function route_(req) {
     case 'reservation_bus_trajet_supprimer': return reservationBusTrajetSupprimer_(req);
     case 'cpm_v6_lire': return cpmV6Lire_(req);
     case 'cpm_v6_enregistrer': return cpmV6Enregistrer_(req);
+    case 'sante_etat': return santeEtat_(req);
+    case 'sante_optimiser': return santeOptimiser_(req);
+    case 'sante_drive_purger': return santeDrivePurger_(req);
     case 'vivier_liste': return vivierListe_(req);
     case 'vivier_enregistrer': return vivierEnregistrer_(req);
     case 'vivier_supprimer': return vivierSupprimer_(req);
