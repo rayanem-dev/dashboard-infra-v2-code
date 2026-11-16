@@ -242,7 +242,7 @@ var SEED_APPS = [
  [
   "pilotage",
   "Carte des puits",
-  "Où sont les puits : recherche par nom, position sur la carte, votre position GPS, distance et direction, itinéraire. Fonctionne sans réseau une fois ouverte une première fois avec connexion (données et fond de carte gardés sur l'appareil).",
+  "Où sont les puits : recherche par nom, position sur la carte, votre position GPS, distance et direction, itinéraire. Fond de carte en relief, téléchargé une seule fois pour tous (cache commun dans le Drive du portail). Fonctionne sans réseau une fois ouverte avec connexion (positions et relief gardés sur l'appareil).",
   "🛢️",
   "puits.html",
   1
