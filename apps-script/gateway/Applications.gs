@@ -241,6 +241,14 @@ var SEED_APPS = [
  ],
  [
   "pilotage",
+  "Carte des puits",
+  "Où sont les puits : recherche par nom, position sur la carte, votre position GPS, distance et direction, itinéraire. Fonctionne sans réseau une fois ouverte une première fois avec connexion (données et fond de carte gardés sur l'appareil).",
+  "🛢️",
+  "puits.html",
+  1
+ ],
+ [
+  "pilotage",
   "Rapport Hebdomadaire Infra",
   "Suivi régulier des activités et avancement des projets. Synthèse hebdomadaire destinée à la direction.",
   "📈",
@@ -783,4 +791,12 @@ function ajouterCarteSante_() {
   var props = PropertiesService.getScriptProperties();
   if (props.getProperty('CARTE_SANTE_V1') === '1') return;
   try { ajouterApplicationsManquantes(); props.setProperty('CARTE_SANTE_V1', '1'); try { CacheService.getScriptCache().remove('TBL_Applications'); } catch (e) {} } catch (e) { /* on réessaiera à la requête suivante */ }
+}
+
+
+/** Une seule fois : ajoute au catalogue la carte « Carte des puits » (module pilotage, niveau 1). */
+function ajouterCartePuits_() {
+  var props = PropertiesService.getScriptProperties();
+  if (props.getProperty('CARTE_PUITS_V1') === '1') return;
+  try { ajouterApplicationsManquantes(); props.setProperty('CARTE_PUITS_V1', '1'); try { CacheService.getScriptCache().remove('TBL_Applications'); } catch (e) {} } catch (e) { /* on réessaiera à la requête suivante */ }
 }

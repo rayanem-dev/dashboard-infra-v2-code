@@ -146,6 +146,8 @@ function route_(req) {
     case 'sante_etat': return santeEtat_(req);
     case 'sante_optimiser': return santeOptimiser_(req);
     case 'sante_drive_purger': return santeDrivePurger_(req);
+    case 'puits_liste': return puitsListe_(req);
+    case 'puits_importer': return puitsImporter_(req);
     case 'vivier_liste': return vivierListe_(req);
     case 'vivier_enregistrer': return vivierEnregistrer_(req);
     case 'vivier_supprimer': return vivierSupprimer_(req);

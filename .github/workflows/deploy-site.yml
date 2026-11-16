@@ -27,7 +27,7 @@ jobs:
       - name: Construire le site (rien d'autre que les fichiers du site)
         run: |
           mkdir _site
-          cp -r *.html *.json *.png sw.js css js img badges _site/
+          cp -r *.html *.json *.png sw.js sw-puits.js css js img badges _site/
           printf 'User-agent: *\nDisallow: /\n' > _site/robots.txt   # site interne : à ne pas indexer
           touch _site/.nojekyll
           echo "${GITHUB_SHA} $(date -u +%Y-%m-%dT%H:%M:%SZ)" > _site/build.txt   # horodatage : chaque exécution crée un nouveau commit public, donc une nouvelle publication GitHub Pages (même sans changement de fichier)
