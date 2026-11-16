@@ -1,5 +1,5 @@
 /**
- * SIGNALEMENTS TERRAIN (page signalements.html, carte des puits) : n'importe quel compte du portail signale un dessablage à faire (mécanique ou manuel),
+ * SIGNALER ROUTE BARRÉE (page signalements.html, carte des puits) — alertes terrain : n'importe quel compte du portail signale un dessablage à faire (mécanique ou manuel),
  * une route barrée ou ensablée, ou un autre travail ; les responsables sont alertés par e-mail, suivent le traitement et rendent compte.
  *  - signal_creer     : tout compte connecté (module « signalement » niveau 1) ; 30 signalements par jour et par personne au plus ;
  *  - signal_liste     : niveau 1 = SES signalements ; avec accès à la carte des puits (module « puits ») = tous les signalements en cours (position comprise) ;
@@ -12,7 +12,7 @@
 var Signal = (function () {
   var CATEGORIES = { dessablage: 'Dessablage', route: 'Route barrée ou ensablée', autre: 'Autres travaux' };
   var SOUS_TYPES = { mecanique: 'mécanique', manuel: 'manuel', inconnu: 'à préciser' };
-  var STATUTS = { ouvert: 'Signalé', pris: 'Pris en charge', realise: 'Réalisé', annule: 'Annulé' };
+  var STATUTS = { ouvert: 'Signalée', pris: 'Prise en charge', realise: 'Réalisée', annule: 'Annulée' };
   var TRANSITIONS = { ouvert: ['pris', 'realise', 'annule'], pris: ['ouvert', 'realise', 'annule'], realise: ['ouvert'], annule: ['ouvert'] };
   var PAR_JOUR = 30;
   function txt(s, n) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, n); }
@@ -21,16 +21,19 @@ var Signal = (function () {
   function valider(r) {
     r = r || {}; var cat = String(r.categorie || '');
     if (!CATEGORIES[cat]) throw new Error('Choisissez ce que vous signalez (dessablage, route barrée ou autre travaux)');
-    var sous = cat === 'dessablage' ? (SOUS_TYPES[r.sous_type] ? r.sous_type : 'inconnu') : '';
+    var sous = cat === 'dessablage' ? (SOUS_TYPES[r.sous_type] ? r.sous_type : 'inconnu') : cat === 'autre' ? txt(r.sous_type, 60) : '';   // « autre » : la nature des travaux (liste réglable) ou un texte libre
     var lat = nombre(r.lat), lon = nombre(r.lon);
     if ((lat != null || lon != null) && (lat == null || lon == null || lat < -90 || lat > 90 || lon < -180 || lon > 180)) throw new Error('Position invalide');
     var puits = txt(r.puits, 40), lieu = txt(r.lieu, 120), desc = txt(r.description, 500);
     if (lat == null && !puits && !lieu) throw new Error('Indiquez où : votre position GPS, le nom du puits ou un repère');
-    if (cat === 'autre' && !desc) throw new Error('Décrivez les travaux à faire');
+    if (cat === 'autre' && !desc && !sous) throw new Error('Choisissez ou décrivez les travaux à faire');
     return { categorie: cat, sous_type: sous, urgence: r.urgence === 'urgent' ? 'urgent' : 'normal', puits: puits, lieu: lieu, lat: lat == null ? null : Math.round(lat * 1e6) / 1e6, lon: lon == null ? null : Math.round(lon * 1e6) / 1e6,
              precision: Math.max(0, Math.round(nombre(r.precision) || 0)), description: desc };
   }
-  function titre(s) { return CATEGORIES[s.categorie] + (s.sous_type && s.sous_type !== 'inconnu' ? ' ' + SOUS_TYPES[s.sous_type] : '') + (s.puits ? ' — ' + s.puits : ''); }
+  function titre(s) {
+    var base = s.categorie === 'autre' && s.sous_type ? 'Travaux : ' + s.sous_type : CATEGORIES[s.categorie] + (s.categorie === 'dessablage' && s.sous_type && s.sous_type !== 'inconnu' ? ' ' + SOUS_TYPES[s.sous_type] : '');
+    return base + (s.puits ? ' — ' + s.puits : '');
+  }
   function emailOk(e) { return /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(String(e || '').trim()); }
   function liste(adresses) { return (adresses || []).map(function (a) { return String(a && a.email || a || '').trim(); }).filter(emailOk); }
   function unique(l) { var vu = {}, out = []; l.forEach(function (e) { var k = e.toLowerCase(); if (!vu[k]) { vu[k] = 1; out.push(e); } }); return out; }
@@ -51,7 +54,7 @@ var Signal = (function () {
   function message(s, par, url) {
     var lignes = [['Quoi', titre(s)], ['Urgence', s.urgence === 'urgent' ? 'URGENT' : 'normale'], ['Où', [s.puits, s.lieu].filter(Boolean).join(' — ') || 'voir la position'], ['Description', s.description || '—'], ['Signalé par', par]];
     if (s.lat != null) lignes.push(['Position', s.lat + ', ' + s.lon + (s.precision ? ' (±' + s.precision + ' m)' : '')]);
-    var sujet = (s.urgence === 'urgent' || s.categorie === 'route' ? '⚠ ' : '') + 'Signalement : ' + titre(s);
+    var sujet = (s.urgence === 'urgent' || s.categorie === 'route' ? '⚠ ' : '') + 'Alerte terrain : ' + titre(s);
     var texte = lignes.map(function (l) { return l[0] + ' : ' + l[1]; }).join('\n') + (lienCarte(s) ? '\nCarte : ' + lienCarte(s) : '') + (url ? '\nSuivre et traiter : ' + url : '');
     var html = '<table style="font-family:Arial,sans-serif;font-size:14px;border-collapse:collapse">' + lignes.map(function (l) { return '<tr><td style="padding:3px 12px 3px 0;color:#6B7280">' + esc(l[0]) + '</td><td style="padding:3px 0"><b>' + esc(l[1]) + '</b></td></tr>'; }).join('') + '</table>'
       + (lienCarte(s) ? '<p><a href="' + esc(lienCarte(s)) + '">🗺️ Voir sur la carte</a></p>' : '') + (url ? '<p><a href="' + esc(url) + '">Suivre et traiter ce signalement dans le portail</a></p>' : '');
@@ -88,7 +91,7 @@ function signalDroit_(req, min) {
 }
 function signalConfig_() {
   var presta = String(parametre_('signalements.prestataire') || '').trim();
-  return { service: parametreAdresses_('signalements.service'), conducteurs: parametreAdresses_('signalements.conducteurs'), urgence: parametreAdresses_('signalements.urgence'),
+  return { travaux: String(parametre_('signalements.travaux') || '').split(',').map(function (t) { return t.trim(); }).filter(Boolean).slice(0, 20), service: parametreAdresses_('signalements.service'), conducteurs: parametreAdresses_('signalements.conducteurs'), urgence: parametreAdresses_('signalements.urgence'),
            prestataire: presta, prestataire_nom: String(parametre_('signalements.prestataire_nom') || '').trim(), prestataire_auto: Number(parametre_('signalements.prestataire_auto')) === 1 };
 }
 function signalEnvoyer_(opts) { MailApp.sendEmail(Object.assign({ name: 'Division Infrastructure RNS' }, opts)); }
@@ -98,7 +101,7 @@ function signalCreer_(req) {
   try {
     var tout = signalLire_(), debut = new Date(); debut.setHours(0, 0, 0, 0);
     var aujourdhui = tout.filter(function (o) { return String(o.par_email).toLowerCase() === String(u.email).toLowerCase() && new Date(o.cree_le) >= debut; }).length;
-    if (aujourdhui >= Signal.PAR_JOUR) throw new Error('Limite atteinte : ' + Signal.PAR_JOUR + ' signalements par jour');
+    if (aujourdhui >= Signal.PAR_JOUR) throw new Error('Limite atteinte : ' + Signal.PAR_JOUR + ' alertes par jour');
     var recent = tout.filter(function (o) { return String(o.par_email).toLowerCase() === String(u.email).toLowerCase() && o.categorie === s.categorie && String(o.puits) === s.puits && String(o.lieu) === s.lieu && String(o.description) === s.description && Date.now() - new Date(o.cree_le).getTime() < 10 * 60000; })[0];
     if (recent) return { id: String(recent.id), alertes: 0, alerte: 'déjà enregistré', doublon: true };   // renvoi d'un envoi hors réseau déjà arrivé : pas de second e-mail
     var n = 0; tout.forEach(function (o) { var m = /^S-(\d+)$/.exec(String(o.id)); if (m) n = Math.max(n, Number(m[1])); });
@@ -111,7 +114,7 @@ function signalCreer_(req) {
       var m2 = { id: id, cree_le: maintenant, par_email: u.email, par_nom: u.nom || '', categorie: s.categorie, sous_type: s.sous_type, urgence: s.urgence, puits: s.puits, lieu: s.lieu, lat: s.lat == null ? '' : s.lat, lon: s.lon == null ? '' : s.lon, precision: s.precision || '',
                  description: s.description, statut: 'ouvert', statut_par: '', statut_le: '', note: '', alerte: alerte, transmis_le: '' }; return m2[c] == null ? '' : m2[c]; });
     sh.getRange(sh.getLastRow() + 1, 1, 1, ligne.length).setValues([ligne]);
-    Store.journal('signalement_cree', u.email, id + ' ' + Signal.titre(s));
+    Store.journal('alerte_terrain_creee', u.email, id + ' ' + Signal.titre(s));
     return { id: id, alertes: dest.to.length + dest.cc.length, alerte: alerte };
   } finally { lock.releaseLock(); }
 }
@@ -120,31 +123,31 @@ function signalListe_(req) {
   var l = tout.filter(function (o) { return complet || String(o.par_email).toLowerCase() === moi; }).filter(function (o) { return String(o.statut) === 'ouvert' || String(o.statut) === 'pris' || new Date(o.statut_le || o.cree_le) >= limite; });
   var cfg = signalConfig_();
   return { signalements: l.map(function (o) { var r = signalPublic_(o, false); r.mien = String(o.par_email).toLowerCase() === moi; delete r.par_email; return r; }).sort(function (x, y) { return x.cree_le < y.cree_le ? 1 : -1; }),
-           peut_traiter: (a.signalement || 0) >= 2, prestataire_configure: Signal.emailOk(cfg.prestataire), prestataire_nom: cfg.prestataire_nom, categories: Signal.CATEGORIES, statuts: Signal.STATUTS, voit_tout: complet };
+           peut_traiter: (a.signalement || 0) >= 2, prestataire_configure: Signal.emailOk(cfg.prestataire), prestataire_nom: cfg.prestataire_nom, travaux: cfg.travaux, categories: Signal.CATEGORIES, statuts: Signal.STATUTS, voit_tout: complet };
 }
 function signalStatut_(req) {
   var u = signalDroit_(req, 2), vers = String(req.statut || ''), lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     var sh = signalFeuille_(), l = signalLire_().filter(function (o) { return String(o.id) === String(req.id); })[0];
-    if (!l) throw new Error('Signalement introuvable : actualisez la liste');
+    if (!l) throw new Error('Alerte introuvable : actualisez la liste');
     if (!Signal.STATUTS[vers] || !Signal.transitionOk(String(l.statut || 'ouvert'), vers)) throw new Error('Ce changement de statut n\'est pas possible');
     var h = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String), maintenant = new Date().toISOString(), note = String(req.note || '').replace(/\s+/g, ' ').trim().slice(0, 300);
     function poser(c, v) { sh.getRange(l._ligne, h.indexOf(c) + 1).setValue(v); }
     poser('statut', vers); poser('statut_par', u.nom || u.email); poser('statut_le', maintenant); if (note || vers === 'ouvert') poser('note', note);
     Store.journal('signalement_statut', u.email, l.id + ' → ' + vers);
     if ((vers === 'realise' || vers === 'annule') && Signal.emailOk(l.par_email) && String(l.par_email).toLowerCase() !== String(u.email).toLowerCase()) {   // retour au signaleur
-      try { signalEnvoyer_({ to: l.par_email, subject: 'Votre signalement ' + l.id + ' : ' + Signal.STATUTS[vers].toLowerCase(), body: Signal.titre({ categorie: l.categorie, sous_type: l.sous_type, puits: l.puits }) + '\nStatut : ' + Signal.STATUTS[vers] + (note ? '\nNote : ' + note : '') + '\nPar : ' + (u.nom || u.email), replyTo: u.email }); } catch (e) { /* le statut est enregistré quand même */ }
+      try { signalEnvoyer_({ to: l.par_email, subject: 'Votre alerte ' + l.id + ' : ' + Signal.STATUTS[vers].toLowerCase(), body: Signal.titre({ categorie: l.categorie, sous_type: l.sous_type, puits: l.puits }) + '\nStatut : ' + Signal.STATUTS[vers] + (note ? '\nNote : ' + note : '') + '\nPar : ' + (u.nom || u.email), replyTo: u.email }); } catch (e) { /* le statut est enregistré quand même */ }
     }
     return { id: l.id, statut: vers };
   } finally { lock.releaseLock(); }
 }
 function signalPrestataire_(req) {
   var u = signalDroit_(req, 2), cfg = signalConfig_(), l = signalLire_().filter(function (o) { return String(o.id) === String(req.id); })[0];
-  if (!l) throw new Error('Signalement introuvable : actualisez la liste');
+  if (!l) throw new Error('Alerte introuvable : actualisez la liste');
   if (!Signal.emailOk(cfg.prestataire)) throw new Error('Aucun prestataire de dessablage configuré : renseignez son adresse dans Paramètres (Signalements terrain)');
   var s = { categorie: l.categorie, sous_type: l.sous_type, urgence: l.urgence, puits: l.puits, lieu: l.lieu, lat: l.lat === '' ? null : Number(l.lat), lon: l.lon === '' ? null : Number(l.lon), precision: l.precision, description: l.description };
   var msg = Signal.message(s, l.par_nom || l.par_email, ''), service = Signal.destinataires(s, { service: cfg.service, conducteurs: [], urgence: [] }).to;
-  signalEnvoyer_({ to: cfg.prestataire, cc: service.join(','), subject: msg.sujet + ' (' + l.id + ')', body: 'Bonjour,\n\nMerci d\'intervenir pour le signalement suivant.\n\n' + msg.texte + '\n\nCordialement,\n' + (u.nom || 'Division Infrastructure RNS'), replyTo: u.email });
+  signalEnvoyer_({ to: cfg.prestataire, cc: service.join(','), subject: msg.sujet + ' (' + l.id + ')', body: 'Bonjour,\n\nMerci d\'intervenir pour l\'alerte suivante.\n\n' + msg.texte + '\n\nCordialement,\n' + (u.nom || 'Division Infrastructure RNS'), replyTo: u.email });
   var sh = signalFeuille_(), h = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String), maintenant = new Date().toISOString();
   sh.getRange(l._ligne, h.indexOf('transmis_le') + 1).setValue(maintenant);
   Store.journal('signalement_prestataire', u.email, l.id + ' → ' + cfg.prestataire);

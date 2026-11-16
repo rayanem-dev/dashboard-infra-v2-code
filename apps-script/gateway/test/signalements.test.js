@@ -4,7 +4,9 @@ const Signal = require('../Signalements.gs');
 test('validation : catégorie, lieu obligatoire, position cohérente, description pour « autre »', () => {
   assert.throws(() => Signal.valider({}), /Choisissez/);
   assert.throws(() => Signal.valider({ categorie: 'dessablage' }), /où/);
-  assert.throws(() => Signal.valider({ categorie: 'autre', puits: 'RN1' }), /Décrivez/);
+  assert.throws(() => Signal.valider({ categorie: 'autre', puits: 'RN1' }), /Choisissez ou décrivez/);
+  assert.strictEqual(Signal.valider({ categorie: 'autre', puits: 'RN1', sous_type: 'Plateforme à réparer' }).sous_type, 'Plateforme à réparer');
+  assert.strictEqual(Signal.titre({ categorie: 'autre', sous_type: 'Plateforme à réparer', puits: 'RN1' }), 'Travaux : Plateforme à réparer — RN1');
   assert.throws(() => Signal.valider({ categorie: 'route', lat: 29 }), /Position invalide/);
   assert.throws(() => Signal.valider({ categorie: 'route', lat: 99, lon: 6 }), /Position invalide/);
   const s = Signal.valider({ categorie: 'dessablage', sous_type: 'mecanique', puits: ' RN33 ', lat: '29,5', lon: 6.8, precision: 12.4, urgence: 'urgent', description: '  sable   sur la plateforme ' });
@@ -34,7 +36,7 @@ test('alertes : sans conducteur désigné le service reçoit seul ; adresses inv
 });
 test('message : sujet, position cliquable et lien de suivi, texte échappé en HTML', () => {
   const m = Signal.message({ categorie: 'route', sous_type: '', urgence: 'urgent', puits: 'RN33', lieu: '', lat: 29.5, lon: 6.8, precision: 8, description: '<b>piste</b> barrée' }, 'Karim B.', 'https://s/signalements.html?id=S-1');
-  assert.match(m.sujet, /^⚠ Signalement : Route barrée ou ensablée — RN33/);
+  assert.match(m.sujet, /^⚠ Alerte terrain : Route barrée ou ensablée — RN33/);
   assert.match(m.texte, /Carte : https:\/\/www.google.com\/maps\?q=29.5,6.8/); assert.match(m.texte, /Suivre et traiter : https:\/\/s\/signalements.html\?id=S-1/);
   assert.ok(m.html.includes('&lt;b&gt;piste') && !m.html.includes('<b>piste'));
 });

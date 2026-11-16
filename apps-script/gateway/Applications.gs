@@ -241,8 +241,8 @@ var SEED_APPS = [
  ],
  [
   "signalement",
-  "Signalements terrain",
-  "Signalez un dessablage à faire (mécanique ou manuel), une route barrée ou ensablée, ou un autre travail : les responsables sont alertés par e-mail, suivent le traitement et vous répondent. Fonctionne depuis le terrain avec votre position GPS.",
+  "Signaler route barrée",
+  "Signalez une route barrée ou ensablée, un dessablage à faire (mécanique ou manuel) ou un autre travail : les responsables sont alertés par e-mail, suivent le traitement et vous répondent. Fonctionne depuis le terrain avec votre position GPS.",
   "⚠️",
   "signalements.html",
   1
@@ -828,4 +828,18 @@ function ajouterCarteSignalements_() {
   var props = PropertiesService.getScriptProperties();
   if (props.getProperty('CARTE_SIGNALEMENTS_V1') === '1') return;
   try { ajouterModuleSignalement(); ajouterApplicationsManquantes(); props.setProperty('CARTE_SIGNALEMENTS_V1', '1'); try { CacheService.getScriptCache().removeAll(['TBL_Applications', 'TBL_Modules', 'TBL_DroitsRole']); } catch (e) {} } catch (e) { /* on réessaiera à la requête suivante */ }
+}
+
+
+/** Une seule fois : renomme la carte et le module « Signalements terrain » en « Signaler route barrée » (carte déjà créée par la version précédente). */
+function renommerSignaler_() {
+  var props = PropertiesService.getScriptProperties();
+  if (props.getProperty('SIGNALER_RENOMME_V1') === '1') return;
+  try {
+    var db = SpreadsheetApp.openById(prop_('DB_ID')), ap = db.getSheetByName('Applications'), v = ap.getDataRange().getValues(), h = v[0].map(String), iT = h.indexOf('titre'), iD = h.indexOf('description'), i;
+    for (i = 1; i < v.length; i += 1) if (/^signalements terrain$/i.test(String(v[i][iT]))) { ap.getRange(i + 1, iT + 1).setValue('Signaler route barrée'); if (iD >= 0) ap.getRange(i + 1, iD + 1).setValue('Signalez une route barrée ou ensablée, un dessablage à faire (mécanique ou manuel) ou un autre travail : les responsables sont alertés par e-mail, suivent le traitement et vous répondent. Fonctionne depuis le terrain avec votre position GPS.'); }
+    var mo = db.getSheetByName('Modules'), m = mo.getDataRange().getValues(), mh = m[0].map(String), mi = mh.indexOf('id'), mt = mh.indexOf('titre');
+    for (i = 1; i < m.length; i += 1) if (String(m[i][mi]).toLowerCase() === 'signalement' && mt >= 0) mo.getRange(i + 1, mt + 1).setValue('Signaler route barrée');
+    props.setProperty('SIGNALER_RENOMME_V1', '1'); try { CacheService.getScriptCache().removeAll(['TBL_Applications', 'TBL_Modules']); } catch (e) {}
+  } catch (e) { /* on réessaiera à la requête suivante */ }
 }

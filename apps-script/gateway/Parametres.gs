@@ -57,12 +57,13 @@ var Parametres = (function () {
     { id: 'reservation.destinataire', groupe: 'Réservation Vol', libelle: 'Adresse qui reçoit la demande de réservation', aide: 'Le bouton « Envoyer » de la demande écrit à cette adresse (jamais d\'envoi automatique).', type: 'email', defaut: 'Sec-INFRA.RNS@Sonatrach.dz', legacy: 'RESERVATION_DEST' },
     { id: 'reservation_bus.prestataire', groupe: 'Réservation Bus', libelle: 'Prestataire de transport par défaut (nom)', aide: 'Affiché dans la page « Réservation Bus » à côté de son adresse.', type: 'texte', defaut: '' },
     { id: 'reservation_bus.destinataire', groupe: 'Réservation Bus', libelle: 'Adresse du prestataire de transport par défaut', aide: 'La demande de réservation de bus est adressée à cette adresse (modifiable dans la page avant l\'envoi) ; le secrétariat est mis en copie. Vide = secrétariat seul.', type: 'email', defaut: '' },
-    { id: 'signalements.service', groupe: 'Signalements terrain', libelle: 'Service qui reçoit TOUS les signalements (dessablage, route barrée…)', aide: 'Boîte du service Travaux Entretien par défaut : en copie de chaque signalement (à lui seul s\'il n\'y a pas de conducteur désigné ci-dessous). Une adresse par ligne.', type: 'emails', defaut: 'Service Travaux Entretien INFRA - RNS <service_travaux_entretien_infra.rns@sonatrach.dz>' },
-    { id: 'signalements.conducteurs', groupe: 'Signalements terrain', libelle: 'Conducteurs responsables du contrat de dessablage (alerte immédiate)', aide: 'Reçoivent en premier chaque signalement de DESSABLAGE. Vide = seul le service ci-dessus est alerté. Une adresse par ligne.', type: 'emails', defaut: '' },
-    { id: 'signalements.urgence', groupe: 'Signalements terrain', libelle: 'Alerte supplémentaire pour une route barrée ou un signalement urgent', aide: 'Par exemple le chef de service. Vide = personne d\'autre. Une adresse par ligne.', type: 'emails', defaut: '' },
-    { id: 'signalements.prestataire_nom', groupe: 'Signalements terrain', libelle: 'Prestataire de dessablage (nom)', aide: 'Affiché sur le bouton « Transmettre au prestataire ».', type: 'texte', defaut: '' },
-    { id: 'signalements.prestataire', groupe: 'Signalements terrain', libelle: 'Adresse du prestataire de dessablage', aide: 'Reçoit un signalement de dessablage quand un responsable clique sur « Transmettre au prestataire » (le service est mis en copie). Vide = bouton masqué.', type: 'email', defaut: '' },
-    { id: 'signalements.prestataire_auto', groupe: 'Signalements terrain', libelle: 'Alerter le prestataire automatiquement (0 = non, sur validation d\'un responsable ; 1 = oui, dès le signalement)', aide: 'Conseillé : 0. Avec 1, chaque signalement de dessablage est copié au prestataire tout de suite, sans validation.', type: 'nombre', min: 0, max: 1, unite: '', defaut: '0' },
+    { id: 'signalements.service', groupe: 'Signaler route barrée', libelle: 'Service qui reçoit TOUTES les alertes (dessablage, route barrée…)', aide: 'Boîte du service Travaux Entretien par défaut : en copie de chaque signalement (à lui seul s\'il n\'y a pas de conducteur désigné ci-dessous). Une adresse par ligne.', type: 'emails', suggere: 'service', defaut: 'Service Travaux Entretien INFRA - RNS <service_travaux_entretien_infra.rns@sonatrach.dz>' },
+    { id: 'signalements.conducteurs', groupe: 'Signaler route barrée', libelle: 'Conducteurs responsables du contrat de dessablage (alerte immédiate)', aide: 'Cochez les conducteurs dans la liste : ils reçoivent en premier chaque alerte de DESSABLAGE. Vide = seul le service ci-dessus est alerté.', type: 'emails', suggere: 'conducteur', defaut: '' },
+    { id: 'signalements.urgence', groupe: 'Signaler route barrée', libelle: 'Alerte supplémentaire pour une route barrée ou un signalement urgent', aide: 'Par exemple le chef de service : cochez-le dans la liste. Vide = personne d\'autre.', type: 'emails', suggere: 'responsables', defaut: '' },
+    { id: 'signalements.travaux', groupe: 'Signaler route barrée', libelle: 'Natures de travaux proposées dans « Autres travaux »', aide: 'Séparées par des virgules. Elles apparaissent en boutons dans le formulaire ; on peut en ajouter quand le service en a besoin (génie civil, électricité…).', type: 'texte', maxcar: 500, defaut: 'Piste à niveler ou recharger, Plateforme à réparer, Drainage ou fossé, Clôture ou barrière, Éclairage ou électricité, Eau ou plomberie, Bâtiment ou peinture, Signalisation, Nettoyage' },
+    { id: 'signalements.prestataire_nom', groupe: 'Signaler route barrée', libelle: 'Prestataire de dessablage (nom)', aide: 'Affiché sur le bouton « Transmettre au prestataire ».', type: 'texte', defaut: '' },
+    { id: 'signalements.prestataire', groupe: 'Signaler route barrée', libelle: 'Adresse du prestataire de dessablage', aide: 'Reçoit un signalement de dessablage quand un responsable clique sur « Transmettre au prestataire » (le service est mis en copie). Vide = bouton masqué.', type: 'email', defaut: '' },
+    { id: 'signalements.prestataire_auto', groupe: 'Signaler route barrée', libelle: 'Alerter le prestataire automatiquement (0 = non, sur validation d\'un responsable ; 1 = oui, dès le signalement)', aide: 'Conseillé : 0. Avec 1, chaque signalement de dessablage est copié au prestataire tout de suite, sans validation.', type: 'nombre', min: 0, max: 1, unite: '', defaut: '0' },
     { id: 'cpm.rapport_extra', groupe: 'Suivi CPM', libelle: 'Destinataires supplémentaires du rapport des modifications', aide: 'En plus du chef de division et du secrétariat. Une adresse par ligne (vide = personne d\'autre).', type: 'emails', defaut: '', legacy: 'CPM_RAPPORT_DESTINATAIRES' },
     { id: 'benchmark.taux', groupe: 'Benchmark des prix (Banchy)', libelle: 'Taux d\'actualisation annuel', aide: 'Proposé aux nouveaux benchmarks ; chaque benchmark garde le sien. À valider.', type: 'nombre', min: 0, max: 100, unite: '%', defaut: '9' },
     { id: 'benchmark.seuil', groupe: 'Benchmark des prix (Banchy)', libelle: 'Écart toléré avant de dire « élevé » ou « bas »', aide: 'Proposé aux nouveaux benchmarks. À valider.', type: 'nombre', min: 0, max: 1000, unite: '%', defaut: '20' },
@@ -145,7 +146,7 @@ var Parametres = (function () {
       var v = vals[d.id], source = 'defaut', valeur = d.defaut;
       if (v !== undefined && v !== '' || (v === '' && d.type === 'emails' && !d.defaut)) { valeur = v; source = 'parametres'; }
       else if (d.legacy && legacy) { var p = String(legacy(d.legacy) || '').trim(); if (p) { valeur = p; source = 'ancien'; } }
-      return { id: d.id, groupe: d.groupe, onglet: ongletDe(d), libelle: d.libelle, aide: d.aide, type: d.type, choix: d.choix, choixLibelles: d.choixLibelles, option: d.option, champ: d.champ, min: d.min, max: d.max, unite: d.unite || '', defaut: d.defaut, valeur: valeur, source: source };
+      return { id: d.id, groupe: d.groupe, onglet: ongletDe(d), libelle: d.libelle, aide: d.aide, type: d.type, choix: d.choix, choixLibelles: d.choixLibelles, suggere: d.suggere, option: d.option, champ: d.champ, min: d.min, max: d.max, unite: d.unite || '', defaut: d.defaut, valeur: valeur, source: source };
     });
   }
   function valeurDe(lignes, legacy, id) { var e = etat(lignes, legacy).filter(function (x) { return x.id === id; })[0]; return e ? e.valeur : ''; }
@@ -193,10 +194,25 @@ function parametresSecretariat_(req) {
   if (Droits.roleCanon(u.role) !== 'secretariat') throw Object.assign(new Error('Les paramètres sont réservés au secrétariat'), { code: 'DROITS' });
   return u;
 }
+/**
+ * Personnes connues du portail (comptes actifs avec e-mail) à proposer en cases à cocher dans les réglages d'adresses :
+ * [{ nom, email, fonction, service, role }] triées par nom ; le navigateur filtre par rôle selon `suggere` (conducteur, responsables, service).
+ */
+function parametresPersonnes_() {
+  var out = [];
+  try {
+    Store.table('Utilisateurs').forEach(function (u) {
+      var email = String(u.email || '').trim(), actif = String(u.actif == null ? '1' : u.actif).toLowerCase();
+      if (!email || /^(0|non|false)$/.test(actif)) return;
+      out.push({ nom: Annuaire.nomAffichable(u.nom, u.email), email: email, fonction: String(u.fonction || ''), service: String(u.service || ''), role: Droits.roleCanon(u.role) });
+    });
+  } catch (e) { return []; }
+  return out.sort(function (a, b) { return a.nom < b.nom ? -1 : a.nom > b.nom ? 1 : 0; });
+}
 function parametresLire_(req) {
   parametresSecretariat_(req);
   var lignes = parametresLignes_(), meta = {}; lignes.forEach(function (l) { meta[l.cle] = { maj_par: l.maj_par, maj_le: l.maj_le }; });
-  return { parametres: Parametres.etat(lignes, parametresLegacy_).map(function (e) { var m = meta[e.id]; if (m && e.source === 'parametres') { e.maj_par = m.maj_par; e.maj_le = m.maj_le; } return e; }) };
+  return { parametres: Parametres.etat(lignes, parametresLegacy_).map(function (e) { var m = meta[e.id]; if (m && e.source === 'parametres') { e.maj_par = m.maj_par; e.maj_le = m.maj_le; } return e; }), personnes: parametresPersonnes_() };
 }
 function parametresEnregistrer_(req) {
   var u = parametresSecretariat_(req), d = Parametres.def(String(req.id || ''));
