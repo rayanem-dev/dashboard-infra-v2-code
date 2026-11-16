@@ -1,11 +1,13 @@
 /**
  * CARTE DES PUITS (page puits.html) : liste des puits (nom UWI, position, profondeur) gardée dans l'onglet « Puits » du classeur de la passerelle.
  * La position des puits est une donnée sensible : elle n'est JAMAIS dans le dépôt du site (public), seulement ici, servie après connexion.
- *  - puits_liste     : lecture (module « pilotage », niveau 1 : conducteurs des travaux, chefs de service…) ;
- *  - puits_importer  : ajout et mise à jour par nom (module « pilotage », niveau 2) ; ne supprime jamais un puits (option `retirer` explicite), « Voir avant d'importer » = simulation.
+ *  - puits_liste       : lecture (module « puits », niveau 1 : conducteurs des travaux, chefs de service…) ;
+ *  - puits_importer    : ajout et mise à jour d'un fichier entier (niveau 2 : secrétariat, chefs de service) ; ne supprime jamais un lieu (option `retirer` explicite), sans `confirme` = simulation ;
+ *  - puits_enregistrer : ajoute ou modifie UN lieu (puits, base, campement…) depuis la carte (niveau 2) ;
+ *  - puits_supprimer   : supprime UN lieu (niveau 2), tracé dans le journal.
  * Partie PURE testée en Node (test/puits.test.js).
  */
-var PUITS_COLONNES_ = ['uwi', 'famille', 'lat', 'lon', 'x', 'y', 'td', 'maj_par', 'maj_le'];
+var PUITS_COLONNES_ = ['uwi', 'famille', 'lat', 'lon', 'x', 'y', 'td', 'maj_par', 'maj_le', 'type', 'commentaire'];
 
 function puitsCle_(s) { return String(s == null ? '' : s).trim().toUpperCase().replace(/\s+/g, ''); }
 function puitsNombre_(v) { var t = String(v == null ? '' : v).replace(/\s/g, '').replace(',', '.'); if (!t) return null; var n = Number(t); return isNaN(n) ? null : n; }
@@ -14,9 +16,10 @@ function puitsValider_(p) {
   p = p || {}; var uwi = String(p.uwi == null ? '' : p.uwi).trim().slice(0, 40), lat = puitsNombre_(p.lat), lon = puitsNombre_(p.lon);
   if (!uwi || lat == null || lon == null || lat < -90 || lat > 90 || lon < -180 || lon > 180) return null;
   var m = /^[A-Za-z]+/.exec(uwi);
-  return { uwi: uwi, famille: m ? m[0].toUpperCase() : '?', lat: Math.round(lat * 1e7) / 1e7, lon: Math.round(lon * 1e7) / 1e7, x: puitsNombre_(p.x), y: puitsNombre_(p.y), td: Math.round(puitsNombre_(p.td) || 0) };
+  return { uwi: uwi, famille: m ? m[0].toUpperCase() : '?', lat: Math.round(lat * 1e7) / 1e7, lon: Math.round(lon * 1e7) / 1e7, x: puitsNombre_(p.x), y: puitsNombre_(p.y), td: Math.round(puitsNombre_(p.td) || 0),
+           type: String(p.type == null ? '' : p.type).trim().slice(0, 30), commentaire: String(p.commentaire == null ? '' : p.commentaire).trim().slice(0, 300) };
 }
-function puitsEgal_(a, b) { return a.lat === b.lat && a.lon === b.lon && (a.x || 0) === (b.x || 0) && (a.y || 0) === (b.y || 0) && (a.td || 0) === (b.td || 0); }
+function puitsEgal_(a, b) { return a.lat === b.lat && a.lon === b.lon && (a.x || 0) === (b.x || 0) && (a.y || 0) === (b.y || 0) && (a.td || 0) === (b.td || 0) && (!b.type || b.type === a.type) && (!b.commentaire || b.commentaire === a.commentaire); }   // un fichier sans type ni commentaire ne les efface pas
 /**
  * existants = puits déjà enregistrés ; importes = puits du fichier (déjà validés). Retourne { ajoutes, modifies, inchanges, retires, doublons, resultat }.
  * Les puits absents du fichier sont conservés, sauf si retirer = true. Deux fois le même nom dans le fichier : le premier est gardé, le doublon est signalé.
@@ -29,12 +32,34 @@ function puitsFusionner_(existants, importes, retirer) {
     var ex = index[k];
     if (!ex) { ajoutes.push(p); res.push(p); }
     else if (puitsEgal_(ex, p)) { inchanges.push(ex); res.push(ex); }
-    else { modifies.push({ avant: ex, apres: p }); res.push(Object.assign({}, ex, p, { uwi: ex.uwi })); }
+    else { modifies.push({ avant: ex, apres: p }); res.push(Object.assign({}, ex, p, { uwi: ex.uwi, type: p.type || ex.type || '', commentaire: p.commentaire || ex.commentaire || '' })); }
   });
   var retires = [];
   (existants || []).forEach(function (p) { if (!vus[puitsCle_(p.uwi)]) { if (retirer) retires.push(p); else res.push(p); } });
   res.sort(function (a, b) { return a.uwi < b.uwi ? -1 : a.uwi > b.uwi ? 1 : 0; });
   return { ajoutes: ajoutes, modifies: modifies, inchanges: inchanges, retires: retires, doublons: doublons, resultat: res };
+}
+
+function puitsEnregistrer_(req) {
+  var u = puitsDroit_(req, 2), lieu = puitsValider_(req.lieu);
+  if (!lieu) throw new Error('Nom, latitude et longitude sont obligatoires (latitude entre -90 et 90, longitude entre -180 et 180)');
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var sh = puitsFeuille_(), v = sh.getDataRange().getValues(), h = v[0].map(String), iU = h.indexOf('uwi'), ancienCle = puitsCle_(req.ancien_uwi), ligne = 0, existants = [];
+    for (var i = 1; i < v.length; i += 1) { var o = {}; h.forEach(function (c, k) { o[c] = v[i][k]; }); var p = puitsValider_(o); if (p) existants.push(p); if (ancienCle && puitsCle_(v[i][iU]) === ancienCle) ligne = i + 1; }
+    var r = puitsRemplacer_(existants, req.ancien_uwi, lieu), maintenant = new Date().toISOString(), cells = puitsLigne_(Object.assign({}, r.ajout ? lieu : Object.assign({}, r.ancien, lieu)), u.email, maintenant);
+    if (r.ajout) sh.getRange(sh.getLastRow() + 1, 1, 1, cells.length).setValues([cells]); else sh.getRange(ligne, 1, 1, cells.length).setValues([cells]);
+    Store.journal(r.ajout ? 'puits_ajout' : 'puits_modif', u.email, lieu.uwi + (r.ajout ? '' : ' (avant : ' + r.ancien.uwi + ')'));
+    return { ajout: r.ajout, uwi: lieu.uwi };
+  } finally { lock.releaseLock(); }
+}
+function puitsSupprimer_(req) {
+  var u = puitsDroit_(req, 2), cle = puitsCle_(req.uwi), lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var sh = puitsFeuille_(), v = sh.getDataRange().getValues(), iU = v[0].map(String).indexOf('uwi');
+    for (var i = 1; i < v.length; i += 1) if (puitsCle_(v[i][iU]) === cle) { sh.deleteRow(i + 1); Store.journal('puits_suppr', u.email, String(v[i][iU])); return { uwi: String(v[i][iU]) }; }
+    throw new Error('Lieu introuvable : rechargez la carte');
+  } finally { lock.releaseLock(); }
 }
 
 // ---------- fond de carte (relief) : cache COMMUN dans Drive ----------
@@ -101,14 +126,32 @@ function puitsTuiles_(req) {
   return { tuiles: out, attribution: props.getProperty('PUITS_ATTRIBUTION') || PUITS_ATTRIBUTION_ };
 }
 
+/** Ligne du classeur (dans l'ordre de PUITS_COLONNES_) pour un lieu. */
+function puitsLigne_(p, email, quand) { return [p.uwi, p.famille, p.lat, p.lon, p.x == null ? '' : p.x, p.y == null ? '' : p.y, p.td || 0, email, quand, p.type || '', p.commentaire || '']; }
+/**
+ * Ajoute ou modifie UN lieu dans la liste : ancienCle = nom actuel (vide = ajout). Refuse un nom déjà pris par un AUTRE lieu.
+ * Retourne { liste, ajout, ancien }.
+ */
+function puitsRemplacer_(liste, ancienCle, lieu) {
+  var cle = puitsCle_(lieu.uwi), ac = puitsCle_(ancienCle), pos = -1, i;
+  for (i = 0; i < liste.length; i += 1) if (puitsCle_(liste[i].uwi) === ac && ac) pos = i;
+  for (i = 0; i < liste.length; i += 1) if (puitsCle_(liste[i].uwi) === cle && i !== pos) throw new Error('Un lieu porte déjà le nom « ' + liste[i].uwi + ' »');
+  var out = liste.slice();
+  if (ac && pos < 0) throw new Error('Lieu introuvable : rechargez la carte');
+  if (pos >= 0) { var ancien = out[pos]; out[pos] = Object.assign({}, ancien, lieu); return { liste: out, ajout: false, ancien: ancien }; }
+  out.push(lieu); return { liste: out, ajout: true, ancien: null };
+}
+
 function puitsDroit_(req, min) {
   var u = Auth.userFromToken(req.token);
-  if ((acces_(u).pilotage || 0) < min) throw Object.assign(new Error('Droits insuffisants'), { code: 'DROITS' });
+  if ((acces_(u).puits || 0) < min) throw Object.assign(new Error('Droits insuffisants'), { code: 'DROITS' });
   return u;
 }
 function puitsFeuille_() {
   var db = SpreadsheetApp.openById(prop_('DB_ID')), sh = db.getSheetByName('Puits');
   if (!sh) { sh = db.insertSheet('Puits'); sh.appendRow(PUITS_COLONNES_); sh.setFrozenRows(1); sh.getRange('A:A').setNumberFormat('@'); }
+  var h = sh.getRange(1, 1, 1, Math.max(sh.getLastColumn(), 1)).getValues()[0].map(String);   // classeurs créés avant l'ajout du type et du commentaire
+  PUITS_COLONNES_.forEach(function (c) { if (h.indexOf(c) < 0) { h.push(c); sh.getRange(1, h.length).setValue(c); } });
   return sh;
 }
 function puitsLire_() {
@@ -122,7 +165,7 @@ function puitsLire_() {
 function puitsListe_(req) {
   var u = puitsDroit_(req, 1), l = puitsLire_(), maj = '';
   l.forEach(function (p) { if (p.maj > maj) maj = p.maj; });
-  return { puits: l.map(function (p) { return { uwi: p.uwi, famille: p.famille, lat: p.lat, lon: p.lon, x: p.x, y: p.y, td: p.td }; }), peut_importer: (acces_(u).pilotage || 0) >= 2, maj: maj, genere: new Date().toISOString(), attribution: PropertiesService.getScriptProperties().getProperty('PUITS_ATTRIBUTION') || PUITS_ATTRIBUTION_ };
+  return { puits: l.map(function (p) { return { uwi: p.uwi, famille: p.famille, lat: p.lat, lon: p.lon, x: p.x, y: p.y, td: p.td, type: p.type || '', commentaire: p.commentaire || '' }; }), peut_importer: (acces_(u).puits || 0) >= 2, maj: maj, genere: new Date().toISOString(), attribution: PropertiesService.getScriptProperties().getProperty('PUITS_ATTRIBUTION') || PUITS_ATTRIBUTION_ };
 }
 function puitsImporter_(req) {
   var u = puitsDroit_(req, 2), brut = req.puits || [];
@@ -134,7 +177,7 @@ function puitsImporter_(req) {
   try {
     var f = puitsFusionner_(puitsLire_(), valides, !!req.retirer), simulation = !req.confirme;
     if (!simulation) {
-      var sh = puitsFeuille_(), maintenant = new Date().toISOString(), lignes = f.resultat.map(function (p) { return [p.uwi, p.famille, p.lat, p.lon, p.x == null ? '' : p.x, p.y == null ? '' : p.y, p.td || 0, u.email, maintenant]; });
+      var sh = puitsFeuille_(), maintenant = new Date().toISOString(), lignes = f.resultat.map(function (p) { return puitsLigne_(p, u.email, maintenant); });
       if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, PUITS_COLONNES_.length).clearContent();
       if (lignes.length) { sh.getRange(2, 1, lignes.length, PUITS_COLONNES_.length).setValues(lignes); }
       Store.journal('puits_import', u.email, f.ajoutes.length + ' ajouté(s), ' + f.modifies.length + ' modifié(s), ' + f.retires.length + ' retiré(s)');
@@ -144,4 +187,4 @@ function puitsImporter_(req) {
   } finally { lock.releaseLock(); }
 }
 
-if (typeof module !== 'undefined') module.exports = { puitsValider_: puitsValider_, puitsFusionner_: puitsFusionner_, puitsCle_: puitsCle_, puitsTuileNom_: puitsTuileNom_, puitsTuileUrl_: puitsTuileUrl_, puitsTuilesValides_: puitsTuilesValides_, puitsTuiles_: puitsTuiles_, PUITS_TUILES_MODELE_: PUITS_TUILES_MODELE_ };
+if (typeof module !== 'undefined') module.exports = { puitsValider_: puitsValider_, puitsFusionner_: puitsFusionner_, puitsCle_: puitsCle_, puitsTuileNom_: puitsTuileNom_, puitsTuileUrl_: puitsTuileUrl_, puitsTuilesValides_: puitsTuilesValides_, puitsTuiles_: puitsTuiles_, puitsRemplacer_: puitsRemplacer_, puitsLigne_: puitsLigne_, PUITS_TUILES_MODELE_: PUITS_TUILES_MODELE_ };

@@ -240,7 +240,7 @@ var SEED_APPS = [
   1
  ],
  [
-  "pilotage",
+  "puits",
   "Carte des puits",
   "Où sont les puits : recherche par nom, position sur la carte, votre position GPS, distance et direction, itinéraire. Fond de carte en relief, téléchargé une seule fois pour tous (cache commun dans le Drive du portail). Fonctionne sans réseau une fois ouverte avec connexion (positions et relief gardés sur l'appareil).",
   "🛢️",
@@ -799,4 +799,17 @@ function ajouterCartePuits_() {
   var props = PropertiesService.getScriptProperties();
   if (props.getProperty('CARTE_PUITS_V1') === '1') return;
   try { ajouterApplicationsManquantes(); props.setProperty('CARTE_PUITS_V1', '1'); try { CacheService.getScriptCache().remove('TBL_Applications'); } catch (e) {} } catch (e) { /* on réessaiera à la requête suivante */ }
+}
+
+
+/** Une seule fois : crée le module « puits » (droits par défaut) et y range la carte « Carte des puits » (qui était dans « pilotage », où le secrétariat n'a pas de droit). */
+function migrerModulePuits_() {
+  var props = PropertiesService.getScriptProperties();
+  if (props.getProperty('MODULE_PUITS_V1') === '1') return;
+  try {
+    ajouterModulePuits(); ajouterApplicationsManquantes();
+    var sh = SpreadsheetApp.openById(prop_('DB_ID')).getSheetByName('Applications'), v = sh.getDataRange().getValues(), h = v[0].map(String), iM = h.indexOf('module'), iT = h.indexOf('titre');
+    for (var i = 1; i < v.length; i += 1) if (/^carte des puits$/i.test(String(v[i][iT])) && String(v[i][iM]) !== 'puits') sh.getRange(i + 1, iM + 1).setValue('puits');
+    props.setProperty('MODULE_PUITS_V1', '1'); try { CacheService.getScriptCache().removeAll(['TBL_Applications', 'TBL_Modules', 'TBL_DroitsRole']); } catch (e) {}
+  } catch (e) { /* on réessaiera à la requête suivante */ }
 }

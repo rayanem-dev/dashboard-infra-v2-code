@@ -78,7 +78,7 @@ test('tuiles : cache Drive commun : lit ce qui existe, télécharge le reste UNE
   const crees = [], props = {}, octets = (s) => Array.from(Buffer.from(s));
   const dossier = { getId: () => 'DOS', isTrashed: () => false, createFile: (b) => { crees.push(b.nom); return {}; } };
   const parent = { getFoldersByName: () => ({ hasNext: () => false }), createFolder: (n) => { props.cree = n; return dossier; } };
-  global.prop_ = () => 'DBID'; global.acces_ = () => ({ pilotage: 2 }); global.Auth = { userFromToken: () => ({ email: 'a@b' }) };
+  global.prop_ = () => 'DBID'; global.acces_ = () => ({ puits: 2 }); global.Auth = { userFromToken: () => ({ email: 'a@b' }) };
   global.PropertiesService = { getScriptProperties: () => ({ getProperty: (k) => props[k] || null, setProperty: (k, v) => { props[k] = v; } }) };
   const existant = { getName: () => '8_1_1.png', getBlob: () => ({ getBytes: () => octets('EXISTANT') }) };
   global.DriveApp = { getFileById: () => ({ getParents: () => ({ hasNext: () => true, next: () => parent }) }), getFolderById: () => dossier, getRootFolder: () => parent,
@@ -93,5 +93,22 @@ test('tuiles : cache Drive commun : lit ce qui existe, télécharge le reste UNE
   assert.deepStrictEqual(r.tuiles.map(t => t.etat), ['cache', 'telecharge']);
   assert.strictEqual(Buffer.from(r.tuiles[0].d, 'base64').toString(), 'EXISTANT'); assert.strictEqual(Buffer.from(r.tuiles[1].d, 'base64').toString(), 'NOUVEAU');
   const p2 = P.puitsTuiles_({ token: 't', preparer: true, tuiles: [{ z: 8, x: 1, y: 1 }] }); assert.strictEqual(p2.tuiles[0].d, undefined);   // préparer : rien n'est renvoyé
-  global.acces_ = () => ({ pilotage: 1 }); assert.throws(() => P.puitsTuiles_({ token: 't', preparer: true, tuiles: [{ z: 1, x: 0, y: 0 }] }), /Droits insuffisants/);
+  global.acces_ = () => ({ puits: 1 }); assert.throws(() => P.puitsTuiles_({ token: 't', preparer: true, tuiles: [{ z: 1, x: 0, y: 0 }] }), /Droits insuffisants/);
+});
+
+test('lieux : ajout, modification, renommage et refus d\'un nom déjà pris', () => {
+  const l = [P.puitsValider_({ uwi: 'RN1', lat: 29, lon: 6 }), P.puitsValider_({ uwi: 'RN2', lat: 29.1, lon: 6.1, type: 'Puits' })];
+  const base = P.puitsValider_({ uwi: 'BASE1', lat: 29.5, lon: 6.5, type: 'Base', commentaire: 'Camp principal' });
+  const a = P.puitsRemplacer_(l, '', base); assert.strictEqual(a.ajout, true); assert.strictEqual(a.liste.length, 3);
+  assert.throws(() => P.puitsRemplacer_(l, '', P.puitsValider_({ uwi: 'rn2', lat: 1, lon: 1 })), /porte déjà le nom/);
+  const m = P.puitsRemplacer_(l, 'RN1', P.puitsValider_({ uwi: 'RN1B', lat: 29.01, lon: 6.01 })); assert.strictEqual(m.ajout, false); assert.strictEqual(m.liste[0].uwi, 'RN1B'); assert.strictEqual(m.ancien.uwi, 'RN1');
+  assert.throws(() => P.puitsRemplacer_(l, 'RN1', P.puitsValider_({ uwi: 'RN2', lat: 1, lon: 1 })), /porte déjà/);   // renommer vers un nom pris
+  assert.throws(() => P.puitsRemplacer_(l, 'INCONNU', base), /introuvable/);
+  const s = P.puitsRemplacer_(l, 'RN2', P.puitsValider_({ uwi: 'RN2', lat: 29.1, lon: 6.1, td: 3000 })); assert.strictEqual(s.liste[1].td, 3000);   // même nom : modification, pas doublon
+});
+test('type et commentaire : validés, et un import sans type ne les efface pas', () => {
+  const v = P.puitsValider_({ uwi: 'B1', lat: 1, lon: 1, type: 'Campement', commentaire: 'x'.repeat(400) }); assert.strictEqual(v.type, 'Campement'); assert.strictEqual(v.commentaire.length, 300);
+  const ex = [P.puitsValider_({ uwi: 'B1', lat: 1, lon: 1, type: 'Base', commentaire: 'Camp' })];
+  const f = P.puitsFusionner_(ex, [P.puitsValider_({ uwi: 'B1', lat: 1, lon: 1 })], false); assert.strictEqual(f.inchanges.length, 1); assert.strictEqual(f.resultat[0].type, 'Base');
+  const g = P.puitsFusionner_(ex, [P.puitsValider_({ uwi: 'B1', lat: 2, lon: 2 })], false); assert.strictEqual(g.resultat[0].type, 'Base'); assert.strictEqual(g.resultat[0].commentaire, 'Camp'); assert.strictEqual(g.resultat[0].lat, 2);
 });
