@@ -149,6 +149,10 @@ function route_(req) {
     case 'puits_liste': return puitsListe_(req);
     case 'puits_importer': return puitsImporter_(req);
     case 'puits_enregistrer': return puitsEnregistrer_(req);
+    case 'signal_creer': return signalCreer_(req);
+    case 'signal_liste': return signalListe_(req);
+    case 'signal_statut': return signalStatut_(req);
+    case 'signal_prestataire': return signalPrestataire_(req);
     case 'puits_supprimer': return puitsSupprimer_(req);
     case 'puits_tuiles': return puitsTuiles_(req);
     case 'vivier_liste': return vivierListe_(req);

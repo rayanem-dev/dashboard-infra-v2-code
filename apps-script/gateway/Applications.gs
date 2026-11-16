@@ -240,6 +240,14 @@ var SEED_APPS = [
   1
  ],
  [
+  "signalement",
+  "Signalements terrain",
+  "Signalez un dessablage à faire (mécanique ou manuel), une route barrée ou ensablée, ou un autre travail : les responsables sont alertés par e-mail, suivent le traitement et vous répondent. Fonctionne depuis le terrain avec votre position GPS.",
+  "⚠️",
+  "signalements.html",
+  1
+ ],
+ [
   "puits",
   "Carte des puits",
   "Où sont les puits : recherche par nom, position sur la carte, votre position GPS, distance et direction, itinéraire. Fond de carte en relief, téléchargé une seule fois pour tous (cache commun dans le Drive du portail). Fonctionne sans réseau une fois ouverte avec connexion (positions et relief gardés sur l'appareil).",
@@ -812,4 +820,12 @@ function migrerModulePuits_() {
     for (var i = 1; i < v.length; i += 1) if (/^carte des puits$/i.test(String(v[i][iT])) && String(v[i][iM]) !== 'puits') sh.getRange(i + 1, iM + 1).setValue('puits');
     props.setProperty('MODULE_PUITS_V1', '1'); try { CacheService.getScriptCache().removeAll(['TBL_Applications', 'TBL_Modules', 'TBL_DroitsRole']); } catch (e) {}
   } catch (e) { /* on réessaiera à la requête suivante */ }
+}
+
+
+/** Une seule fois : crée le module « signalement » (droits par défaut) et ajoute la carte « Signalements terrain ». */
+function ajouterCarteSignalements_() {
+  var props = PropertiesService.getScriptProperties();
+  if (props.getProperty('CARTE_SIGNALEMENTS_V1') === '1') return;
+  try { ajouterModuleSignalement(); ajouterApplicationsManquantes(); props.setProperty('CARTE_SIGNALEMENTS_V1', '1'); try { CacheService.getScriptCache().removeAll(['TBL_Applications', 'TBL_Modules', 'TBL_DroitsRole']); } catch (e) {} } catch (e) { /* on réessaiera à la requête suivante */ }
 }

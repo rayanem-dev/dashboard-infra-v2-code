@@ -76,6 +76,19 @@ function ajouterModulePuits() {
   CacheService.getScriptCache().removeAll(['TBL_Modules', 'TBL_DroitsRole']);
 }
 
+// Module « signalement » (signalements terrain) : 1 = signaler et suivre SES signalements (tous les comptes) · 2 = traiter (conducteurs, chefs de service, secrétariat) · 3 = chef de division.
+var DROITS_SIGNALEMENT_ = [['agent', 'signalement', 1], ['stagiaire', 'signalement', 1], ['prestataire', 'signalement', 1], ['dessinateur', 'signalement', 1], ['ordonnateur', 'signalement', 1], ['cpm', 'signalement', 1],
+  ['conducteur', 'signalement', 2], ['chef_atelier', 'signalement', 2], ['ingenieur', 'signalement', 2], ['chef_service', 'signalement', 2], ['interim_chef_service', 'signalement', 2], ['cadre_sup', 'signalement', 2], ['secretariat', 'signalement', 2], ['chef_division', 'signalement', 3]];
+/** Crée le module « signalement » et ses droits par défaut s'ils n'existent pas (ne touche jamais aux réglages existants). */
+function ajouterModuleSignalement() {
+  var db = SpreadsheetApp.openById(prop_('DB_ID')), mo = db.getSheetByName('Modules');
+  if (!mo.getDataRange().getValues().slice(1).some(function (l) { return String(l[0]).toLowerCase() === 'signalement'; })) mo.appendRow(['signalement', 'Signalements terrain', '⚠️', 13, 1]);
+  var dr = db.getSheetByName('DroitsRole'), v = dr.getDataRange().getValues().slice(1);
+  var nouveaux = DROITS_SIGNALEMENT_.filter(function (r) { return !v.some(function (l) { return Droits.roleCanon(l[0]) === r[0] && String(l[1]).toLowerCase() === 'signalement'; }); });
+  if (nouveaux.length) dr.getRange(dr.getLastRow() + 1, 1, nouveaux.length, 3).setValues(nouveaux);
+  CacheService.getScriptCache().removeAll(['TBL_Modules', 'TBL_DroitsRole']);
+}
+
 // Module « interim » (note d'intérim) : 1 = établir et gérer SES notes (la personne qui part en congé) · 2 = toutes les notes (secrétariat, chef de division). Prestataires et invités : jamais.
 var DROITS_INTERIM_ = [['agent', 'interim', 1], ['conducteur', 'interim', 1], ['dessinateur', 'interim', 1], ['chef_atelier', 'interim', 1], ['ingenieur', 'interim', 1], ['cadre_sup', 'interim', 1], ['ordonnateur', 'interim', 1], ['cpm', 'interim', 1], ['stagiaire', 'interim', 1],
   ['chef_service', 'interim', 1], ['interim_chef_service', 'interim', 1], ['chef_division', 'interim', 2], ['secretariat', 'interim', 2]];
@@ -345,6 +358,7 @@ function preparerSimulation_() {
   if (typeof ajouterCarteSante_ === 'function' && props.getProperty('SIMU_PRET') === '1') ajouterCarteSante_();
   if (typeof ajouterCartePuits_ === 'function' && props.getProperty('SIMU_PRET') === '1') ajouterCartePuits_();
   if (typeof migrerModulePuits_ === 'function' && props.getProperty('SIMU_PRET') === '1') migrerModulePuits_();
+  if (typeof ajouterCarteSignalements_ === 'function' && props.getProperty('SIMU_PRET') === '1') ajouterCarteSignalements_();
   if (typeof masquerCarteStatsAvril_ === 'function' && props.getProperty('SIMU_PRET') === '1') masquerCarteStatsAvril_();
   if (typeof ajouterCarteParametres_ === 'function' && props.getProperty('SIMU_PRET') === '1') ajouterCarteParametres_();
   if (typeof migrerIconeBanchy_ === 'function' && props.getProperty('SIMU_PRET') === '1') migrerIconeBanchy_();
