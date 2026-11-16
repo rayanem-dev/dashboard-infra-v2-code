@@ -63,3 +63,35 @@ test('validation côté passerelle : famille, bornes, virgule décimale', () => 
   assert.strictEqual(P.puitsValider_({ uwi: 'RNSE53', lat: '29,5', lon: '6,9' }).famille, 'RNSE');
   assert.strictEqual(P.puitsValider_({ uwi: 'X', lat: 100, lon: 0 }), null);
 });
+
+test('tuiles : nom, adresse, validation de la grille et du lot', () => {
+  assert.strictEqual(P.puitsTuileNom_(8, 130, 107), '8_130_107.png');
+  assert.strictEqual(P.puitsTuileUrl_(P.PUITS_TUILES_MODELE_, 8, 130, 107), 'https://a.tile.opentopomap.org/8/130/107.png');
+  assert.strictEqual(P.puitsTuilesValides_([{ z: 3, x: 7, y: 7 }, { z: 3, x: 7, y: 7 }], 16).length, 1);
+  assert.throws(() => P.puitsTuilesValides_([{ z: 3, x: 8, y: 0 }], 16), /invalide/);
+  assert.throws(() => P.puitsTuilesValides_([{ z: 18, x: 0, y: 0 }], 16), /invalide/);
+  assert.throws(() => P.puitsTuilesValides_([{ z: 2.5, x: 0, y: 0 }], 16), /invalide/);
+  assert.throws(() => P.puitsTuilesValides_([], 16), /Aucune/);
+  assert.throws(() => P.puitsTuilesValides_(new Array(17).fill({ z: 1, x: 0, y: 0 }), 16), /Trop de tuiles/);
+});
+test('tuiles : cache Drive commun : lit ce qui existe, télécharge le reste UNE fois et le range dans le dossier du portail', () => {
+  const crees = [], props = {}, octets = (s) => Array.from(Buffer.from(s));
+  const dossier = { getId: () => 'DOS', isTrashed: () => false, createFile: (b) => { crees.push(b.nom); return {}; } };
+  const parent = { getFoldersByName: () => ({ hasNext: () => false }), createFolder: (n) => { props.cree = n; return dossier; } };
+  global.prop_ = () => 'DBID'; global.acces_ = () => ({ pilotage: 2 }); global.Auth = { userFromToken: () => ({ email: 'a@b' }) };
+  global.PropertiesService = { getScriptProperties: () => ({ getProperty: (k) => props[k] || null, setProperty: (k, v) => { props[k] = v; } }) };
+  const existant = { getName: () => '8_1_1.png', getBlob: () => ({ getBytes: () => octets('EXISTANT') }) };
+  global.DriveApp = { getFileById: () => ({ getParents: () => ({ hasNext: () => true, next: () => parent }) }), getFolderById: () => dossier, getRootFolder: () => parent,
+    searchFiles: (q) => { props.requete = q; let ok = true; return { hasNext: () => ok, next: () => { ok = false; return existant; } }; } };
+  global.UrlFetchApp = { fetchAll: (reqs) => { props.urls = reqs.map(r => r.url); return reqs.map(() => ({ getResponseCode: () => 200, getHeaders: () => ({ 'Content-Type': 'image/png' }), getBlob: () => { const b = { nom: '', setName(n) { b.nom = n; return b; }, getBytes: () => octets('NOUVEAU') }; return b; } })); } };
+  global.Utilities = { base64Encode: (a) => Buffer.from(a).toString('base64') };
+  const r = P.puitsTuiles_({ token: 't', tuiles: [{ z: 8, x: 1, y: 1 }, { z: 8, x: 2, y: 2 }] });
+  assert.strictEqual(props.cree, 'Carte des puits — fond de carte');            // créé dans le répertoire du portail (parent de Gateway_DB)
+  assert.match(props.requete, /'DOS' in parents and trashed = false and \(title = '8_1_1.png' or title = '8_2_2.png'\)/);
+  assert.deepStrictEqual(props.urls, ['https://a.tile.opentopomap.org/8/2/2.png']);   // seule la tuile manquante est téléchargée
+  assert.deepStrictEqual(crees, ['8_2_2.png']);
+  assert.deepStrictEqual(r.tuiles.map(t => t.etat), ['cache', 'telecharge']);
+  assert.strictEqual(Buffer.from(r.tuiles[0].d, 'base64').toString(), 'EXISTANT'); assert.strictEqual(Buffer.from(r.tuiles[1].d, 'base64').toString(), 'NOUVEAU');
+  const p2 = P.puitsTuiles_({ token: 't', preparer: true, tuiles: [{ z: 8, x: 1, y: 1 }] }); assert.strictEqual(p2.tuiles[0].d, undefined);   // préparer : rien n'est renvoyé
+  global.acces_ = () => ({ pilotage: 1 }); assert.throws(() => P.puitsTuiles_({ token: 't', preparer: true, tuiles: [{ z: 1, x: 0, y: 0 }] }), /Droits insuffisants/);
+});

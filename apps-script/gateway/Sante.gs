@@ -61,7 +61,7 @@ function santeDossiersConnus_() {
   var p = PropertiesService.getScriptProperties(), out = [];
   function parId(libelle, cle) { var id = p.getProperty(cle); if (id) { try { var d = DriveApp.getFolderById(id); if (!d.isTrashed()) out.push({ libelle: libelle, id: id, nom: d.getName() }); } catch (e) { /* supprimé */ } } }
   function parNom(libelle, nom) { try { var it = DriveApp.getFoldersByName(nom); while (it.hasNext()) { var d = it.next(); if (!d.isTrashed()) { out.push({ libelle: libelle, id: d.getId(), nom: d.getName() }); break; } } } catch (e) { /* introuvable */ } }
-  parId('Photos d\'inventaire', 'INV_PHOTOS_ID'); parId('Notes d\'intérim', 'NI_DOSSIER_ID');
+  parId('Photos d\'inventaire', 'INV_PHOTOS_ID'); parId('Notes d\'intérim', 'NI_DOSSIER_ID'); parId('Fond de carte des puits (cache commun)', 'PUITS_TUILES_ID');
   parNom('Médias des rapports journaliers', typeof MEDIAS_RACINE_ !== 'undefined' ? MEDIAS_RACINE_ : 'Rapports journaliers – médias');
   parNom('Fiches d\'évaluation', typeof FICHES_DOSSIER_ !== 'undefined' ? FICHES_DOSSIER_ : 'Fiches d’évaluation');
   parNom('Bons de sortie matériel', 'Bons de sortie matériel'); parNom('Photos des badges', 'Photos badges');

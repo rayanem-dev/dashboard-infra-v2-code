@@ -37,6 +37,70 @@ function puitsFusionner_(existants, importes, retirer) {
   return { ajoutes: ajoutes, modifies: modifies, inchanges: inchanges, retires: retires, doublons: doublons, resultat: res };
 }
 
+// ---------- fond de carte (relief) : cache COMMUN dans Drive ----------
+// Le navigateur ne contacte jamais le fournisseur de cartes : il demande les tuiles à la passerelle, qui les lit dans le dossier Drive « Carte des puits — fond de carte »
+// rangé dans le répertoire Drive du portail (à côté de Gateway_DB), privé : seul le compte de la passerelle y accède, les agents passent par le portail après connexion ou, la première fois seulement, les télécharge et les y range pour tous.
+var PUITS_TUILES_MODELE_ = 'https://a.tile.opentopomap.org/{z}/{x}/{y}.png';   // relief (courbes de niveau, ombrage) — CC-BY-SA ; remplaçable par la propriété de script PUITS_TUILES_URL
+var PUITS_ATTRIBUTION_ = 'Données © contributeurs OpenStreetMap, SRTM · Rendu © OpenTopoMap (CC-BY-SA)';
+var PUITS_ZOOM_MAX_ = 17, PUITS_LOT_ = 16, PUITS_LOT_PREPARER_ = 40;
+
+function puitsTuileNom_(z, x, y) { return z + '_' + x + '_' + y + '.png'; }
+function puitsTuileUrl_(modele, z, x, y) { return String(modele).replace('{z}', z).replace('{x}', x).replace('{y}', y); }
+/** Valide une liste { z, x, y } (entiers dans la grille du niveau de zoom) ; retire les doublons ; erreur si plus de `max` tuiles. */
+function puitsTuilesValides_(liste, max) {
+  if (!Array.isArray(liste) || !liste.length) throw new Error('Aucune tuile demandée');
+  if (liste.length > max) throw new Error('Trop de tuiles à la fois (' + max + ' au plus)');
+  var vu = {}, out = [];
+  liste.forEach(function (t) {
+    var z = Number(t && t.z), x = Number(t && t.x), y = Number(t && t.y);
+    if (!(z % 1 === 0 && x % 1 === 0 && y % 1 === 0) || z < 0 || z > PUITS_ZOOM_MAX_ || x < 0 || y < 0 || x >= Math.pow(2, z) || y >= Math.pow(2, z)) throw new Error('Tuile invalide');
+    var k = puitsTuileNom_(z, x, y); if (!vu[k]) { vu[k] = 1; out.push({ z: z, x: x, y: y, nom: k }); }
+  });
+  return out;
+}
+/** Dossier du cache : DANS le répertoire Drive du portail (celui qui contient le classeur Gateway_DB), sinon à la racine de Drive. */
+function puitsRepertoirePortail_() {
+  try { var ps = DriveApp.getFileById(prop_('DB_ID')).getParents(); if (ps.hasNext()) return ps.next(); } catch (e) { /* classeur sans dossier parent lisible */ }
+  return DriveApp.getRootFolder();
+}
+function puitsDossierTuiles_() {
+  var p = PropertiesService.getScriptProperties(), id = p.getProperty('PUITS_TUILES_ID'), nom = 'Carte des puits — fond de carte';
+  if (id) { try { var d = DriveApp.getFolderById(id); if (!d.isTrashed()) return d; } catch (e) { /* supprimé : on le retrouve ou on le recrée */ } }
+  var parent = puitsRepertoirePortail_(), it = parent.getFoldersByName(nom), d2 = it.hasNext() ? it.next() : parent.createFolder(nom);
+  p.setProperty('PUITS_TUILES_ID', d2.getId()); return d2;
+}
+/**
+ * puits_tuiles { tuiles: [{z,x,y}], preparer }  →  { tuiles: [{ z, x, y, d (PNG en base64, absent si preparer ou si introuvable), etat: 'cache' | 'telecharge' | 'echec' }] }
+ * Lecture : niveau 1 (16 tuiles au plus par appel). « preparer » (remplir le cache pour tous, sans renvoyer les images) : niveau 2, 40 tuiles par appel.
+ */
+function puitsTuiles_(req) {
+  var preparer = !!req.preparer, u = puitsDroit_(req, preparer ? 2 : 1), liste = puitsTuilesValides_(req.tuiles, preparer ? PUITS_LOT_PREPARER_ : PUITS_LOT_);
+  var dossier = puitsDossierTuiles_(), props = PropertiesService.getScriptProperties(), modele = props.getProperty('PUITS_TUILES_URL') || PUITS_TUILES_MODELE_;
+  var q = "'" + dossier.getId() + "' in parents and trashed = false and (" + liste.map(function (t) { return "title = '" + t.nom + "'"; }).join(' or ') + ')';
+  var trouves = {}, it = DriveApp.searchFiles(q);
+  while (it.hasNext()) { var f = it.next(); if (!trouves[f.getName()]) trouves[f.getName()] = f; }
+  var manquantes = liste.filter(function (t) { return !trouves[t.nom]; }), etats = {}, octets = {};
+  if (manquantes.length) {
+    var reps = [];
+    try { reps = UrlFetchApp.fetchAll(manquantes.map(function (t) { return { url: puitsTuileUrl_(modele, t.z, t.x, t.y), muteHttpExceptions: true, headers: { 'User-Agent': 'PortailInfraRNS-CartePuits/1.0 (cache Drive partage)' } }; })); }
+    catch (e) { reps = []; }
+    manquantes.forEach(function (t, i) {
+      var r = reps[i];
+      if (r && r.getResponseCode() === 200 && /image/i.test(String((r.getHeaders() || {})['Content-Type'] || 'image/png'))) {
+        var blob = r.getBlob().setName(t.nom); try { dossier.createFile(blob); } catch (e) { /* stockage plein : la tuile est quand même servie */ }
+        etats[t.nom] = 'telecharge'; octets[t.nom] = blob.getBytes();
+      } else etats[t.nom] = 'echec';
+    });
+  }
+  var out = liste.map(function (t) {
+    var o = { z: t.z, x: t.x, y: t.y }, dejaLa = trouves[t.nom];
+    o.etat = dejaLa ? 'cache' : etats[t.nom];
+    if (!preparer && o.etat !== 'echec') { try { o.d = Utilities.base64Encode(dejaLa ? dejaLa.getBlob().getBytes() : octets[t.nom]); } catch (e) { o.etat = 'echec'; } }
+    return o;
+  });
+  return { tuiles: out, attribution: props.getProperty('PUITS_ATTRIBUTION') || PUITS_ATTRIBUTION_ };
+}
+
 function puitsDroit_(req, min) {
   var u = Auth.userFromToken(req.token);
   if ((acces_(u).pilotage || 0) < min) throw Object.assign(new Error('Droits insuffisants'), { code: 'DROITS' });
@@ -58,7 +122,7 @@ function puitsLire_() {
 function puitsListe_(req) {
   var u = puitsDroit_(req, 1), l = puitsLire_(), maj = '';
   l.forEach(function (p) { if (p.maj > maj) maj = p.maj; });
-  return { puits: l.map(function (p) { return { uwi: p.uwi, famille: p.famille, lat: p.lat, lon: p.lon, x: p.x, y: p.y, td: p.td }; }), peut_importer: (acces_(u).pilotage || 0) >= 2, maj: maj, genere: new Date().toISOString() };
+  return { puits: l.map(function (p) { return { uwi: p.uwi, famille: p.famille, lat: p.lat, lon: p.lon, x: p.x, y: p.y, td: p.td }; }), peut_importer: (acces_(u).pilotage || 0) >= 2, maj: maj, genere: new Date().toISOString(), attribution: PropertiesService.getScriptProperties().getProperty('PUITS_ATTRIBUTION') || PUITS_ATTRIBUTION_ };
 }
 function puitsImporter_(req) {
   var u = puitsDroit_(req, 2), brut = req.puits || [];
@@ -80,4 +144,4 @@ function puitsImporter_(req) {
   } finally { lock.releaseLock(); }
 }
 
-if (typeof module !== 'undefined') module.exports = { puitsValider_: puitsValider_, puitsFusionner_: puitsFusionner_, puitsCle_: puitsCle_ };
+if (typeof module !== 'undefined') module.exports = { puitsValider_: puitsValider_, puitsFusionner_: puitsFusionner_, puitsCle_: puitsCle_, puitsTuileNom_: puitsTuileNom_, puitsTuileUrl_: puitsTuileUrl_, puitsTuilesValides_: puitsTuilesValides_, puitsTuiles_: puitsTuiles_, PUITS_TUILES_MODELE_: PUITS_TUILES_MODELE_ };
