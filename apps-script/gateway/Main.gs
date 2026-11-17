@@ -32,6 +32,7 @@ function doGet() {
 
 function route_(req) {
   chargerRoles_();
+  pauseControler_(req);   // portail en pause : refus (code PAUSE) sauf pour les administrateurs
   // Mode support : pas de changement de mot de passe, d'e-mail de contact ni d'administration au nom du compte emprunté
   if (req.token && /^(admin_|changer_mdp$|email_contact_)/.test(String(req.action)) && Auth.estUsurpation(req.token)) throw new Error('Action interdite en mode support : revenez à votre compte.');
   if (req.token && !/^(liste|demanderCode|login|activer|reprendre|logout)$/.test(String(req.action))) {
@@ -44,9 +45,12 @@ function route_(req) {
     case 'envoi_externe': return envoiExterne_(req);   // appels des applications séparées (clé partagée, sans session)
     case 'liste':        return Auth.liste(req.q);
     case 'demanderCode': return Auth.demanderCode(req.ident);
-    case 'login':   return Auth.login(req.ident, req.mdp, req.remember);
-    case 'activer': return Auth.activer(req.ident, req.code, req.mdp, req.remember);
-    case 'reprendre': return Auth.reprendre(req.rt);
+    case 'login':   return pauseApresConnexion_(Auth.login(req.ident, req.mdp, req.remember));
+    case 'activer': return pauseApresConnexion_(Auth.activer(req.ident, req.code, req.mdp, req.remember));
+    case 'reprendre': return pauseApresConnexion_(Auth.reprendre(req.rt));
+    case 'pause_etat': return pauseEtatPublic_();
+    case 'pause_details': return pauseDetails_(req);
+    case 'pause_changer': return pauseChanger_(req);
     case 'logout':  Auth.logout(req.token, req.rt); return {};
     case 'changer_mdp': return Auth.changerMdp(req.token, req.ancien, req.nouveau);
     case 'me':      { var um = Auth.userFromToken(req.token); return { user: pubUser_(um), acces: acces_(um) }; }
@@ -1030,6 +1034,7 @@ function consoAutoLire_(req) {
 function consoAutoMaj_(req) { throw new Error('Ce réglage se trouve maintenant dans Paramètres › Rapport journalier (secrétariat).'); }
 /** Déclencheur (toutes les 15 min) : à partir de l'heure réglée, une seule fois par jour, génère (écrase) le consolidé du jour et l'envoie. Sans rapport ce jour-là, rien n'est envoyé. Chaque échec est noté (journal + réglage affiché dans Rapports journaliers). */
 function consoAutoTick() {
+  if (typeof pauseActive_ === 'function' && pauseActive_()) return;   // portail en pause : aucun envoi automatique
   var c = consoAutoConfig_(); if (!c.actif) return;
   var auj = Dates.today(), heure = Number(Utilities.formatDate(new Date(), 'Africa/Algiers', 'H'));
   if (heure < c.heure || c.dernier === auj) return;

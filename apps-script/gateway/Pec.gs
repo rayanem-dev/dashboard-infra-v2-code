@@ -238,6 +238,7 @@ function pecEntreprisesConfig_() {
 /** Suppression automatique de tous les documents générés, une fois par jour à l'heure réglée dans Paramètres (déclencheur toutes les heures, créé quand le réglage est activé). */
 function pecSuppressionConfig_() { return { actif: parametre_('pec.suppression_auto') === 'oui', heure: Math.max(0, Math.min(23, Math.floor(parametreNombre_('pec.suppression_heure', 23)))) }; }
 function pecSuppressionTick() {
+  if (typeof pauseActive_ === 'function' && pauseActive_()) return;
   var cfg = pecSuppressionConfig_(), props = PropertiesService.getScriptProperties(), auj = Utilities.formatDate(new Date(), 'Africa/Algiers', 'yyyy-MM-dd'), h = Number(Utilities.formatDate(new Date(), 'Africa/Algiers', 'H'));
   if (!pecSuppressionDue_(cfg, h, auj, props.getProperty('PEC_SUPPR_DERNIER'))) return;
   var f = pecGlobale_('pecw_effacerToutWeb'); if (typeof f !== 'function') return;

@@ -152,7 +152,7 @@ function cpmInstantane_(dateIso) {
   } finally { lock.releaseLock(); }
 }
 /** Lancé vers 2 h : l'état lu est celui de la fin de la veille ; les changements sont donc datés de la veille (une semaine finit bien le vendredi soir). */
-function cpmInstantaneNuit() { var r = cpmInstantane_(cpmJoursAvant_(1)); Logger.log('Instantané CPM : ' + r.dossiers + ' dossiers, ' + r.evenements + ' changement(s)' + (r.base ? ' (état de départ)' : '')); }
+function cpmInstantaneNuit() { if (typeof pauseActive_ === 'function' && pauseActive_()) return; var r = cpmInstantane_(cpmJoursAvant_(1)); Logger.log('Instantané CPM : ' + r.dossiers + ' dossiers, ' + r.evenements + ' changement(s)' + (r.base ? ' (état de départ)' : '')); }
 
 function cpmEvenementsDepuis_(depuisIso) {
   var sh = cpmFeuille_('CpmJournal', CPM_ENTETES_JOURNAL_);
@@ -172,6 +172,7 @@ function cpmJoursAvant_(n) { var d = new Date(); d.setDate(d.getDate() - n); ret
  * `essai` = true : prend un instantané, couvre les 7 derniers jours et n'écrit qu'au compte qui lance la fonction.
  */
 function cpmRapportSemaine(essai) {
+  if (typeof pauseActive_ === 'function' && pauseActive_() && essai !== true) return;   // portail en pause : pas d'e-mail automatique
   var du, au;
   if (essai === true) { cpmInstantane_(); du = cpmJoursAvant_(7); au = cpmAujourdhui_(); }
   else { du = cpmJoursAvant_(7); au = cpmJoursAvant_(1); } // exécuté un samedi : du samedi dernier au vendredi d'hier

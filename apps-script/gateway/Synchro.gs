@@ -57,7 +57,7 @@ function synchro_(appliquer) {
 }
 
 function previsualiserSynchro() { synchro_(false); }
-function synchroniserDepuisBDDORGA() { synchro_(true); }
+function synchroniserDepuisBDDORGA() { if (typeof pauseActive_ === 'function' && pauseActive_()) return; synchro_(true); }
 
 function activerSynchroQuotidienne() {
   desactiverSynchroQuotidienne();
