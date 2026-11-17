@@ -1,9 +1,10 @@
 /**
  * PAUSE DU PORTAIL (page pause.html, module Administration, secrétariat) : un interrupteur qui coupe l'accès de tout le monde, sauf des administrateurs
  * (niveau 3 sur « Sécurité & Accès », c'est-à-dire le secrétariat) qui doivent pouvoir le rallumer.
- *  - en pause : toute action de la passerelle répond « PAUSE » (message affiché en plein écran sur chaque page du portail) ; connexion refusée aux non-administrateurs ;
+ *  - en pause : toute action de la passerelle répond « PAUSE » et chaque page du portail devient une PAGE BLANCHE (aucun texte, aucun titre, aucune icône : rien ne trahit le portail) ; connexion refusée aux non-administrateurs ;
  *    envois automatiques et synchronisations de la nuit suspendus ; appels des applications séparées (envoi_externe) refusés ;
- *  - pause_etat (sans connexion) : { pause, message } pour que la page de connexion et les pages l'affichent ; pause_changer (administrateur) : allume / éteint.
+ *  - pause_etat (sans connexion) : { pause } pour que les pages se vident ; pause_changer (administrateur) : allume / éteint. Un administrateur se connecte par connexion.html?admin ;
+ *    la recherche de nom de la page de connexion (liste) reste ouverte pendant la pause : sans elle un administrateur ne pourrait pas se connecter.
  * Reprise de secours si plus aucun administrateur ne peut se connecter : lancer reprendrePortail() depuis l'éditeur Apps Script.
  * Limite : les applications séparées (Bon de sortie, Dotation, Requête transport, Fiche d'évaluation, Commande de pièces) ont leur propre adresse ; la page du portail qui les
  * ouvre (app.html) refuse de les charger pendant la pause, mais seule la désactivation de leur déploiement les coupe vraiment.
@@ -16,7 +17,7 @@ var Pause = (function () {
   function decider(etat, action, aJeton, estAdmin) {
     if (!etat || !etat.actif) return 'ok';
     if (action === 'pause_etat') return 'ok';
-    if (AUTH.test(String(action))) return 'verifier_apres';
+    if (AUTH.test(String(action)) || action === 'liste') return 'verifier_apres';
     if (action === 'envoi_externe' || !aJeton) return 'pause';
     return estAdmin ? 'ok' : 'pause';
   }
@@ -33,7 +34,7 @@ function pauseLire_() {
   return Pause.lire(v === '-' ? '' : v);
 }
 function pauseActive_() { try { return pauseLire_().actif; } catch (e) { return false; } }
-function pauseErreur_(etat) { return Object.assign(new Error('Portail en pause : ' + etat.message), { code: 'PAUSE', pause_message: etat.message }); }
+function pauseErreur_(etat) { return Object.assign(new Error('Indisponible'), { code: 'PAUSE' }); }   // aucun texte exploitable : la page se vide
 
 /** Appelée au début de chaque requête : laisse passer ou refuse (code PAUSE). Retourne true si l'action est une connexion à contrôler après coup. */
 function pauseControler_(req) {
@@ -52,19 +53,19 @@ function pauseApresConnexion_(r) {
   try { Auth.logout(r.token, r.remember || r.rt || ''); } catch (e) { /* ignoré */ }
   throw pauseErreur_(etat);
 }
-function pauseEtatPublic_() { var e = pauseLire_(); return { pause: e.actif, message: e.actif ? e.message : '' }; }
+function pauseEtatPublic_() { return { pause: pauseLire_().actif }; }
 function pauseChanger_(req) {
-  var u = admin_(req), actif = req.actif === true, message = Pause.nettoyerMessage(req.message), lock = LockService.getScriptLock(); lock.waitLock(15000);
+  var u = admin_(req), actif = req.actif === true, message = '', lock = LockService.getScriptLock(); lock.waitLock(15000);
   try {
     var props = PropertiesService.getScriptProperties();
     if (actif) props.setProperty(PAUSE_CLE_, JSON.stringify({ actif: true, message: message, par: u.email, le: new Date().toISOString() })); else props.deleteProperty(PAUSE_CLE_);
     try { CacheService.getScriptCache().remove('PAUSE_ETAT'); } catch (e) { /* ignoré */ }
     Store.journal(actif ? 'portail_pause' : 'portail_reprise', u.email, actif ? message : '');
   } finally { lock.releaseLock(); }
-  var e2 = pauseLire_(); return { pause: e2.actif, message: e2.message || Pause.MESSAGE, par: e2.par, le: e2.le };
+  var e2 = pauseLire_(); return { pause: e2.actif, par: e2.par, le: e2.le };
 }
 function pauseDetails_(req) {   // pour la page d'administration
-  admin_(req); var e = pauseLire_(); return { pause: e.actif, message: e.message || Pause.MESSAGE, par: e.par, le: e.le, message_defaut: Pause.MESSAGE };
+  admin_(req); var e = pauseLire_(); return { pause: e.actif, par: e.par, le: e.le };
 }
 /** Secours : à lancer depuis l'éditeur Apps Script (Exécuter) si plus aucun administrateur ne peut rallumer le portail. */
 function reprendrePortail() { PropertiesService.getScriptProperties().deleteProperty(PAUSE_CLE_); try { CacheService.getScriptCache().remove('PAUSE_ETAT'); } catch (e) { /* ignoré */ } Logger.log('Portail rallumé.'); }

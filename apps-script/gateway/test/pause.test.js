@@ -15,7 +15,7 @@ test('en pause : un non-administrateur est refusé, un administrateur passe', ()
 });
 test('en pause : sans connexion tout est refusé sauf l\'état et les étapes de connexion (contrôlées ensuite)', () => {
   assert.strictEqual(Pause.decider(ON, 'pause_etat', false, false), 'ok');
-  assert.strictEqual(Pause.decider(ON, 'liste', false, false), 'pause');           // la liste des comptes ne fuit pas
+  assert.strictEqual(Pause.decider(ON, 'liste', false, false), 'verifier_apres');   // la recherche de nom reste ouverte : un administrateur ne peut pas se connecter sans elle
   assert.strictEqual(Pause.decider(ON, 'annuaire_personnes', false, false), 'pause');
   ['login', 'activer', 'reprendre', 'demanderCode', 'logout'].forEach(a => assert.strictEqual(Pause.decider(ON, a, false, false), 'verifier_apres'));
 });
