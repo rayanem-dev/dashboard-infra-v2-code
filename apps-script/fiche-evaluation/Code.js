@@ -22,7 +22,7 @@ const SERVICES_MAIL = [
 function serviceMail_(id) { return SERVICES_MAIL.filter(x => x.id === String(id || ''))[0] || null; }
 /** Liste des services proposés à l'écran (sans les adresses). */
 function listeServices() { return { success: true, services: SERVICES_MAIL.map(x => ({ id: x.id, nom: x.nom })) }; }
-const EMAIL_SECRETARIAT = 'sec.infra.rns@gmail.com';   // reçoit la fiche au clic sur « Envoyer au secrétariat » (jamais d'envoi automatique)
+const EMAIL_SECRETARIAT = 'sec-infra.rns@sonatrach.dz';   // reçoit la fiche au clic sur « Envoyer au secrétariat » (jamais d'envoi automatique ; plus d'envoi vers sec.infra.rns@gmail.com, consigne cellule IT du 17/11/2026)
 const POURCENTS = [100, 90, 80, 70, 60, 50, 40, 30, 20, 10];
 /** Critères de la fiche, dans l'ordre du modèle. Chaque critère a un identifiant (0, 1, 2…) : c'est lui qui porte la note. */
 const SECTIONS = [

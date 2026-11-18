@@ -353,7 +353,7 @@ var Rapports = (function () {
    * groupes = { secretariat, chef_service, chef_division } (booléens).
    */
   var BOITES = {
-    secretariat: [{ nom: 'Secrétariat Division INFRA', email: 'sec-infra.rns@sonatrach.dz' }, { nom: 'sec.infra.rns', email: 'sec.infra.rns@gmail.com' }, { nom: 'Madani Rayane', email: 'rayanem@gmail.com' }],
+    secretariat: [{ nom: 'Secrétariat Division INFRA', email: 'sec-infra.rns@sonatrach.dz' }, { nom: 'Madani Rayane', email: 'rayanem@gmail.com' }],   // plus d'envoi vers sec.infra.rns@gmail.com (consigne cellule IT du 17/11/2026)
     chef_service: [{ nom: 'Service Travaux Entretien INFRA - RNS', email: 'service_travaux_entretien_infra.rns@sonatrach.dz' }, { nom: 'Service Construction INFRA - RNS', email: 'infra_constr.rns@sonatrach.dz' },
       { nom: 'Service Électromécanique INFRA - RNS', email: 'infra_electromec.rns@sonatrach.dz' }, { nom: 'CPM INFRA RNS', email: 'rns.cpm_infra@sonatrach.dz' }],
     chef_division: [{ nom: 'Chef Division INFRA - RNS', email: 'cdd_infra.rns@sonatrach.dz' }]

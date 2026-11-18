@@ -669,7 +669,7 @@ function lireDotationPourImpression(pdfId) {
 }
 
 // ----- Envoi par e-mail, TOUJOURS au clic : secrétariat (coché par défaut) et/ou boîte du service concerné par la dotation
-const SECRETARIAT_MAILS = ['sec-infra.rns@sonatrach.dz', 'sec.infra.rns@gmail.com', 'rayanem@gmail.com'];
+const SECRETARIAT_MAILS = ['sec-infra.rns@sonatrach.dz', 'rayanem@gmail.com'];   // plus d'envoi vers sec.infra.rns@gmail.com (consigne cellule IT du 17/11/2026)
 const BOITES_SERVICE = {
   construction: { nom: 'Service Construction INFRA - RNS', email: 'infra_constr.rns@sonatrach.dz' },
   electromec: { nom: 'Service Électromécanique INFRA - RNS', email: 'infra_electromec.rns@sonatrach.dz' },

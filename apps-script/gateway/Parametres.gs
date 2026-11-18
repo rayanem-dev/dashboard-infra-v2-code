@@ -5,7 +5,7 @@
  * Partie PURE (testée en Node : test/parametres.test.js) puis les actions de la passerelle.
  */
 var Parametres = (function () {
-  var BOITES_SECRETARIAT = 'Secrétariat Division INFRA <sec-infra.rns@sonatrach.dz>\nsec.infra.rns <sec.infra.rns@gmail.com>\nMadani Rayane <rayanem@gmail.com>';
+  var BOITES_SECRETARIAT = 'Secrétariat Division INFRA <sec-infra.rns@sonatrach.dz>\nMadani Rayane <rayanem@gmail.com>';   // plus d'envoi vers sec.infra.rns@gmail.com (consigne cellule IT du 17/11/2026)
   var BOITES_SERVICES = 'Service Travaux Entretien INFRA - RNS <service_travaux_entretien_infra.rns@sonatrach.dz>\nService Construction INFRA - RNS <infra_constr.rns@sonatrach.dz>\n' +
     'Service Électromécanique INFRA - RNS <infra_electromec.rns@sonatrach.dz>\nCPM INFRA RNS <rns.cpm_infra@sonatrach.dz>';
   var BOITES_DIVISION = 'Chef Division INFRA - RNS <cdd_infra.rns@sonatrach.dz>';

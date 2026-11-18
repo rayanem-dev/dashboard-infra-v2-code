@@ -7,7 +7,7 @@
  */
 var Diffusion = (function () {
   function sans(s) { return String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim(); }
-  var SECRETARIAT_ORIGINE = [{ nom: 'Secrétariat Division INFRA', email: 'sec-infra.rns@sonatrach.dz' }, { nom: 'sec.infra.rns', email: 'sec.infra.rns@gmail.com' }, { nom: 'Madani Rayane', email: 'rayanem@gmail.com' }];
+  var SECRETARIAT_ORIGINE = [{ nom: 'Secrétariat Division INFRA', email: 'sec-infra.rns@sonatrach.dz' }, { nom: 'Madani Rayane', email: 'rayanem@gmail.com' }];   // plus d'envoi vers sec.infra.rns@gmail.com (consigne cellule IT du 17/11/2026)
   var SECRETARIAT = SECRETARIAT_ORIGINE.slice();
   // [expression sur le service sans accents, boîte]
   var SERVICES = [

@@ -4,8 +4,8 @@ const TEMPLATE_ID = '1BCycQMNj0yo_yHElP65Pvd0CZ-STI4g7oLxJX5HSVMk';
 // Adresse du service cloud d'impression Xerox
 const PRINTBYXEROX_EMAIL = 'print@PrintByXerox.com';
 
-// Adresse du secrétariat Infrastructure RNS
-const EMAIL_SECRETARIAT = 'sec.infra.rns@gmail.com';
+// Adresse du secrétariat Infrastructure RNS (plus d'envoi vers sec.infra.rns@gmail.com : consigne cellule IT du 17/11/2026)
+const EMAIL_SECRETARIAT = 'sec-infra.rns@sonatrach.dz';
 
 function doGet() {
   return HtmlService.createHtmlOutputFromFile('requete')

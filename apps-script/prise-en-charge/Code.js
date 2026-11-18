@@ -1567,7 +1567,7 @@ function imprimerToutWeb() {
 /******************************
  *  FICHIERS À IMPRIMER (même présentation que Dotation) + ENVOI PAR E-MAIL (même bouton que Requête transport)
  ******************************/
-const EMAIL_SECRETARIAT = "sec.infra.rns@gmail.com";
+const EMAIL_SECRETARIAT = "sec-infra.rns@sonatrach.dz"; // plus d'envoi vers sec.infra.rns@gmail.com (consigne cellule IT du 17/11/2026)
 
 /** Dossier « output/pdf » à côté du fichier PEC, ou null. */
 function dossierPdfGeneres_() {

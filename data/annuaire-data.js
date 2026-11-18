@@ -27,7 +27,7 @@ window.ANNUAIRE_DATA = { groupes: ["Postes internes (4 chiffres)","Équipe Divis
 [2,"Bureau Dessinateur / Architecture","📞 7910","Poste : 7910",""],
 [3,"RAYANE Redha Madani","📞 0670779792","SECRÉTARIAT","ACOSCO"],
 [3,"SAHEB Abd Erraouf","📞 0698033198 | ✉️ AbdErraouf.SAHEB@Sonatrach.dz | ID Sonatrach : sona29440 | Matricule : 78601M","SECRÉTARIAT","SONATRACH"],
-[3,"Secrétariat Infrastructure","📞 7743 / 7744 | ✉️ Sec-INFRA.RNS@Sonatrach.dz / sec.infra.rns@gmail.com | Dect: 5843","Poste : 7743",""],
+[3,"Secrétariat Infrastructure","📞 7743 / 7744 | ✉️ Sec-INFRA.RNS@Sonatrach.dz | Dect: 5843","Poste : 7743",""],
 [4,"BAHRI Saddam","GLOBI CORP","SECTION ÉLECTRICITÉ","PRESTATAIRE"],
 [4,"BENMAROUF Mohamed","GLOBI CORP","SECTION ÉLECTRICITÉ","PRESTATAIRE"],
 [4,"BOUKHETA Omar Farouk","GLOBI CORP","SECTION ÉLECTRICITÉ","PRESTATAIRE"],

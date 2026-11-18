@@ -9,7 +9,7 @@ const DOSSIER_PDF = 'Bons de sortie matériel';       // créé au premier bon, 
 const ENQUETES_ID = '1EQMsT8IeOF9ky9eOx7S3jXoq7jmcikjyVVuwryf0Npo'; // Enquêtes administratives : proposées pour le preneur (copie de badges/badges.js = BadgesMoteur.gs au déploiement)
 const ONGLET_SIGNATAIRES = 'Signataires';      // onglet du fichier Organigramme : une colonne « nom et prénom » = les personnes autorisées à signer (« Je soussigné »)
 const SIGNATAIRES = [];                         // ou noms écrits ici (en plus de l'onglet). Vide partout = tout BDDORGA peut signer
-const EMAIL_SECRETARIAT = 'sec.infra.rns@gmail.com'; // destinataire par défaut
+const EMAIL_SECRETARIAT = 'sec-infra.rns@sonatrach.dz'; // destinataire par défaut (plus d'envoi vers sec.infra.rns@gmail.com : consigne cellule IT du 17/11/2026)
 const PRINTBYXEROX_EMAIL = 'print@PrintByXerox.com';
 
 // Colonnes de BDDORGA repérées par le NOM de leur en-tête (plusieurs libellés acceptés)

@@ -13,13 +13,13 @@ test('boîte du service de l\'agent d\'après son service', () => {
 });
 test('destinataires : secrétariat seul, service seul, les deux ; jamais sans choix ; jamais de boîte de service pour un prestataire', () => {
   const e = (o, s, p) => D.destinataires(o, s, p).map(x => x.email);
-  assert.deepStrictEqual(e({ secretariat: true }, 'Service Construction'), ['sec-infra.rns@sonatrach.dz', 'sec.infra.rns@gmail.com', 'rayanem@gmail.com']);
+  assert.deepStrictEqual(e({ secretariat: true }, 'Service Construction'), ['sec-infra.rns@sonatrach.dz', 'rayanem@gmail.com']);
   assert.deepStrictEqual(e({ service: true }, 'Service Construction'), ['infra_constr.rns@sonatrach.dz']);
-  assert.strictEqual(e({ secretariat: true, service: true }, 'Service Construction').length, 4);
+  assert.strictEqual(e({ secretariat: true, service: true }, 'Service Construction').length, 3);
   assert.throws(() => e({}, 'Service Construction'), /Cochez/);
   assert.throws(() => e({ service: true }, 'Service inconnu'), /Aucune boîte/);
   assert.throws(() => e({ service: true }, 'Service Construction', false), /pas disponible/);
-  assert.deepStrictEqual(e({ secretariat: true }, 'x', false).length, 3);
+  assert.deepStrictEqual(e({ secretariat: true }, 'x', false).length, 2);
 });
 test('HTML envoyé par une page : scripts, cadres et gestionnaires d\'événements retirés', () => {
   const h = D.assainir('<div onclick="x()" class="a">Bonjour<script>alert(1)</script><iframe src="//x"></iframe><a href="javascript:void(0)">l</a></div>');
@@ -32,7 +32,7 @@ test('boîtes réglées dans Paramètres : remplacent celles d\'origine, vide = 
   assert.strictEqual(D.boiteService('Service Construction').email, 'c@x.dz');
   assert.strictEqual(D.boiteService('Service Electromécanique').email, 'infra_electromec.rns@sonatrach.dz');
   D.configurer([], []);
-  assert.strictEqual(D.destinataires({ secretariat: true }, 'x').length, 3);
+  assert.strictEqual(D.destinataires({ secretariat: true }, 'x').length, 2);
   assert.strictEqual(D.boiteService('Service Construction').email, 'infra_constr.rns@sonatrach.dz');
 });
 test('un prestataire peut ouvrir la fenêtre d\'envoi (diffusion_options) mais pas envoyer par la voie générale', () => {

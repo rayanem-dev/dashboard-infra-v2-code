@@ -37,9 +37,9 @@ test('valeur utilisée : enregistrée > ancienne propriété > origine', () => {
   assert.strictEqual(P.valeurDe([], null, 'stats_st.heures'), '360');
 });
 test('boîtes d\'envoi du consolidé : réglées dans Paramètres, sinon d\'origine', () => {
-  const b = P.adresses(P.def('rapports.boites_secretariat').defaut).liste; assert.strictEqual(b.length, 3);
+  const b = P.adresses(P.def('rapports.boites_secretariat').defaut).liste; assert.strictEqual(b.length, 2);
   assert.deepStrictEqual(Rapports.boitesDestinataires({ secretariat: true }, { secretariat: [{ nom: 'N', email: 'n@x.dz' }] }).map(x => x.email), ['n@x.dz']);
-  assert.strictEqual(Rapports.boitesDestinataires({ secretariat: true, chef_service: true, chef_division: true }).length, 8);
+  assert.strictEqual(Rapports.boitesDestinataires({ secretariat: true, chef_service: true, chef_division: true }).length, 7);
   const origine = Rapports.boitesDestinataires({ chef_service: true }).map(x => x.email), param = P.adresses(P.def('rapports.boites_chef_service').defaut).liste.map(x => x.email);
   assert.deepStrictEqual(param, origine);   // les valeurs d'origine de la page reproduisent exactement les anciennes boîtes
 });
