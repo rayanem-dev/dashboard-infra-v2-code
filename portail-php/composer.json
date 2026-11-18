@@ -1,0 +1,19 @@
+{
+    "name": "rayanem-dev/portail-infra-php",
+    "description": "Version PHP / MySQL du portail Infrastructure RNS — même contrat d'API que la passerelle Apps Script (voir MIGRATION.md).",
+    "type": "project",
+    "license": "proprietary",
+    "require": {
+        "php": ">=8.1",
+        "ext-pdo": "*",
+        "ext-json": "*"
+    },
+    "autoload": {
+        "psr-4": {
+            "Portail\\": "src/"
+        }
+    },
+    "config": {
+        "optimize-autoloader": true
+    }
+}
