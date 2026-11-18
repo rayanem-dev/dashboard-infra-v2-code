@@ -669,15 +669,21 @@ function lireDotationPourImpression(pdfId) {
 }
 
 // ----- Envoi par e-mail, TOUJOURS au clic : secrétariat (coché par défaut) et/ou boîte du service concerné par la dotation
-const SECRETARIAT_MAILS = ['sec-infra.rns@sonatrach.dz', 'rayanem@gmail.com'];   // valeur d'origine (plus d'envoi vers sec.infra.rns@gmail.com : consigne cellule IT du 17/11/2026)
-/** Adresses du secrétariat utilisées pour la case « Secrétariat » : PARAMÉTRABLES sans toucher au code.
- *  Pour les changer : éditeur Apps Script de cette application → Paramètres du projet (roue dentée) → Propriétés du script → + Ajouter → clé SECRETARIAT_MAILS,
- *  valeur = une ou plusieurs adresses séparées par une virgule. Effet immédiat, sans redéploiement. Vide ou non réglée = valeur d'origine ci-dessus. */
-function secretariatMails_() {
-  const brut = String(PropertiesService.getScriptProperties().getProperty('SECRETARIAT_MAILS') || '').trim();
-  if (!brut) return SECRETARIAT_MAILS;
-  const l = brut.split(/[,;\n]+/).map(e => e.trim()).filter(e => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e));
-  return l.length ? l : SECRETARIAT_MAILS;
+/** Adresse(s) du secrétariat utilisées pour la case « Secrétariat » : PARAMÉTRABLE dans le PORTAIL (Paramètres → Envoi des documents → « Boîtes du secrétariat »),
+ *  jamais codée en dur ici (consigne cellule IT du 17/11/2026 : plus d'envoi vers sec.infra.rns@gmail.com). Demandée au portail avant chaque envoi, avec la clé
+ *  partagée réglée UNE FOIS dans Apps Script de cette application : Paramètres du projet (roue dentée) → Propriétés du script → ENVOI_CLE = la clé de
+ *  Paramètres → « Clé des applications séparées ». Tant qu'elle n'est pas réglée, ou si le portail est en pause ou injoignable, l'envoi est refusé avec un message clair. */
+function destinatairesSecretariat_() {
+  const p = PropertiesService.getScriptProperties(), cle = p.getProperty('ENVOI_CLE');
+  if (!cle) throw new Error("Adresse du secrétariat : réglez d'abord ENVOI_CLE dans les propriétés du script de cette application (Paramètres du projet → Propriétés du script), avec la clé de Paramètres → « Clé des applications séparées » du portail.");
+  let rep;
+  try {
+    rep = UrlFetchApp.fetch(p.getProperty('PORTAIL_URL') || 'https://script.google.com/macros/s/AKfycbzrXkomfA6HRzetFiOkLXT_lGr8Sl2BBfG4quM4-UFerramO3hgGM0iR4UH4p5TM2je/exec',
+      { method: 'post', contentType: 'application/json', muteHttpExceptions: true, followRedirects: true, payload: JSON.stringify({ action: 'envoi_externe_destinataire', cle: cle, app: 'dotation' }) });
+  } catch (e) { throw new Error('Portail injoignable pour le moment : réessayez dans un instant.'); }
+  let j = null; try { j = JSON.parse(rep.getContentText()); } catch (e) { j = null; }
+  if (!j || !j.ok || !Array.isArray(j.destinataires) || !j.destinataires.length) throw new Error((j && j.erreur) || 'Adresse du secrétariat indisponible (portail en pause, clé refusée, ou aucune adresse réglée dans Paramètres → Envoi des documents).');
+  return j.destinataires;
 }
 const BOITES_SERVICE = {
   construction: { nom: 'Service Construction INFRA - RNS', email: 'infra_constr.rns@sonatrach.dz' },
@@ -709,7 +715,7 @@ function boiteServiceDeFichier_(nom) {
 }
 function destinatairesDotation_(opts, nomFichier) {
   const out = [];
-  if (opts && opts.secretariat) secretariatMails_().forEach(e => out.push(e));
+  if (opts && opts.secretariat) destinatairesSecretariat_().forEach(e => out.push(e));
   if (opts && opts.service) {
     const b = boiteServiceDeFichier_(nomFichier);
     if (!b) throw new Error('Aucune boîte e-mail connue pour le service de cette dotation : cochez le secrétariat.');

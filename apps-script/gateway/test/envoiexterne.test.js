@@ -30,6 +30,12 @@ test('rapport du secrétariat : les envois des applications séparées sont comp
   assert.ok(/requêtes de transport 1/.test(h) && /Requête de transport — application/.test(h) && /1 requête de transport/.test(h));
 });
 
+test('adresse du secrétariat demandée par une application séparée : même clé, application connue', () => {
+  assert.deepStrictEqual(E.validerDestinataire({ cle: CLE, app: 'dotation' }, CLE), { app: 'dotation' });
+  assert.match(E.validerDestinataire({ cle: CLE, app: 'dotation' }, '').erreur, /non configurée/);
+  assert.match(E.validerDestinataire({ cle: 'autre', app: 'dotation' }, CLE).erreur, /refusée/);
+  assert.match(E.validerDestinataire({ cle: CLE, app: 'pirate' }, CLE).erreur, /inconnue/);
+});
 test('document généré par une application séparée : pas de destinataire exigé, la personne est notée', () => {
   const g = E.valider({ cle: CLE, app: 'requete-transport', sujet: 'Requête Transport - Requête_Construction_2026-11-05.pdf', evenement: 'generee', par: '  KHELIFI   Amine ' }, CLE);
   assert.deepStrictEqual(g, { app: 'requete-transport', sujet: 'Requête Transport - Requête_Construction_2026-11-05.pdf', dest: [], evenement: 'generee', par: 'KHELIFI Amine' });

@@ -19,9 +19,11 @@ test('en pause : sans connexion tout est refusé sauf l\'état et les étapes de
   assert.strictEqual(Pause.decider(ON, 'annuaire_personnes', false, false), 'pause');
   ['login', 'activer', 'reprendre', 'demanderCode', 'logout'].forEach(a => assert.strictEqual(Pause.decider(ON, a, false, false), 'verifier_apres'));
 });
-test('en pause : les applications séparées (clé partagée, sans session) sont refusées', () => {
+test('en pause : les applications séparées (clé partagée, sans session) sont refusées, y compris pour lire l\'adresse du secrétariat', () => {
   assert.strictEqual(Pause.decider(ON, 'envoi_externe', false, false), 'pause');
   assert.strictEqual(Pause.decider(ON, 'envoi_externe', true, true), 'pause');
+  assert.strictEqual(Pause.decider(ON, 'envoi_externe_destinataire', false, false), 'pause');
+  assert.strictEqual(Pause.decider(ON, 'envoi_externe_destinataire', true, true), 'pause');
 });
 test('état enregistré : lecture tolérante et message nettoyé', () => {
   assert.deepStrictEqual(Pause.lire(''), { actif: false, message: '', par: '', le: '' });

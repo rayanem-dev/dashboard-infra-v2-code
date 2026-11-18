@@ -4,13 +4,21 @@ const TEMPLATE_ID = '1BCycQMNj0yo_yHElP65Pvd0CZ-STI4g7oLxJX5HSVMk';
 // Adresse du service cloud d'impression Xerox
 const PRINTBYXEROX_EMAIL = 'print@PrintByXerox.com';
 
-/** Adresse du secrétariat : PARAMÉTRABLE, jamais devinée ni codée en dur (consigne cellule IT du 17/11/2026 : plus d'envoi vers sec.infra.rns@gmail.com).
- *  À régler une fois dans l'éditeur Apps Script de CETTE application : Paramètres du projet (roue dentée) → Propriétés du script → + Ajouter → clé EMAIL_SECRETARIAT, valeur = l'adresse voulue.
- *  Le changement prend effet tout de suite, sans redéploiement. Tant qu'elle n'est pas réglée, l'envoi est refusé avec un message clair. */
-function emailSecretariat_() {
-  const e = String(PropertiesService.getScriptProperties().getProperty('EMAIL_SECRETARIAT') || '').trim();
-  if (!e) throw new Error("Adresse du secrétariat non configurée : dans l'éditeur Apps Script de cette application, Paramètres du projet → Propriétés du script, ajoutez EMAIL_SECRETARIAT.");
-  return e;
+/** Adresse(s) du secrétariat : PARAMÉTRABLE dans le PORTAIL (Paramètres → Envoi des documents → « Boîtes du secrétariat »), jamais codée en dur ici
+ *  (consigne cellule IT du 17/11/2026 : plus d'envoi vers sec.infra.rns@gmail.com). Demandée au portail avant chaque envoi, avec la clé partagée
+ *  réglée UNE FOIS dans Apps Script de cette application : Paramètres du projet (roue dentée) → Propriétés du script → ENVOI_CLE = la clé de Paramètres → « Clé des applications séparées ».
+ *  Tant qu'elle n'est pas réglée, ou si le portail est en pause ou injoignable, l'envoi est refusé avec un message clair. */
+function destinatairesSecretariat_() {
+  const p = PropertiesService.getScriptProperties(), cle = p.getProperty('ENVOI_CLE');
+  if (!cle) throw new Error("Adresse du secrétariat : réglez d'abord ENVOI_CLE dans les propriétés du script de cette application (Paramètres du projet → Propriétés du script), avec la clé de Paramètres → « Clé des applications séparées » du portail.");
+  let rep;
+  try {
+    rep = UrlFetchApp.fetch(p.getProperty('PORTAIL_URL') || 'https://script.google.com/macros/s/AKfycbzrXkomfA6HRzetFiOkLXT_lGr8Sl2BBfG4quM4-UFerramO3hgGM0iR4UH4p5TM2je/exec',
+      { method: 'post', contentType: 'application/json', muteHttpExceptions: true, followRedirects: true, payload: JSON.stringify({ action: 'envoi_externe_destinataire', cle: cle, app: 'requete-transport' }) });
+  } catch (e) { throw new Error('Portail injoignable pour le moment : réessayez dans un instant.'); }
+  let j = null; try { j = JSON.parse(rep.getContentText()); } catch (e) { j = null; }
+  if (!j || !j.ok || !Array.isArray(j.destinataires) || !j.destinataires.length) throw new Error((j && j.erreur) || 'Adresse du secrétariat indisponible (portail en pause, clé refusée, ou aucune adresse réglée dans Paramètres → Envoi des documents).');
+  return j.destinataires;
 }
 
 function doGet() {
@@ -103,14 +111,14 @@ function envoyerVersSecretariat(fileId) {
     const file = DriveApp.getFileById(fileId);
     const pdfBlob = file.getBlob();
 
-    const dest = emailSecretariat_();
+    const dest = destinatairesSecretariat_();
     MailApp.sendEmail({
-      to: dest,
+      to: dest.join(','),
       subject: "Requête Transport - " + file.getName(),
       body: "Veuillez trouver ci-joint la requête transport générée automatiquement.",
       attachments: [pdfBlob]
     });
-    prevenirPortail_("Requête Transport - " + file.getName(), [dest]);
+    prevenirPortail_("Requête Transport - " + file.getName(), dest);
 
     return { success: true };
   } catch (error) {

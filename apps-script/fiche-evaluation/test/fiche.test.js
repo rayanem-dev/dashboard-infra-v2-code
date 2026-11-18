@@ -57,19 +57,25 @@ test('envoi au secrétariat : seulement une fiche du dossier d\'archive, par e-m
   global.DOSSIER_FICHES = undefined;
   global.DriveApp = { getFolderById: () => dossier, getFoldersByName: () => ({ hasNext: () => true, next: () => dossier }), getFileById: id => ({ getName: () => 'Fiche.pdf', getBlob: () => 'PDF', getParents: () => { let d = id === 'ok'; return { hasNext: () => d, next: () => { d = false; return id === 'ok' ? dossier : { getId: () => 'AUTRE' }; } }; } }) };
   global.MailApp = { sendEmail: m => envoyes.push(m) };
-  global.PropertiesService = { getScriptProperties: () => ({ getProperty: k => k === 'EMAIL_SECRETARIAT' ? 'secretariat@exemple.dz' : null }) };
+  global.PropertiesService = { getScriptProperties: () => ({ getProperty: k => k === 'ENVOI_CLE' ? 'cle-test' : null }) };
+  global.UrlFetchApp = { fetch: () => ({ getContentText: () => JSON.stringify({ ok: true, destinataires: ['secretariat@exemple.dz', 'autre@exemple.dz'] }) }) };
   assert.strictEqual(C.envoyerFicheAuSecretariat('ok').success, true);
-  assert.strictEqual(envoyes.length, 1); assert.strictEqual(envoyes[0].to, 'secretariat@exemple.dz'); assert.deepStrictEqual(envoyes[0].attachments, ['PDF']);
+  assert.strictEqual(envoyes.length, 1); assert.strictEqual(envoyes[0].to, 'secretariat@exemple.dz,autre@exemple.dz'); assert.deepStrictEqual(envoyes[0].attachments, ['PDF']);
   assert.strictEqual(C.envoyerFicheAuSecretariat('ailleurs').success, false); assert.strictEqual(envoyes.length, 1);
 });
-test('adresse du secrétariat non configurée : envoi refusé avec un message clair', () => {
+test('adresse du secrétariat : refus clair sans clé réglée, et si le portail refuse ou est injoignable', () => {
   const C = require('../Code.js');
   const dossier = { getId: () => 'D1' };
   global.DOSSIER_FICHES = undefined;
   global.DriveApp = { getFolderById: () => dossier, getFoldersByName: () => ({ hasNext: () => true, next: () => dossier }), getFileById: () => ({ getName: () => 'Fiche.pdf', getBlob: () => 'PDF', getParents: () => { let d = true; return { hasNext: () => d, next: () => { d = false; return dossier; } }; } }) };
   global.PropertiesService = { getScriptProperties: () => ({ getProperty: () => null }) };
-  const r = C.envoyerFicheAuSecretariat('ok');
-  assert.strictEqual(r.success, false); assert.match(r.error, /non configurée/);
+  let r = C.envoyerFicheAuSecretariat('ok');
+  assert.strictEqual(r.success, false); assert.match(r.error, /ENVOI_CLE/);
+  global.PropertiesService = { getScriptProperties: () => ({ getProperty: k => k === 'ENVOI_CLE' ? 'cle-test' : null }) };
+  global.UrlFetchApp = { fetch: () => ({ getContentText: () => JSON.stringify({ ok: false, erreur: 'Indisponible' }) }) };
+  r = C.envoyerFicheAuSecretariat('ok'); assert.strictEqual(r.success, false); assert.match(r.error, /Indisponible/);
+  global.UrlFetchApp = { fetch: () => { throw new Error('réseau'); } };
+  r = C.envoyerFicheAuSecretariat('ok'); assert.strictEqual(r.success, false); assert.match(r.error, /injoignable/);
 });
 
 test('services : cinq boîtes e-mail, recherche par identifiant, liste sans adresses', () => {

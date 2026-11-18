@@ -43,6 +43,7 @@ function route_(req) {
   switch (req.action) {
     case 'rapport_regles_lire': return rapportReglesLire_(req);
     case 'envoi_externe': return envoiExterne_(req);   // appels des applications séparées (clé partagée, sans session)
+    case 'envoi_externe_destinataire': return envoiExterneDestinataire_(req);   // adresse du secrétariat réglée dans Paramètres, pour une application séparée (clé partagée, sans session)
     case 'liste':        return Auth.liste(req.q);
     case 'demanderCode': return Auth.demanderCode(req.ident);
     case 'login':   return pauseApresConnexion_(Auth.login(req.ident, req.mdp, req.remember));

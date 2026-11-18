@@ -2,12 +2,13 @@
  * PAUSE DU PORTAIL (page pause.html, module Administration, secrétariat) : un interrupteur qui coupe l'accès de tout le monde, sauf des administrateurs
  * (niveau 3 sur « Sécurité & Accès », c'est-à-dire le secrétariat) qui doivent pouvoir le rallumer.
  *  - en pause : toute action de la passerelle répond « PAUSE » et chaque page du portail devient une PAGE BLANCHE (aucun texte, aucun titre, aucune icône : rien ne trahit le portail) ; connexion refusée aux non-administrateurs ;
- *    envois automatiques et synchronisations de la nuit suspendus ; appels des applications séparées (envoi_externe) refusés ;
+ *    envois automatiques et synchronisations de la nuit suspendus ; appels des applications séparées (envoi_externe, envoi_externe_destinataire) refusés — ces applications (Bon de sortie, Dotation, Fiche d'évaluation,
+ *    Prise en charge, Requête transport) lisent l'adresse du secrétariat ICI (Paramètres › Envoi des documents) à chaque envoi : sans réponse, elles refusent d'envoyer, donc la pause les arrête vraiment, pas seulement app.html ;
  *  - pause_etat (sans connexion) : { pause } pour que les pages se vident ; pause_changer (administrateur) : allume / éteint. Un administrateur se connecte par connexion.html?admin ;
  *    la recherche de nom de la page de connexion (liste) reste ouverte pendant la pause : sans elle un administrateur ne pourrait pas se connecter.
  * Reprise de secours si plus aucun administrateur ne peut se connecter : lancer reprendrePortail() depuis l'éditeur Apps Script.
- * Limite : les applications séparées (Bon de sortie, Dotation, Requête transport, Fiche d'évaluation, Commande de pièces) ont leur propre adresse ; la page du portail qui les
- * ouvre (app.html) refuse de les charger pendant la pause, mais seule la désactivation de leur déploiement les coupe vraiment.
+ * Limite : si une application séparée garde encore une adresse réglée localement (ancienne propriété EMAIL_SECRETARIAT codée en dur avant le 18/11/2026), elle n'est plus lue ;
+ * mais seule la désactivation de son déploiement empêche complètement de l'ouvrir et de générer un document (sans l'envoyer).
  * Partie PURE testée en Node (test/pause.test.js).
  */
 var Pause = (function () {
@@ -18,7 +19,7 @@ var Pause = (function () {
     if (!etat || !etat.actif) return 'ok';
     if (action === 'pause_etat') return 'ok';
     if (AUTH.test(String(action)) || action === 'liste') return 'verifier_apres';
-    if (action === 'envoi_externe' || !aJeton) return 'pause';
+    if (action === 'envoi_externe' || action === 'envoi_externe_destinataire' || !aJeton) return 'pause';
     return estAdmin ? 'ok' : 'pause';
   }
   function nettoyerMessage(m) { var t = String(m == null ? '' : m).replace(/\s+/g, ' ').trim().slice(0, 300); return t || MESSAGE; }

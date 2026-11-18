@@ -67,7 +67,7 @@ test('prise en charge repas : génération complète avec un faux DocumentApp qu
   });
 });
 
-test('envoi par e-mail : boîte du service d\'après le nom du fichier, secrétariat par défaut, jamais sans choix', () => {
+test('envoi par e-mail : boîte du service d\'après le nom du fichier, secrétariat demandé au portail, jamais sans choix', () => {
   const b = (n) => run(`(boiteServiceDeFichier_(${JSON.stringify(n)}) || {}).email || null`);
   assert.strictEqual(b('DOTATION_VIVRES_Service Construction (Génie Civil)_01-10-2026.pdf'), 'infra_constr.rns@sonatrach.dz');
   assert.strictEqual(b('DOTATION_EAU_Service Electromécanique_01-10-2026.pdf'), 'infra_electromec.rns@sonatrach.dz');
@@ -75,18 +75,24 @@ test('envoi par e-mail : boîte du service d\'après le nom du fichier, secréta
   assert.strictEqual(b('DOTATION_DIVISION_01-10-2026_au_15-10-2026.pdf'), 'cdd_infra.rns@sonatrach.dz');
   assert.strictEqual(b('DOTATION_REPAS_4300045200_26-10-2026.pdf'), 'service_travaux_entretien_infra.rns@sonatrach.dz');
   assert.strictEqual(b('AUTRE.pdf'), null);
+  ctx.PropertiesService = { getScriptProperties: () => ({ getProperty: (k) => k === 'ENVOI_CLE' ? 'cle-test' : null }) };
+  ctx.UrlFetchApp = { fetch: () => ({ getContentText: () => JSON.stringify({ ok: true, destinataires: ['sec-infra.rns@sonatrach.dz', 'rayanem@gmail.com'] }) }) };
   assert.deepStrictEqual(run(`destinatairesDotation_({ secretariat: true }, 'DOTATION_EAU_Service Construction_x.pdf')`), ['sec-infra.rns@sonatrach.dz', 'rayanem@gmail.com']);
   assert.strictEqual(run(`destinatairesDotation_({ secretariat: true, service: true }, 'DOTATION_EAU_Service Construction_x.pdf').length`), 3);
   assert.throws(() => run(`destinatairesDotation_({}, 'DOTATION_EAU_Service Construction_x.pdf')`), /Cochez/);
   assert.throws(() => run(`destinatairesDotation_({ service: true }, 'AUTRE.pdf')`), /Aucune boîte/);
+  ctx.PropertiesService = { getScriptProperties: () => ({ getProperty: () => null }) }; delete ctx.UrlFetchApp;
 });
-test('secrétariat : adresse(s) paramétrable(s) par une propriété du script, sans redéploiement ; vide = valeur d\'origine', () => {
-  assert.deepStrictEqual(run(`secretariatMails_()`), ['sec-infra.rns@sonatrach.dz', 'rayanem@gmail.com']);
-  ctx.PropertiesService = { getScriptProperties: () => ({ getProperty: () => 'x@exemple.dz, y@exemple.dz' }) };
-  assert.deepStrictEqual(run(`secretariatMails_()`), ['x@exemple.dz', 'y@exemple.dz']);
-  ctx.PropertiesService = { getScriptProperties: () => ({ getProperty: () => '  ' }) };
-  assert.deepStrictEqual(run(`secretariatMails_()`), ['sec-infra.rns@sonatrach.dz', 'rayanem@gmail.com']);
-  ctx.PropertiesService = { getScriptProperties: () => ({ getProperty: () => null }) };
+test('secrétariat : adresse demandée au portail (clé partagée), jamais codée en dur ; refus clair sans clé, portail en pause ou injoignable', () => {
+  assert.throws(() => run(`destinatairesSecretariat_()`), /ENVOI_CLE/);
+  ctx.PropertiesService = { getScriptProperties: () => ({ getProperty: (k) => k === 'ENVOI_CLE' ? 'cle-test' : null }) };
+  ctx.UrlFetchApp = { fetch: () => ({ getContentText: () => JSON.stringify({ ok: false, erreur: 'Indisponible' }) }) };
+  assert.throws(() => run(`destinatairesSecretariat_()`), /Indisponible/);   // portail en pause (code PAUSE : aucun texte exploitable)
+  ctx.UrlFetchApp = { fetch: () => ({ getContentText: () => JSON.stringify({ ok: true, destinataires: ['n@x.dz', 'service@x.dz'] }) }) };
+  assert.deepStrictEqual(run(`destinatairesSecretariat_()`), ['n@x.dz', 'service@x.dz']);
+  ctx.UrlFetchApp = { fetch: () => { throw new Error('réseau'); } };
+  assert.throws(() => run(`destinatairesSecretariat_()`), /injoignable/);
+  ctx.PropertiesService = { getScriptProperties: () => ({ getProperty: () => null }) }; delete ctx.UrlFetchApp;
 });
 
 test('dotation eau : le nombre de fardeaux figure dans la quantité (PDF et aperçu)', () => {
