@@ -669,7 +669,16 @@ function lireDotationPourImpression(pdfId) {
 }
 
 // ----- Envoi par e-mail, TOUJOURS au clic : secrétariat (coché par défaut) et/ou boîte du service concerné par la dotation
-const SECRETARIAT_MAILS = ['sec-infra.rns@sonatrach.dz', 'rayanem@gmail.com'];   // plus d'envoi vers sec.infra.rns@gmail.com (consigne cellule IT du 17/11/2026)
+const SECRETARIAT_MAILS = ['sec-infra.rns@sonatrach.dz', 'rayanem@gmail.com'];   // valeur d'origine (plus d'envoi vers sec.infra.rns@gmail.com : consigne cellule IT du 17/11/2026)
+/** Adresses du secrétariat utilisées pour la case « Secrétariat » : PARAMÉTRABLES sans toucher au code.
+ *  Pour les changer : éditeur Apps Script de cette application → Paramètres du projet (roue dentée) → Propriétés du script → + Ajouter → clé SECRETARIAT_MAILS,
+ *  valeur = une ou plusieurs adresses séparées par une virgule. Effet immédiat, sans redéploiement. Vide ou non réglée = valeur d'origine ci-dessus. */
+function secretariatMails_() {
+  const brut = String(PropertiesService.getScriptProperties().getProperty('SECRETARIAT_MAILS') || '').trim();
+  if (!brut) return SECRETARIAT_MAILS;
+  const l = brut.split(/[,;\n]+/).map(e => e.trim()).filter(e => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e));
+  return l.length ? l : SECRETARIAT_MAILS;
+}
 const BOITES_SERVICE = {
   construction: { nom: 'Service Construction INFRA - RNS', email: 'infra_constr.rns@sonatrach.dz' },
   electromec: { nom: 'Service Électromécanique INFRA - RNS', email: 'infra_electromec.rns@sonatrach.dz' },
@@ -700,7 +709,7 @@ function boiteServiceDeFichier_(nom) {
 }
 function destinatairesDotation_(opts, nomFichier) {
   const out = [];
-  if (opts && opts.secretariat) SECRETARIAT_MAILS.forEach(e => out.push(e));
+  if (opts && opts.secretariat) secretariatMails_().forEach(e => out.push(e));
   if (opts && opts.service) {
     const b = boiteServiceDeFichier_(nomFichier);
     if (!b) throw new Error('Aucune boîte e-mail connue pour le service de cette dotation : cochez le secrétariat.');

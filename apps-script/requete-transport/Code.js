@@ -4,8 +4,14 @@ const TEMPLATE_ID = '1BCycQMNj0yo_yHElP65Pvd0CZ-STI4g7oLxJX5HSVMk';
 // Adresse du service cloud d'impression Xerox
 const PRINTBYXEROX_EMAIL = 'print@PrintByXerox.com';
 
-// Adresse du secrétariat Infrastructure RNS (plus d'envoi vers sec.infra.rns@gmail.com : consigne cellule IT du 17/11/2026)
-const EMAIL_SECRETARIAT = 'sec-infra.rns@sonatrach.dz';
+/** Adresse du secrétariat : PARAMÉTRABLE, jamais devinée ni codée en dur (consigne cellule IT du 17/11/2026 : plus d'envoi vers sec.infra.rns@gmail.com).
+ *  À régler une fois dans l'éditeur Apps Script de CETTE application : Paramètres du projet (roue dentée) → Propriétés du script → + Ajouter → clé EMAIL_SECRETARIAT, valeur = l'adresse voulue.
+ *  Le changement prend effet tout de suite, sans redéploiement. Tant qu'elle n'est pas réglée, l'envoi est refusé avec un message clair. */
+function emailSecretariat_() {
+  const e = String(PropertiesService.getScriptProperties().getProperty('EMAIL_SECRETARIAT') || '').trim();
+  if (!e) throw new Error("Adresse du secrétariat non configurée : dans l'éditeur Apps Script de cette application, Paramètres du projet → Propriétés du script, ajoutez EMAIL_SECRETARIAT.");
+  return e;
+}
 
 function doGet() {
   return HtmlService.createHtmlOutputFromFile('requete')
@@ -97,13 +103,14 @@ function envoyerVersSecretariat(fileId) {
     const file = DriveApp.getFileById(fileId);
     const pdfBlob = file.getBlob();
 
+    const dest = emailSecretariat_();
     MailApp.sendEmail({
-      to: EMAIL_SECRETARIAT,
+      to: dest,
       subject: "Requête Transport - " + file.getName(),
       body: "Veuillez trouver ci-joint la requête transport générée automatiquement.",
       attachments: [pdfBlob]
     });
-    prevenirPortail_("Requête Transport - " + file.getName(), [EMAIL_SECRETARIAT]);
+    prevenirPortail_("Requête Transport - " + file.getName(), [dest]);
 
     return { success: true };
   } catch (error) {

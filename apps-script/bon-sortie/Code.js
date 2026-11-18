@@ -9,7 +9,14 @@ const DOSSIER_PDF = 'Bons de sortie matériel';       // créé au premier bon, 
 const ENQUETES_ID = '1EQMsT8IeOF9ky9eOx7S3jXoq7jmcikjyVVuwryf0Npo'; // Enquêtes administratives : proposées pour le preneur (copie de badges/badges.js = BadgesMoteur.gs au déploiement)
 const ONGLET_SIGNATAIRES = 'Signataires';      // onglet du fichier Organigramme : une colonne « nom et prénom » = les personnes autorisées à signer (« Je soussigné »)
 const SIGNATAIRES = [];                         // ou noms écrits ici (en plus de l'onglet). Vide partout = tout BDDORGA peut signer
-const EMAIL_SECRETARIAT = 'sec-infra.rns@sonatrach.dz'; // destinataire par défaut (plus d'envoi vers sec.infra.rns@gmail.com : consigne cellule IT du 17/11/2026)
+/** Adresse du secrétariat : PARAMÉTRABLE, jamais devinée ni codée en dur (consigne cellule IT du 17/11/2026 : plus d'envoi vers sec.infra.rns@gmail.com).
+ *  À régler une fois dans l'éditeur Apps Script de CETTE application : Paramètres du projet (roue dentée) → Propriétés du script → + Ajouter → clé EMAIL_SECRETARIAT, valeur = l'adresse voulue.
+ *  Le changement prend effet tout de suite, sans redéploiement. Tant qu'elle n'est pas réglée, l'envoi est refusé avec un message clair. */
+function emailSecretariat_() {
+  const e = String(PropertiesService.getScriptProperties().getProperty('EMAIL_SECRETARIAT') || '').trim();
+  if (!e) throw new Error("Adresse du secrétariat non configurée : dans l'éditeur Apps Script de cette application, Paramètres du projet → Propriétés du script, ajoutez EMAIL_SECRETARIAT.");
+  return e;
+}
 const PRINTBYXEROX_EMAIL = 'print@PrintByXerox.com';
 
 // Colonnes de BDDORGA repérées par le NOM de leur en-tête (plusieurs libellés acceptés)
@@ -197,7 +204,7 @@ function adressesValides_(texte) {
 function envoyerBon(fileId, destinataires, message) {
   try {
     const fichier = DriveApp.getFileById(fileId);
-    const dest = Array.from(new Set([EMAIL_SECRETARIAT].concat(adressesValides_(destinataires))));
+    const dest = Array.from(new Set([emailSecretariat_()].concat(adressesValides_(destinataires))));
     MailApp.sendEmail({ to: dest.join(','), subject: 'Bon de sortie matériel — ' + fichier.getName().replace(/\.pdf$/, ''),
       body: (propre_(message) ? propre_(message) + '\n\n' : '') + 'Veuillez trouver ci-joint le bon de sortie matériel (à imprimer en deux exemplaires).\n\n— Division Infrastructure RNS',
       attachments: [fichier.getBlob()] });

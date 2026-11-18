@@ -1567,7 +1567,14 @@ function imprimerToutWeb() {
 /******************************
  *  FICHIERS À IMPRIMER (même présentation que Dotation) + ENVOI PAR E-MAIL (même bouton que Requête transport)
  ******************************/
-const EMAIL_SECRETARIAT = "sec-infra.rns@sonatrach.dz"; // plus d'envoi vers sec.infra.rns@gmail.com (consigne cellule IT du 17/11/2026)
+/** Adresse du secrétariat : PARAMÉTRABLE, jamais devinée ni codée en dur (consigne cellule IT du 17/11/2026 : plus d'envoi vers sec.infra.rns@gmail.com).
+ *  À régler une fois dans l'éditeur Apps Script de CETTE application : Paramètres du projet (roue dentée) → Propriétés du script → + Ajouter → clé EMAIL_SECRETARIAT, valeur = l'adresse voulue.
+ *  Le changement prend effet tout de suite, sans redéploiement. Tant qu'elle n'est pas réglée, l'envoi est refusé avec un message clair. */
+function emailSecretariat_() {
+  const e = String(PropertiesService.getScriptProperties().getProperty("EMAIL_SECRETARIAT") || "").trim();
+  if (!e) throw new Error("Adresse du secrétariat non configurée : dans l'éditeur Apps Script de cette application, Paramètres du projet → Propriétés du script, ajoutez EMAIL_SECRETARIAT.");
+  return e;
+}
 
 /** Dossier « output/pdf » à côté du fichier PEC, ou null. */
 function dossierPdfGeneres_() {
@@ -1609,7 +1616,7 @@ function envoyerFichierParMail(fileId) {
   try {
     const f = fichierGenere_(fileId), type = typeFichier_(f.getName());
     const lib = type === "PEC" ? "Prise en charge" : type === "AUTORISATION" ? "Autorisation d'accès" : type === "MACARON" ? "Macaron" : "Document";
-    MailApp.sendEmail({ to: EMAIL_SECRETARIAT, subject: lib + " - " + f.getName(), body: "Veuillez trouver ci-joint le document généré automatiquement (" + lib.toLowerCase() + ").", attachments: [blobPdfFrais_(f)] });
+    MailApp.sendEmail({ to: emailSecretariat_(), subject: lib + " - " + f.getName(), body: "Veuillez trouver ci-joint le document généré automatiquement (" + lib.toLowerCase() + ").", attachments: [blobPdfFrais_(f)] });
     return { success: true };
   } catch (err) { return { success: false, error: err.toString() }; }
 }

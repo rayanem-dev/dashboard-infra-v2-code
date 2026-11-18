@@ -4,7 +4,7 @@ const assert = require('node:assert');
 const vm = require('node:vm');
 const fs = require('node:fs');
 const path = require('node:path');
-const ctx = { console, Utilities: {}, Session: {}, SpreadsheetApp: {}, DriveApp: {}, DocumentApp: {}, HtmlService: {} };
+const ctx = { console, Utilities: {}, Session: {}, SpreadsheetApp: {}, DriveApp: {}, DocumentApp: {}, HtmlService: {}, PropertiesService: { getScriptProperties: () => ({ getProperty: () => null }) } };
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'Code.js'), 'utf8'), ctx);
 const run = (c) => JSON.parse(JSON.stringify(vm.runInContext(c, ctx)));
@@ -79,6 +79,14 @@ test('envoi par e-mail : boîte du service d\'après le nom du fichier, secréta
   assert.strictEqual(run(`destinatairesDotation_({ secretariat: true, service: true }, 'DOTATION_EAU_Service Construction_x.pdf').length`), 3);
   assert.throws(() => run(`destinatairesDotation_({}, 'DOTATION_EAU_Service Construction_x.pdf')`), /Cochez/);
   assert.throws(() => run(`destinatairesDotation_({ service: true }, 'AUTRE.pdf')`), /Aucune boîte/);
+});
+test('secrétariat : adresse(s) paramétrable(s) par une propriété du script, sans redéploiement ; vide = valeur d\'origine', () => {
+  assert.deepStrictEqual(run(`secretariatMails_()`), ['sec-infra.rns@sonatrach.dz', 'rayanem@gmail.com']);
+  ctx.PropertiesService = { getScriptProperties: () => ({ getProperty: () => 'x@exemple.dz, y@exemple.dz' }) };
+  assert.deepStrictEqual(run(`secretariatMails_()`), ['x@exemple.dz', 'y@exemple.dz']);
+  ctx.PropertiesService = { getScriptProperties: () => ({ getProperty: () => '  ' }) };
+  assert.deepStrictEqual(run(`secretariatMails_()`), ['sec-infra.rns@sonatrach.dz', 'rayanem@gmail.com']);
+  ctx.PropertiesService = { getScriptProperties: () => ({ getProperty: () => null }) };
 });
 
 test('dotation eau : le nombre de fardeaux figure dans la quantité (PDF et aperçu)', () => {
