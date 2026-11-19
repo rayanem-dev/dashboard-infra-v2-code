@@ -110,7 +110,7 @@ var SEED_APPS = [
   "Bon de sortie matériel",
   "Établit le bon de sortie de matériel (personnes choisies dans BDDORGA, matériel en chiffre et en lettre, lieux, visas), génère le PDF et l'envoie par e-mail ou à l'imprimante.",
   "📦",
-  "https://script.google.com/macros/s/AKfycbyFYSS2YZN0TqEvtkpT9FeezZybqlZ2bTPrycZSwM5qUCXfFgoa_zHBl9nM9m8a0m7xMA/exec",
+  "bon-sortie.html",
   1
  ],
  [
@@ -724,6 +724,20 @@ function migrerRequeteVehicules_() {
     var sh = SpreadsheetApp.openById(prop_('DB_ID')).getSheetByName('Applications'), v = sh.getDataRange().getValues(), h = v[0].map(String), iT = h.indexOf('titre'), iU = h.indexOf('url');
     for (var i = 1; i < v.length; i += 1) if (/^Générateur Requête Transport$/.test(String(v[i][iT])) && String(v[i][iU]) !== 'requete-vehicules.html') sh.getRange(i + 1, iU + 1).setValue('requete-vehicules.html');
     props.setProperty('RT_FUSION_V1', '1');
+    try { CacheService.getScriptCache().remove('TBL_Applications'); } catch (e) {}
+  } catch (e) { /* on réessaiera à la requête suivante */ }
+}
+
+
+/** Une seule fois : « Bon de sortie matériel » pointe vers la page fusionnée du portail (bon-sortie.html), plus vers
+ *  l'ancien déploiement séparé — comme Prise en charge et Requête de transport l'ont été avant lui. */
+function migrerBonSortie_() {
+  var props = PropertiesService.getScriptProperties();
+  if (props.getProperty('BS_FUSION_V1') === '1') return;
+  try {
+    var sh = SpreadsheetApp.openById(prop_('DB_ID')).getSheetByName('Applications'), v = sh.getDataRange().getValues(), h = v[0].map(String), iT = h.indexOf('titre'), iU = h.indexOf('url');
+    for (var i = 1; i < v.length; i += 1) if (/^Bon de sortie matériel$/.test(String(v[i][iT])) && String(v[i][iU]) !== 'bon-sortie.html') sh.getRange(i + 1, iU + 1).setValue('bon-sortie.html');
+    props.setProperty('BS_FUSION_V1', '1');
     try { CacheService.getScriptCache().remove('TBL_Applications'); } catch (e) {}
   } catch (e) { /* on réessaiera à la requête suivante */ }
 }
