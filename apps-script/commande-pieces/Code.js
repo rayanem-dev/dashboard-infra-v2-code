@@ -30,8 +30,11 @@ function doGet() {
 }
 
 // Charge le catalogue de l'atelier sélectionné (nom de l'onglet = nom de l'atelier)
+/** Classeur du catalogue (onglets par atelier) et du journal des commandes. Identifiant explicite (pas « getActiveSpreadsheet ») :
+ *  fonctionne pareil que l'application soit déployée depuis ce classeur ou fusionnée dans la passerelle. */
+var CP_SHEET_ID = '1PrKBY3enXJYDZm852QQg4xe7UMTQ0OooPRqiuuffEnA';
 function getArticles(atelier) {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var ss = SpreadsheetApp.openById(CP_SHEET_ID);
   var sheet = ss.getSheetByName(atelier);
   if (!sheet) return [];
 
@@ -68,7 +71,7 @@ function deposerDansSortieCommune_(fichier) {
 }
 
 function processCommande(data) {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var ss = SpreadsheetApp.openById(CP_SHEET_ID);
   var log = ss.getSheetByName("Commandes_Enregistrees");
   if (!log) {
     log = ss.insertSheet("Commandes_Enregistrees");

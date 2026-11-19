@@ -366,6 +366,7 @@ function preparerSimulation_() {
   if (typeof migrerBonSortie_ === 'function' && props.getProperty('SIMU_PRET') === '1') migrerBonSortie_();
   if (typeof migrerFicheEvaluation_ === 'function' && props.getProperty('SIMU_PRET') === '1') migrerFicheEvaluation_();
   if (typeof migrerDotation_ === 'function' && props.getProperty('SIMU_PRET') === '1') migrerDotation_();
+  if (typeof migrerCommandePieces_ === 'function' && props.getProperty('SIMU_PRET') === '1') migrerCommandePieces_();
   if (typeof masquerCarteStatsAvril_ === 'function' && props.getProperty('SIMU_PRET') === '1') masquerCarteStatsAvril_();
   if (typeof ajouterCarteParametres_ === 'function' && props.getProperty('SIMU_PRET') === '1') ajouterCarteParametres_();
   if (typeof migrerIconeBanchy_ === 'function' && props.getProperty('SIMU_PRET') === '1') migrerIconeBanchy_();

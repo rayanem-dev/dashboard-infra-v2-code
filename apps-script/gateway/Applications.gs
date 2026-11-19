@@ -86,7 +86,7 @@ var SEED_APPS = [
   "Commande de Pièces – Service Électromécanique",
   "Application de commande de pièces détachées pour le service Électromécanique, avec suivi des demandes et de leur traitement.",
   "🔩",
-  "https://script.google.com/macros/s/AKfycbwNIhTZ7NwMJfoAVeDjpUEC6mriA85kcd0lz9l2hFFyU4DXJi2KoctyXXWFRAhDpvRA/exec",
+  "commande-pieces.html",
   1
  ],
  [
@@ -766,6 +766,20 @@ function migrerDotation_() {
     var sh = SpreadsheetApp.openById(prop_('DB_ID')).getSheetByName('Applications'), v = sh.getDataRange().getValues(), h = v[0].map(String), iT = h.indexOf('titre'), iU = h.indexOf('url');
     for (var i = 1; i < v.length; i += 1) if (/^Dotation Vivres/.test(String(v[i][iT])) && String(v[i][iU]) !== 'dotation.html') sh.getRange(i + 1, iU + 1).setValue('dotation.html');
     props.setProperty('DT_FUSION_V1', '1');
+    try { CacheService.getScriptCache().remove('TBL_Applications'); } catch (e) {}
+  } catch (e) { /* on réessaiera à la requête suivante */ }
+}
+
+
+/** Une seule fois : « Commande de Pièces » pointe vers la page fusionnée du portail (commande-pieces.html), plus
+ *  vers l'ancien déploiement séparé — comme les 4 applications fusionnées avant elle. */
+function migrerCommandePieces_() {
+  var props = PropertiesService.getScriptProperties();
+  if (props.getProperty('CP_FUSION_V1') === '1') return;
+  try {
+    var sh = SpreadsheetApp.openById(prop_('DB_ID')).getSheetByName('Applications'), v = sh.getDataRange().getValues(), h = v[0].map(String), iT = h.indexOf('titre'), iU = h.indexOf('url');
+    for (var i = 1; i < v.length; i += 1) if (/^Commande de Pièces/.test(String(v[i][iT])) && String(v[i][iU]) !== 'commande-pieces.html') sh.getRange(i + 1, iU + 1).setValue('commande-pieces.html');
+    props.setProperty('CP_FUSION_V1', '1');
     try { CacheService.getScriptCache().remove('TBL_Applications'); } catch (e) {}
   } catch (e) { /* on réessaiera à la requête suivante */ }
 }
