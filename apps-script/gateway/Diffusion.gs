@@ -68,7 +68,7 @@ function diffusionEnvoyer_(u, doc, opts) {
     corps += h;
     if (!doc.octets) { try { pieces.push(Utilities.newBlob('<html><head><meta charset="utf-8"></head><body>' + h + '</body></html>', 'text/html', nom + '.html').getAs('application/pdf').setName(nom + '.pdf')); } catch (e) { /* le corps du message suffit */ } }
   }
-  MailApp.sendEmail({ to: dest.map(function (d) { return d.email; }).join(','), subject: sujet, htmlBody: corps, attachments: pieces, replyTo: u.email, name: 'Division Infrastructure RNS' });
+  Mail.envoyer({ to: dest.map(function (d) { return d.email; }).join(','), subject: sujet, htmlBody: corps, attachments: pieces, replyTo: u.email, name: 'Division Infrastructure RNS' });
   Store.journal('diffusion', u.email, sujet + ' → ' + dest.map(function (d) { return d.email; }).join(', '));
   return { destinataires: dest.map(function (d) { return d.nom; }) };
 }

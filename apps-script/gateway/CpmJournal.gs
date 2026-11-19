@@ -182,7 +182,7 @@ function cpmRapportSemaine(essai) {
   var rap = cpmRapport_(ev, cpmEcheances_(etat, new Date()), du, au);
   var dest = essai === true ? [Session.getActiveUser().getEmail()] : cpmDestinataires_();
   if (!dest.length) { Logger.log('Rapport CPM : aucun destinataire'); return { envoye: 0 }; }
-  MailApp.sendEmail({ to: dest.join(','), name: 'Division Infrastructure RNS', subject: rap.sujet, htmlBody: rap.html });
+  Mail.envoyer({ to: dest.join(','), name: 'Division Infrastructure RNS', subject: rap.sujet, htmlBody: rap.html });
   Logger.log('Rapport CPM envoyé à ' + dest.length + ' personne(s).');
   return { envoye: dest.length };
 }

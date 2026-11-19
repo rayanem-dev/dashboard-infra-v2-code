@@ -685,6 +685,20 @@ function destinatairesSecretariat_() {
   if (!j || !j.ok || !Array.isArray(j.destinataires) || !j.destinataires.length) throw new Error((j && j.erreur) || 'Adresse du secrétariat indisponible (portail en pause, clé refusée, ou aucune adresse réglée dans Paramètres → Envoi des documents).');
   return j.destinataires;
 }
+/** Même demande au portail, mais pour un envoi qui ne vise pas forcément le secrétariat (ex. seulement la boîte du service) : juste
+ *  l'autorisation, pas d'adresse. À appeler avant tout envoi, pour que le bouton rouge « Suspendre tout envoi d'e-mail » du portail
+ *  arrête bien TOUS les envois de cette application, même quand la case « Secrétariat » n'est pas cochée. */
+function envoiAutorise_() {
+  const p = PropertiesService.getScriptProperties(), cle = p.getProperty('ENVOI_CLE');
+  if (!cle) throw new Error("Envoi : réglez d'abord ENVOI_CLE dans les propriétés du script de cette application (Paramètres du projet → Propriétés du script), avec la clé de Paramètres → « Clé des applications séparées » du portail.");
+  let rep;
+  try {
+    rep = UrlFetchApp.fetch(p.getProperty('PORTAIL_URL') || 'https://script.google.com/macros/s/AKfycbzrXkomfA6HRzetFiOkLXT_lGr8Sl2BBfG4quM4-UFerramO3hgGM0iR4UH4p5TM2je/exec',
+      { method: 'post', contentType: 'application/json', muteHttpExceptions: true, followRedirects: true, payload: JSON.stringify({ action: 'envoi_externe_autorise', cle: cle, app: 'dotation' }) });
+  } catch (e) { throw new Error('Portail injoignable pour le moment : réessayez dans un instant.'); }
+  let j = null; try { j = JSON.parse(rep.getContentText()); } catch (e) { j = null; }
+  if (!j || !j.ok) throw new Error((j && j.erreur) || "Envoi refusé (portail en pause, clé refusée, ou envoi d'e-mail suspendu dans Paramètres).");
+}
 const BOITES_SERVICE = {
   construction: { nom: 'Service Construction INFRA - RNS', email: 'infra_constr.rns@sonatrach.dz' },
   electromec: { nom: 'Service Électromécanique INFRA - RNS', email: 'infra_electromec.rns@sonatrach.dz' },
@@ -726,6 +740,7 @@ function destinatairesDotation_(opts, nomFichier) {
 }
 function envoyerDotationParMail(pdfId, opts) {
   try {
+    envoiAutorise_();
     const f = DriveApp.getFileById(String(pdfId || ''));
     if (f.getMimeType() !== MimeType.PDF || f.getName().indexOf('DOTATION_') !== 0) throw new Error('Ce fichier n\'est pas une dotation générée.');
     const dest = destinatairesDotation_(opts, f.getName());

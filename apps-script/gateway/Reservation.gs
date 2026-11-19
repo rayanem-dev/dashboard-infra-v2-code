@@ -99,7 +99,7 @@ function reservationOrga_(req) {
 }
 function reservationEnvoyer_(req) {
   var u = resaDroit_(req), m = resaMail_(req.demande), dest = parametre_('reservation.destinataire') || RESERVATION_DEST_DEFAUT_;
-  MailApp.sendEmail({ to: dest, subject: m.sujet, body: m.texte, htmlBody: m.html, replyTo: u.email, name: 'Division Infrastructure RNS' });
+  Mail.envoyer({ to: dest, subject: m.sujet, body: m.texte, htmlBody: m.html, replyTo: u.email, name: 'Division Infrastructure RNS' });
   try { var lock = LockService.getScriptLock(); lock.waitLock(10000); try { resaTrajetsEcrire_(resaApprendre_(resaTrajetsLire_(), m.trajet, String(req.demande.date))); } finally { lock.releaseLock(); } } catch (e) { /* le trajet sera appris la prochaine fois */ }
   Store.journal('reservation', u.email, m.sujet + ' · ' + m.nb + ' pers. · ' + String(req.demande.date));
   return { ok: true, count: m.nb, to: dest };

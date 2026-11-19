@@ -2,7 +2,7 @@
  * PAUSE DU PORTAIL (page pause.html, module Administration, secrétariat) : un interrupteur qui coupe l'accès de tout le monde, sauf des administrateurs
  * (niveau 3 sur « Sécurité & Accès », c'est-à-dire le secrétariat) qui doivent pouvoir le rallumer.
  *  - en pause : toute action de la passerelle répond « PAUSE » et chaque page du portail devient une PAGE BLANCHE (aucun texte, aucun titre, aucune icône : rien ne trahit le portail) ; connexion refusée aux non-administrateurs ;
- *    envois automatiques et synchronisations de la nuit suspendus ; appels des applications séparées (envoi_externe, envoi_externe_destinataire) refusés — ces applications (Bon de sortie, Dotation, Fiche d'évaluation,
+ *    envois automatiques et synchronisations de la nuit suspendus ; appels des applications séparées (envoi_externe, envoi_externe_destinataire, envoi_externe_autorise) refusés — ces applications (Bon de sortie, Dotation, Fiche d'évaluation,
  *    Prise en charge, Requête transport) lisent l'adresse du secrétariat ICI (Paramètres › Envoi des documents) à chaque envoi : sans réponse, elles refusent d'envoyer, donc la pause les arrête vraiment, pas seulement app.html ;
  *  - pause_etat (sans connexion) : { pause } pour que les pages se vident ; pause_changer (administrateur) : allume / éteint. Un administrateur se connecte par connexion.html?admin ;
  *    la recherche de nom de la page de connexion (liste) reste ouverte pendant la pause : sans elle un administrateur ne pourrait pas se connecter.
@@ -19,7 +19,7 @@ var Pause = (function () {
     if (!etat || !etat.actif) return 'ok';
     if (action === 'pause_etat') return 'ok';
     if (AUTH.test(String(action)) || action === 'liste') return 'verifier_apres';
-    if (action === 'envoi_externe' || action === 'envoi_externe_destinataire' || !aJeton) return 'pause';
+    if (action === 'envoi_externe' || action === 'envoi_externe_destinataire' || action === 'envoi_externe_autorise' || !aJeton) return 'pause';
     return estAdmin ? 'ok' : 'pause';
   }
   function nettoyerMessage(m) { var t = String(m == null ? '' : m).replace(/\s+/g, ' ').trim().slice(0, 300); return t || MESSAGE; }

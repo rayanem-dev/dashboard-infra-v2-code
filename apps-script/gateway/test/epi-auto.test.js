@@ -11,7 +11,9 @@ function monde(options) {
     SpreadsheetApp: { openById: (id) => { if (options && options.illisible && id !== 'x') throw new Error('Accès refusé'); return { getSheets: () => [{ getDataRange: () => ({ getDisplayValues: () => CSV }) }], getSheetByName: () => ({ getLastColumn: () => 1, getMaxRows: () => 5, getRange: () => ({ getValues: () => [['email']], setValue() {}, setNumberFormat() {} }) }) }; } },
     Store: { table: n => n === 'Utilisateurs' ? [{ email: 'imad@x', nom: 'ARIGUE IMAD', matricule: '58622D', actif: 1 }] : etat.table, supprimerTout: () => { etat.table = []; }, maj: (n, c, v) => { ecrit.push([c.email, v]); etat.table.push(v); }, journal: (a, b, c) => journal.push(a) },
     Annuaire: { nomAffichable: n => n }, Droits: { roleCanon: r => r } };
-  vm.createContext(ctx); vm.runInContext(src + '\nthis.prets = epiPrets_;', ctx);
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'Mail.gs'), 'utf8').replace(/if \(typeof module[^\n]*\n/g, ''), ctx);
+  vm.runInContext(src + '\nthis.prets = epiPrets_;', ctx);
   return { ctx, props, journal, ecrit, etat };
 }
 test('première utilisation du module : la base est remplacée d\'après la liste, une seule fois', () => {

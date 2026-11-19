@@ -93,7 +93,7 @@ function connexionsTestMail_(req) {
   var a = connexionsAdmin_(req), email = String(req.email || '').trim().toLowerCase();
   if (!Store.utilisateur(email)) throw new Error('Utilisateur inconnu');
   try {
-    MailApp.sendEmail({ to: email, name: 'Division Infrastructure RNS', subject: 'Test du portail Infra', htmlBody: '<p>Ceci est un message de test du portail de la Division Infrastructure.</p><p>Si vous le lisez, vous recevrez bien les codes de connexion. Aucune action n\'est nécessaire.</p>' });
+    Mail.envoyer({ to: email, name: 'Division Infrastructure RNS', subject: 'Test du portail Infra', htmlBody: '<p>Ceci est un message de test du portail de la Division Infrastructure.</p><p>Si vous le lisez, vous recevrez bien les codes de connexion. Aucune action n\'est nécessaire.</p>' });
   } catch (e) {
     Store.journal('code_echec', email, 'e-mail de test impossible : ' + String(e && e.message || e));
     throw new Error('Envoi impossible : ' + String(e && e.message || e));

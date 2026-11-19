@@ -39,6 +39,20 @@ function destinatairesSecretariat_() {
   if (!j || !j.ok || !Array.isArray(j.destinataires) || !j.destinataires.length) throw new Error((j && j.erreur) || 'Adresse du secrétariat indisponible (portail en pause, clé refusée, ou aucune adresse réglée dans Paramètres → Envoi des documents).');
   return j.destinataires;
 }
+/** Même demande au portail, mais pour un envoi qui ne vise pas le secrétariat (ex. la boîte d'un service) : juste l'autorisation,
+ *  pas d'adresse. À appeler avant tout envoi, pour que le bouton rouge « Suspendre tout envoi d'e-mail » du portail arrête bien
+ *  TOUS les envois de cette application, pas seulement ceux vers le secrétariat. */
+function envoiAutorise_() {
+  const p = PropertiesService.getScriptProperties(), cle = p.getProperty('ENVOI_CLE');
+  if (!cle) throw new Error("Envoi : réglez d'abord ENVOI_CLE dans les propriétés du script de cette application (Paramètres du projet → Propriétés du script), avec la clé de Paramètres → « Clé des applications séparées » du portail.");
+  let rep;
+  try {
+    rep = UrlFetchApp.fetch(p.getProperty('PORTAIL_URL') || 'https://script.google.com/macros/s/AKfycbzrXkomfA6HRzetFiOkLXT_lGr8Sl2BBfG4quM4-UFerramO3hgGM0iR4UH4p5TM2je/exec',
+      { method: 'post', contentType: 'application/json', muteHttpExceptions: true, followRedirects: true, payload: JSON.stringify({ action: 'envoi_externe_autorise', cle: cle, app: 'fiche-evaluation' }) });
+  } catch (e) { throw new Error('Portail injoignable pour le moment : réessayez dans un instant.'); }
+  let j = null; try { j = JSON.parse(rep.getContentText()); } catch (e) { j = null; }
+  if (!j || !j.ok) throw new Error((j && j.erreur) || "Envoi refusé (portail en pause, clé refusée, ou envoi d'e-mail suspendu dans Paramètres).");
+}
 const POURCENTS = [100, 90, 80, 70, 60, 50, 40, 30, 20, 10];
 /** Critères de la fiche, dans l'ordre du modèle. Chaque critère a un identifiant (0, 1, 2…) : c'est lui qui porte la note. */
 const SECTIONS = [
@@ -279,6 +293,7 @@ function envoyerFicheAuSecretariat(fileId) {
 /** Envoie le PDF d'une fiche archivée à la boîte e-mail d'un service (au clic seulement, après confirmation à l'écran). */
 function envoyerFicheAuService(fileId, serviceId) {
   try {
+    envoiAutorise_();
     const sv = serviceMail_(serviceId); if (!sv) throw new Error('Service inconnu.');
     const f = DriveApp.getFileById(String(fileId || '')), ps = f.getParents(), dossier = dossierFiches_(); let ok = false;
     while (ps.hasNext()) if (ps.next().getId() === dossier.getId()) ok = true;

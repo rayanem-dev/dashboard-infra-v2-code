@@ -24,6 +24,8 @@ test('en pause : les applications séparées (clé partagée, sans session) sont
   assert.strictEqual(Pause.decider(ON, 'envoi_externe', true, true), 'pause');
   assert.strictEqual(Pause.decider(ON, 'envoi_externe_destinataire', false, false), 'pause');
   assert.strictEqual(Pause.decider(ON, 'envoi_externe_destinataire', true, true), 'pause');
+  assert.strictEqual(Pause.decider(ON, 'envoi_externe_autorise', false, false), 'pause');
+  assert.strictEqual(Pause.decider(ON, 'envoi_externe_autorise', true, true), 'pause');
 });
 test('état enregistré : lecture tolérante et message nettoyé', () => {
   assert.deepStrictEqual(Pause.lire(''), { actif: false, message: '', par: '', le: '' });

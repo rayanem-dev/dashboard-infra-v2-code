@@ -304,7 +304,7 @@ function vhVisiteRelancer_(req) {
   var html = '<div style="font-family:Arial,sans-serif;font-size:14px;color:#222;max-width:620px"><p>Bonjour,</p><p>La <b>visite périodique</b> du véhicule <b>' + esc(l.modele) + ' ' + esc(l.immat) + '</b> (' + esc(l.affectation) + ') est ' + situation + ' — échéance le <b>' + fr(v.echeance) + '</b>.</p>' +
     '<p>Chauffeur : <b>' + esc(v.chauffeur || l.chauffeur || '—') + '</b> · Service : <b>' + esc(v.service || l.affectation || '—') + '</b></p><p>Merci de présenter le véhicule à la visite et d\'en informer le secrétariat.' + (site ? ' <a href="' + esc(site) + '">Ouvrir le portail</a>' : '') + '</p>' +
     '<p style="color:#666;font-size:12px">Relance envoyée par ' + esc(par) + ' — Division Infrastructure RNS.</p></div>';
-  MailApp.sendEmail({ to: dest.destinataires.map(function (x) { return x.email; }).join(','), subject: 'Visite périodique — ' + l.immat + ' — échéance ' + fr(v.echeance), htmlBody: html, replyTo: d.u.email, name: 'Division Infrastructure RNS' });
+  Mail.envoyer({ to: dest.destinataires.map(function (x) { return x.email; }).join(','), subject: 'Visite périodique — ' + l.immat + ' — échéance ' + fr(v.echeance), htmlBody: html, replyTo: d.u.email, name: 'Division Infrastructure RNS' });
   var sh = cpmFeuille_('VisitesVH', VISITES_VH_ENTETES_), maintenant = new Date().toISOString(); sh.getRange(v.ligne, 5, 1, 2).setNumberFormat('@').setValues([[maintenant, par]]);
   Store.journal('vh_visite_relance', d.u.email, l.immat + ' → ' + dest.destinataires.map(function (x) { return x.email; }).join(', '));
   return { envoye: true, destinataires: dest.destinataires.map(function (x) { return x.nom; }), sans_compte: dest.sans_compte, dernier: maintenant };

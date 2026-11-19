@@ -3,6 +3,18 @@ const assert = require('node:assert');
 global.MailApp = { sent: [], sendEmail(m) { this.sent.push(m); } };
 const Mail = require('../Mail.gs');
 
+test("interrupteur général : aucun e-mail ne part pendant la suspension, les adresses restent inchangées", () => {
+  MailApp.sent.length = 0;
+  global.emailSuspendu_ = () => true;
+  assert.throws(() => Mail.envoyerCode('a@x.dz', 'X', '123456', 30), /suspendu/);
+  assert.strictEqual(MailApp.sent.length, 0);
+  global.emailSuspendu_ = () => false;
+  Mail.envoyerCode('a@x.dz', 'X', '123456', 30);
+  assert.strictEqual(MailApp.sent.length, 1);
+  delete global.emailSuspendu_;
+  MailApp.sent.length = 0;   // les tests suivants repartent d'un tableau vide
+});
+
 test("l'adresse est masquée", () => {
   assert.strictEqual(Mail.masquer('lamine.hadjadj@sonatrach.dz'), 'la***@sonatrach.dz');
   assert.strictEqual(Mail.masquer('a@x.dz'), 'a***@x.dz');

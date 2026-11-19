@@ -15,32 +15,50 @@ var EnvoiExterne = (function () {
     var r = 0; for (var i = 0; i < a.length; i += 1) r |= a.charCodeAt(i) ^ b.charCodeAt(i); return r === 0;
   }
   function propre(s, n) { return String(s == null ? '' : s).replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n); }
-  /** Contrôle la demande ; retourne { app, sujet, dest, evenement ('envoyee' | 'generee'), par } ou { erreur }. */
-  function valider(req, cleConfiguree) {
+  /**
+   * Contrôle la demande ; retourne { app, sujet, dest, evenement ('envoyee' | 'generee'), par } ou { erreur }.
+   * `suspendu` = interrupteur général d'e-mail (Paramètres → « Envoi d'e-mail ») : un document seulement GÉNÉRÉ
+   * (pas encore envoyé) reste noté même pendant la suspension (ce n'est pas un envoi) ; un envoi réel est refusé.
+   */
+  function valider(req, cleConfiguree, suspendu) {
     if (!cleConfiguree) return { erreur: 'Notification non configurée' };
     if (!memeCle(cleConfiguree, req && req.cle)) return { erreur: 'Clé refusée' };
     var app = String(req.app || ''); if (!APPS[app]) return { erreur: 'Application inconnue' };
     var sujet = propre(req.sujet, 150); if (!sujet) return { erreur: 'Sujet manquant' };
     var evenement = String(req.evenement || '') === 'generee' ? 'generee' : 'envoyee', par = propre(req.par, 80); if (/^[=+@<>]/.test(par)) par = '';
     if (evenement === 'generee') return { app: app, sujet: sujet, dest: [], evenement: evenement, par: par };   // document GÉNÉRÉ (pas encore envoyé) : on note qui l'a fait, sans destinataire
+    if (suspendu) return { erreur: "Envoi d'e-mail suspendu (Paramètres → Envoi d'e-mail)" };
     var dest = (Array.isArray(req.dest) ? req.dest : String(req.dest || '').split(/[,;\s]+/)).map(function (x) { return propre(x, 120).toLowerCase(); }).filter(function (x) { return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x); }).slice(0, 20);
     if (!dest.length) return { erreur: 'Destinataire manquant' };
     return { app: app, sujet: sujet, dest: dest, evenement: evenement, par: par };
   }
-  /** Demande de l'adresse du secrétariat par une application séparée : même contrôle de clé, et une application connue. */
-  function validerDestinataire(req, cleConfiguree) {
+  /**
+   * Demande de l'adresse du secrétariat par une application séparée : même contrôle de clé, et une application connue.
+   * Même interrupteur général : suspendu = true refuse la demande (sans adresse, l'application ne peut pas envoyer).
+   */
+  function validerDestinataire(req, cleConfiguree, suspendu) {
     if (!cleConfiguree) return { erreur: 'Notification non configurée' };
     if (!memeCle(cleConfiguree, req && req.cle)) return { erreur: 'Clé refusée' };
     var app = String(req.app || ''); if (!APPS[app]) return { erreur: 'Application inconnue' };
+    if (suspendu) return { erreur: "Envoi d'e-mail suspendu (Paramètres → Envoi d'e-mail)" };
     return { app: app };
   }
-  return { APPS: APPS, memeCle: memeCle, valider: valider, validerDestinataire: validerDestinataire };
+  /**
+   * Autorisation générique de pré-envoi, pour une application séparée qui envoie vers une adresse qui ne vient pas
+   * de « Boîtes du secrétariat » (ex. une boîte de service). Même contrôle que validerDestinataire : clé, application
+   * connue, interrupteur général. À appeler juste avant tout MailApp.sendEmail de ces applications.
+   */
+  function validerAutorise(req, cleConfiguree, suspendu) { return validerDestinataire(req, cleConfiguree, suspendu); }
+  return { APPS: APPS, memeCle: memeCle, valider: valider, validerDestinataire: validerDestinataire, validerAutorise: validerAutorise };
 })();
 if (typeof module !== 'undefined') module.exports = EnvoiExterne;
 
+/** Interrupteur général d'e-mail (Paramètres → « Envoi d'e-mail » → bouton rouge). Vaut aussi pour les 5 applications séparées. */
+function emailSuspendu_() { return String(parametre_('email.suspendu') || '').trim().toLowerCase() === 'oui'; }
+
 /** Action « envoi_externe » (sans session : la clé partagée fait foi). */
 function envoiExterne_(req) {
-  var v = EnvoiExterne.valider(req, parametre_('envoi_externe.cle'));
+  var v = EnvoiExterne.valider(req, parametre_('envoi_externe.cle'), emailSuspendu_());
   if (v.erreur) throw Object.assign(new Error(v.erreur), { code: 'DROITS' });
   if (v.evenement === 'generee') Store.journal('document_genere', v.app, v.sujet + ' | par: ' + (v.par || '?'));   // « Requête de transport générée par … » : compté dans les statistiques et le rapport journalier
   else Store.journal('diffusion_externe', v.app, v.sujet + ' → ' + v.dest.join(', '));
@@ -49,7 +67,14 @@ function envoiExterne_(req) {
 
 /** Action « envoi_externe_destinataire » (sans session : la clé partagée fait foi) : l'adresse du secrétariat RÉGLÉE DANS PARAMÈTRES, pour une application séparée. */
 function envoiExterneDestinataire_(req) {
-  var v = EnvoiExterne.validerDestinataire(req, parametre_('envoi_externe.cle'));
+  var v = EnvoiExterne.validerDestinataire(req, parametre_('envoi_externe.cle'), emailSuspendu_());
   if (v.erreur) throw Object.assign(new Error(v.erreur), { code: 'DROITS' });
   return { destinataires: parametreAdresses_('diffusion.secretariat').map(function (b) { return b.email; }) };
+}
+
+/** Action « envoi_externe_autorise » (sans session : la clé partagée fait foi) : une application séparée demande, juste avant d'envoyer, si c'est autorisé (sert aux envois qui ne visent pas le secrétariat, ex. une boîte de service). */
+function envoiExterneAutorise_(req) {
+  var v = EnvoiExterne.validerAutorise(req, parametre_('envoi_externe.cle'), emailSuspendu_());
+  if (v.erreur) throw Object.assign(new Error(v.erreur), { code: 'DROITS' });
+  return { autorise: true };
 }

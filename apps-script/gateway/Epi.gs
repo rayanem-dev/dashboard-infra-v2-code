@@ -236,7 +236,7 @@ function epiEnvoyerLien_(req) {
       '<p style="margin:18px 0"><a href="' + esc(lien) + '" style="background:#E85D04;color:#fff;padding:11px 18px;border-radius:8px;text-decoration:none;font-weight:bold">Renseigner mes tailles</a></p>' +
       '<p>Connectez-vous avec votre compte du portail (« Première connexion ou mot de passe oublié ? » si besoin). Vous pouvez modifier vos tailles plus tard, depuis « Mon profil » ou la même page.</p>' +
       '<p style="color:#666;font-size:12px">Message envoyé par ' + esc(par) + ' — Division Infrastructure RNS.</p></div>';
-    MailApp.sendEmail({ to: a.propre, subject: maj ? 'Dotation EPI : vérifiez vos tailles' : 'Dotation EPI : renseignez vos tailles', htmlBody: html, replyTo: u.email, name: 'Division Infrastructure RNS' }); envoyes += 1;
+    Mail.envoyer({ to: a.propre, subject: maj ? 'Dotation EPI : vérifiez vos tailles' : 'Dotation EPI : renseignez vos tailles', htmlBody: html, replyTo: u.email, name: 'Division Infrastructure RNS' }); envoyes += 1;
   });
   Store.journal('epi_lien', u.email, (maj ? '[mise à jour' + (organisme ? ' · ' + organisme : '') + '] ' : '') + (service ? '[' + service + '] ' : '') + envoyes + ' e-mail(s) envoyé(s), ' + sans + ' sans adresse valide');
   return { envoyes: envoyes, sans_adresse: sans, restant: MailApp.getRemainingDailyQuota() };

@@ -59,6 +59,7 @@ function monde(role, portee) {
     rechercherPersonnes: () => ({ ok: true, personnes: [{ nom: 'A', entreprise: 'ETB ZATOUT ABDENACER' }, { nom: 'B', entreprise: 'GLOBI CORP' }] }),
   };
   vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'Mail.gs'), 'utf8').replace(/if \(typeof module[^\n]*\n/g, ''), ctx);
   const b = fs.readFileSync(path.join(__dirname, '..', 'Badges.gs'), 'utf8');
   vm.runInContext(b.slice(b.indexOf('/** Entreprises d\'un compte prestataire'), b.indexOf('function badgesDroit_')), ctx);
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'Pec.gs'), 'utf8'), ctx);

@@ -44,6 +44,7 @@ function route_(req) {
     case 'rapport_regles_lire': return rapportReglesLire_(req);
     case 'envoi_externe': return envoiExterne_(req);   // appels des applications séparées (clé partagée, sans session)
     case 'envoi_externe_destinataire': return envoiExterneDestinataire_(req);   // adresse du secrétariat réglée dans Paramètres, pour une application séparée (clé partagée, sans session)
+    case 'envoi_externe_autorise': return envoiExterneAutorise_(req);   // autorisation de pré-envoi (sans adresse) pour une application séparée, ex. vers une boîte de service (clé partagée, sans session)
     case 'liste':        return Auth.liste(req.q);
     case 'demanderCode': return Auth.demanderCode(req.ident);
     case 'login':   return pauseApresConnexion_(Auth.login(req.ident, req.mdp, req.remember));
@@ -901,10 +902,10 @@ function consolideEnvoyerCore_(date, groupes, parEmail, personnes, toute, copies
   var activite = null; try { activite = typeof secretariatActivite_ === 'function' ? secretariatActivite_(date) : null; } catch (ea) { activite = null; }
   if (dest.length) {
     var destSec = activite ? dest.slice() : [], destAutres = dest.filter(function (e) { return destSec.indexOf(e) < 0; });
-    if (destSec.length) { var avecSec = rendu(Object.assign({}, cons.donnees, { secretariat: activite })); var rs0 = Rapports.envoyerParPaquets(destSec, 50, function (lot) { MailApp.sendEmail({ to: lot.join(','), name: 'Division Infrastructure RNS', subject: avecSec.m.sujet, htmlBody: avecSec.m.html, inlineImages: avecSec.blobs, attachments: avecSec.pieces }); }); nbOk += rs0.ok; echecs = echecs.concat(rs0.echecs); }
+    if (destSec.length) { var avecSec = rendu(Object.assign({}, cons.donnees, { secretariat: activite })); var rs0 = Rapports.envoyerParPaquets(destSec, 50, function (lot) { Mail.envoyer({ to: lot.join(','), name: 'Division Infrastructure RNS', subject: avecSec.m.sujet, htmlBody: avecSec.m.html, inlineImages: avecSec.blobs, attachments: avecSec.pieces }); }); nbOk += rs0.ok; echecs = echecs.concat(rs0.echecs); }
     var tout = destAutres.length ? rendu(cons.donnees) : null;
     if (destAutres.length) {   // paquets de 50 ; « toute la division » : en copie cachée (les adresses ne sont pas exposées entre destinataires). Une adresse refusée n'empêche jamais les autres.
-      var rs1 = Rapports.envoyerParPaquets(destAutres, 50, function (lot) { MailApp.sendEmail(toute ? { to: parEmail, bcc: lot.join(','), name: 'Division Infrastructure RNS', subject: tout.m.sujet, htmlBody: tout.m.html, inlineImages: tout.blobs, attachments: tout.pieces } : { to: lot.join(','), name: 'Division Infrastructure RNS', subject: tout.m.sujet, htmlBody: tout.m.html, inlineImages: tout.blobs, attachments: tout.pieces }); });
+      var rs1 = Rapports.envoyerParPaquets(destAutres, 50, function (lot) { Mail.envoyer(toute ? { to: parEmail, bcc: lot.join(','), name: 'Division Infrastructure RNS', subject: tout.m.sujet, htmlBody: tout.m.html, inlineImages: tout.blobs, attachments: tout.pieces } : { to: lot.join(','), name: 'Division Infrastructure RNS', subject: tout.m.sujet, htmlBody: tout.m.html, inlineImages: tout.blobs, attachments: tout.pieces }); });
       nbOk += rs1.ok; echecs = echecs.concat(rs1.echecs);
     }
     Store.journal('consolide_envoye', parEmail, date + ' v' + cons.version + ' → ' + dest.length + ' destinataire(s)' + (toute ? ' [TOUTE LA DIVISION]' : ''));
@@ -925,7 +926,7 @@ function consolideEnvoyerCore_(date, groupes, parEmail, personnes, toute, copies
           var r = rendu(sub);
           var rc = Rapports.envoyerParPaquets(cibles, 40, function (lot) { var corps = { name: 'Division Infrastructure RNS', subject: 'Votre rapport journalier — ' + r.m.sujet.replace(/^Rapport journalier consolidé — /, ''), htmlBody: r.m.html, inlineImages: r.blobs, attachments: r.pieces }, tete = parametreAdresses_('rapports.boites_secretariat')[0];   // pas de Session.getEffectiveUser (autorisation « userinfo.email » absente du manifeste) : la boîte du secrétariat sert de destinataire visible, les agents sont en copie cachée
             if (tete) { corps.to = tete.email; corps.bcc = lot.join(','); } else { corps.to = lot[0]; if (lot.length > 1) corps.bcc = lot.slice(1).join(','); }
-            MailApp.sendEmail(corps); });
+            Mail.envoyer(corps); });
           nbCopies += rc.ok; echecs = echecs.concat(rc.echecs);
         } catch (eg) { echecs.push({ email: (g.emails || []).join(' ; ').slice(0, 120), erreur: String(eg && eg.message || eg).slice(0, 100) }); }
       });

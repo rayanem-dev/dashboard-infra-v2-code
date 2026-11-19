@@ -36,6 +36,16 @@ test('adresse du secrétariat demandée par une application séparée : même cl
   assert.match(E.validerDestinataire({ cle: 'autre', app: 'dotation' }, CLE).erreur, /refusée/);
   assert.match(E.validerDestinataire({ cle: CLE, app: 'pirate' }, CLE).erreur, /inconnue/);
 });
+test('interrupteur général d\'e-mail : un envoi réel est refusé, un document seulement généré reste noté, l\'autorisation générique suit la même règle', () => {
+  assert.match(E.valider(ok, CLE, true).erreur, /suspendu/);                                            // envoi réel : refusé pendant la suspension
+  assert.deepStrictEqual(E.valider(ok, CLE, false), { app: 'requete-transport', sujet: ok.sujet, dest: ['sec.infra.rns@gmail.com'], evenement: 'envoyee', par: '' });   // non suspendu : comme avant
+  const g = { cle: CLE, app: 'requete-transport', sujet: 'x', evenement: 'generee' };
+  assert.strictEqual(E.valider(g, CLE, true).evenement, 'generee', 'un document généré (pas envoyé) reste noté même pendant la suspension');
+  assert.match(E.validerDestinataire({ cle: CLE, app: 'dotation' }, CLE, true).erreur, /suspendu/);
+  assert.deepStrictEqual(E.validerAutorise({ cle: CLE, app: 'bon-sortie' }, CLE, false), { app: 'bon-sortie' });
+  assert.match(E.validerAutorise({ cle: CLE, app: 'bon-sortie' }, CLE, true).erreur, /suspendu/);
+  assert.match(E.validerAutorise({ cle: 'autre', app: 'bon-sortie' }, CLE, false).erreur, /refusée/);
+});
 test('document généré par une application séparée : pas de destinataire exigé, la personne est notée', () => {
   const g = E.valider({ cle: CLE, app: 'requete-transport', sujet: 'Requête Transport - Requête_Construction_2026-11-05.pdf', evenement: 'generee', par: '  KHELIFI   Amine ' }, CLE);
   assert.deepStrictEqual(g, { app: 'requete-transport', sujet: 'Requête Transport - Requête_Construction_2026-11-05.pdf', dest: [], evenement: 'generee', par: 'KHELIFI Amine' });

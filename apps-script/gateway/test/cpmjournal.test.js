@@ -42,6 +42,7 @@ function monde(opts = {}) {
     acces_: u => ({ cpm: { a: 1, b: 3, c: 0 }[u.email] || 0 }),
   };
   vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'Mail.gs'), 'utf8').replace(/if \(typeof module[^\n]*\n/g, ''), ctx);
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'CpmJournal.gs'), 'utf8'), ctx);
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'Parametres.gs'), 'utf8').replace(/if \(typeof module[^\n]*\n/g, ''), ctx);
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'ArretsCpm.gs'), 'utf8').replace(/if \(typeof module[^\n]*\n/g, ''), ctx);

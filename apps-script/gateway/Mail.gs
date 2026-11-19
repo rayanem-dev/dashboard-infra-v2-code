@@ -1,5 +1,17 @@
-/** E-mails de la passerelle (envoyés depuis le compte qui déploie le script). Quota Gmail : ~100 destinataires / jour. */
+/**
+ * E-mails de la passerelle (envoyés depuis le compte qui déploie le script). Quota Gmail : ~100 destinataires / jour.
+ * Interrupteur général : Paramètres → « Envoi d'e-mail » → bouton rouge « Suspendre tout envoi d'e-mail ». Tant qu'il
+ * est activé, AUCUN message ne part — codes de connexion compris — et toute tentative lève une erreur claire au lieu
+ * d'envoyer en silence. Les adresses restent réglées (rien n'est effacé) pour une réactivation en un clic plus tard.
+ * TOUT envoi de la passerelle doit passer par Mail.envoyer() (jamais MailApp.sendEmail directement) pour que cet
+ * interrupteur soit un point de passage unique et fiable.
+ */
 var Mail = (function () {
+  function suspendu() { return typeof emailSuspendu_ === 'function' ? emailSuspendu_() : false; }
+  function envoyer(msg) {
+    if (suspendu()) throw Object.assign(new Error("Envoi d'e-mail suspendu (Paramètres → Envoi d'e-mail) : aucun message n'est parti. Les adresses restent réglées pour une réactivation plus tard."), { code: 'EMAIL_SUSPENDU' });
+    MailApp.sendEmail(msg);
+  }
   function masquer(email) {
     var p = String(email).split('@'); if (p.length !== 2) return '***';
     var l = p[0];
@@ -8,7 +20,7 @@ var Mail = (function () {
   function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
   function envoyerCode(email, nom, code, minutes, objet) {
     var adresse = objet === 'adresse';
-    MailApp.sendEmail({
+    envoyer({
       to: email,
       name: 'Division Infrastructure RNS',
       subject: (adresse ? 'Confirmez votre adresse e-mail : ' : 'Votre code de connexion : ') + code,
@@ -53,19 +65,19 @@ var Mail = (function () {
         (pj.length ? '<p>📎 Le document de la demande validée est joint à ce message (PDF).</p>' : '') + '<p>— Tableau de bord Division Infrastructure</p>'
     };
     if (pj.length) msg.attachments = pj;
-    MailApp.sendEmail(msg);
+    envoyer(msg);
   }
   /** Demande d'accès à une application : au secrétariat (envoyée seulement au clic de l'agent sur « Demander l'accès »). */
   function envoyerDemandeAcces(dest, d) {
     if (!dest.length) return;
-    MailApp.sendEmail({ to: dest.join(','), name: 'Division Infrastructure RNS', subject: '[Portail] ' + d.titre + ' — ' + d.agent,
+    envoyer({ to: dest.join(','), name: 'Division Infrastructure RNS', subject: '[Portail] ' + d.titre + ' — ' + d.agent,
       htmlBody: '<p><b>Demande de l\'agent</b> n° ' + esc(d.numero) + '</p><p>Agent : <b>' + esc(d.agent) + '</b> (' + esc(d.service) + ')<br>Objet : <b>' + esc(d.titre) + '</b>' + (d.motif ? '<br>Motif : ' + esc(d.motif) : '') +
         '</p><p>À traiter dans le portail : Privilèges → « Demandes d\'accès » (un accès s\'accorde dans la grille ; une correction de fiche se fait dans BDDORGA).</p><p>— Tableau de bord Division Infrastructure</p>' });
   }
   /** Changement d'affectation : à l'intéressé, à l'auteur, au chef de division et au secrétariat. */
   function envoyerAffectation(dest, a) {
     if (!dest.length) return;
-    MailApp.sendEmail({
+    envoyer({
       to: dest.join(','), name: 'Division Infrastructure RNS', subject: '[Affectation] ' + a.nom + ' : ' + a.ancien + ' → ' + a.nouveau,
       htmlBody: '<p><b>Changement d\'affectation</b> n° ' + esc(a.id) + '</p><p>Agent : <b>' + esc(a.nom) + '</b><br>Ancien service : ' + esc(a.ancien || '—') + '<br>Nouveau service : <b>' + esc(a.nouveau) + '</b>' +
         (a.date_effet ? '<br>Date d\'effet : ' + esc(fr(a.date_effet)) : '') + (a.motif ? '<br>Motif : ' + esc(a.motif) : '') + '<br>Enregistré par : ' + esc(a.par) + '</p>' +
@@ -84,9 +96,9 @@ var Mail = (function () {
       '<p>Besoin d\'aide ? Répondez à ce message ou contactez le secrétariat.</p><p>— Division Infrastructure RNS</p>';
   }
   function envoyerInvitation(email, nom, menu, lien, mdpDefaut) {
-    MailApp.sendEmail({ to: email, name: 'Division Infrastructure RNS', subject: 'Invitation : votre accès au portail Division Infrastructure', htmlBody: corpsInvitation(nom, menu, lien, mdpDefaut) });
+    envoyer({ to: email, name: 'Division Infrastructure RNS', subject: 'Invitation : votre accès au portail Division Infrastructure', htmlBody: corpsInvitation(nom, menu, lien, mdpDefaut) });
   }
-  return { corpsInvitation: corpsInvitation, envoyerInvitation: envoyerInvitation, masquer: masquer, envoyerCode: envoyerCode, envoyerDemande: envoyerDemande, envoyerDemandeAcces: envoyerDemandeAcces, documentDemande: documentDemande, envoyerAffectation: envoyerAffectation };
+  return { corpsInvitation: corpsInvitation, envoyerInvitation: envoyerInvitation, masquer: masquer, envoyerCode: envoyerCode, envoyerDemande: envoyerDemande, envoyerDemandeAcces: envoyerDemandeAcces, documentDemande: documentDemande, envoyerAffectation: envoyerAffectation, envoyer: envoyer, suspendu: suspendu };
 })();
 
 if (typeof module !== 'undefined') module.exports = Mail;

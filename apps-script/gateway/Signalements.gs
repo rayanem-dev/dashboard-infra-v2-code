@@ -94,7 +94,7 @@ function signalConfig_() {
   return { travaux: String(parametre_('signalements.travaux') || '').split(',').map(function (t) { return t.trim(); }).filter(Boolean).slice(0, 20), service: parametreAdresses_('signalements.service'), conducteurs: parametreAdresses_('signalements.conducteurs'), urgence: parametreAdresses_('signalements.urgence'),
            prestataire: presta, prestataire_nom: String(parametre_('signalements.prestataire_nom') || '').trim(), prestataire_auto: Number(parametre_('signalements.prestataire_auto')) === 1 };
 }
-function signalEnvoyer_(opts) { MailApp.sendEmail(Object.assign({ name: 'Division Infrastructure RNS' }, opts)); }
+function signalEnvoyer_(opts) { Mail.envoyer(Object.assign({ name: 'Division Infrastructure RNS' }, opts)); }
 
 function signalCreer_(req) {
   var u = signalDroit_(req, 1), s = Signal.valider(req.signalement), lock = LockService.getScriptLock(); lock.waitLock(20000);

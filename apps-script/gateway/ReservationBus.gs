@@ -78,7 +78,7 @@ function reservationBusEnvoyer_(req) {
   if (!resaBusEmailOk_(dest)) throw new Error('Adresse du prestataire invalide.');
   var opts = { to: dest, subject: m.sujet, body: m.texte, htmlBody: m.html, replyTo: u.email, name: 'Division Infrastructure RNS' };
   if (dest.toLowerCase() !== RESERVATION_BUS_DEST_DEFAUT_.toLowerCase()) opts.cc = RESERVATION_BUS_DEST_DEFAUT_;
-  MailApp.sendEmail(opts);
+  Mail.envoyer(opts);
   try {
     var lock = LockService.getScriptLock(); lock.waitLock(10000);
     try { var t = resaBusTrajetsLire_(); m.blocs.forEach(function (b) { t = resaApprendre_(t, b.trajet, b.iso); }); resaBusTrajetsEcrire_(t); } finally { lock.releaseLock(); }

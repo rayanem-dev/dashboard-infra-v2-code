@@ -142,7 +142,7 @@ function pecCopieCreateur_(u, ids, motif) {
     dest = dest.filter(function (e) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e); });
     if (!dest.length) return 0;
     var pieces = ids.slice(0, PEC_COPIE_MAX_).map(function (id) { return DriveApp.getFileById(id).getBlob(); });
-    MailApp.sendEmail({ to: dest.join(','), subject: motif + ' — copie pour vous', htmlBody: '<p>Bonjour,</p><p>Voici une copie du ou des document(s) (' + pieces.length + ') : ' + String(motif).replace(/</g, '&lt;') + '.</p><p style="color:#666;font-size:12px">Copie automatique de la Division Infrastructure RNS (réglable dans Paramètres).</p>', attachments: pieces, name: 'Division Infrastructure RNS' });
+    Mail.envoyer({ to: dest.join(','), subject: motif + ' — copie pour vous', htmlBody: '<p>Bonjour,</p><p>Voici une copie du ou des document(s) (' + pieces.length + ') : ' + String(motif).replace(/</g, '&lt;') + '.</p><p style="color:#666;font-size:12px">Copie automatique de la Division Infrastructure RNS (réglable dans Paramètres).</p>', attachments: pieces, name: 'Division Infrastructure RNS' });
     return dest.length;
   } catch (e) { try { Store.journal('pec_copie_echec', u.email, String(e && e.message || e).slice(0, 150)); } catch (e2) { /* rien */ } return 0; }
 }

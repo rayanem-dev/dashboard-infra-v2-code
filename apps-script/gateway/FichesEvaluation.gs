@@ -183,7 +183,7 @@ function fichesRelancer_(req) {
     '<p>Toutes les fiches doivent être éditées au plus tard le <b>' + fr(etat.dateLimite) + '</b>' + (depasse ? ' (<b style="color:#B91C1C">échéance dépassée</b>)' : '') + ' pour laisser le temps de la signature des deux parties avant l\'envoi du <b>' + fr(etat.dateEnvoi) + '</b>.</p>' +
     '<p>Merci de l\'éditer dès que possible' + (site ? ' : <a href="' + esc(site) + '">ouvrir le portail</a> (Fiche d\'évaluation)' : '') + '.</p>' +
     '<p style="color:#666;font-size:12px">Relance envoyée par ' + esc(par) + ' — Division Infrastructure RNS. Concernés : ' + esc(dest.service.concat(dest.conducteurs).map(function (d) { return d.nom; }).join(', ')) + '.</p></div>';
-  MailApp.sendEmail({ to: to.join(','), subject: 'Relance — fiche d\'évaluation ' + mois + ' — contrat ' + m.contrat, htmlBody: html, replyTo: u.email, name: 'Division Infrastructure RNS' });
+  Mail.envoyer({ to: to.join(','), subject: 'Relance — fiche d\'évaluation ' + mois + ' — contrat ' + m.contrat, htmlBody: html, replyTo: u.email, name: 'Division Infrastructure RNS' });
   var maintenant = new Date().toISOString(), sh = cpmFeuille_('FichesRelances', FICHES_RELANCES_ENTETES_), rng = sh.getRange(sh.getLastRow() + 1, 1, 1, 5); rng.setNumberFormat('@'); rng.setValues([[etat.mois, cle, m.contrat, par, maintenant]]);
   Store.journal('fiche_relance', u.email, m.contrat + ' → ' + to.join(', '));
   return { envoye: true, destinataires: dest.service.concat(dest.conducteurs).map(function (d) { return d.nom; }), dernier: maintenant };
