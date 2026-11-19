@@ -92,9 +92,9 @@ var SEED_APPS = [
  [
   "logistique",
   "Générateur Requête Transport",
-  "Application de génération des requêtes de transport pour la division Infrastructure.",
+  "Application de génération des requêtes de transport (véhicules, engins) pour la division Infrastructure.",
   "🚚",
-  "https://script.google.com/macros/s/AKfycbzdT9ccbrUmHZfTHCdFC09ZFG-KX3TR95qvpe5fyuIjE_tSMe-1hVEQDKknD629KHoU/exec",
+  "requete-vehicules.html",
   1
  ],
  [
@@ -710,6 +710,20 @@ function migrerIconePriseEnCharge_() {
     var sh = SpreadsheetApp.openById(prop_('DB_ID')).getSheetByName('Applications'), v = sh.getDataRange().getValues(), h = v[0].map(String), iT = h.indexOf('titre'), iE = h.indexOf('emoji');
     for (var i = 1; i < v.length; i += 1) if (/^Prises? en Charge/i.test(String(v[i][iT]))) sh.getRange(i + 1, iE + 1).setValue('img/icones/pec-96.png');
     props.setProperty('PEC_ICONE_V1', '1');
+    try { CacheService.getScriptCache().remove('TBL_Applications'); } catch (e) {}
+  } catch (e) { /* on réessaiera à la requête suivante */ }
+}
+
+
+/** Une seule fois : « Générateur Requête Transport » pointe maintenant vers la page fusionnée du portail (requete-vehicules.html),
+ *  plus vers l'ancien déploiement séparé — comme Prise en charge l'a été avant elle. */
+function migrerRequeteVehicules_() {
+  var props = PropertiesService.getScriptProperties();
+  if (props.getProperty('RT_FUSION_V1') === '1') return;
+  try {
+    var sh = SpreadsheetApp.openById(prop_('DB_ID')).getSheetByName('Applications'), v = sh.getDataRange().getValues(), h = v[0].map(String), iT = h.indexOf('titre'), iU = h.indexOf('url');
+    for (var i = 1; i < v.length; i += 1) if (/^Générateur Requête Transport$/.test(String(v[i][iT])) && String(v[i][iU]) !== 'requete-vehicules.html') sh.getRange(i + 1, iU + 1).setValue('requete-vehicules.html');
+    props.setProperty('RT_FUSION_V1', '1');
     try { CacheService.getScriptCache().remove('TBL_Applications'); } catch (e) {}
   } catch (e) { /* on réessaiera à la requête suivante */ }
 }

@@ -147,6 +147,7 @@ function route_(req) {
     case 'video_formation': return videoFormation_(req);
     case 'habilitations_donnees': return habilitationsDonnees_(req);
     case 'pec': return pecAppeler_(req);
+    case 'rt': return rtAppeler_(req);
     case 'reservation_orga': return reservationOrga_(req);
     case 'reservation_envoyer': return reservationEnvoyer_(req);
     case 'reservation_trajet_supprimer': return reservationTrajetSupprimer_(req);

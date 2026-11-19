@@ -362,6 +362,7 @@ function preparerSimulation_() {
   if (typeof renommerSignaler_ === 'function' && props.getProperty('SIMU_PRET') === '1') renommerSignaler_();
   if (typeof ajouterCartePause_ === 'function' && props.getProperty('SIMU_PRET') === '1') ajouterCartePause_();
   if (typeof ajouterCarteSortie_ === 'function' && props.getProperty('SIMU_PRET') === '1') ajouterCarteSortie_();
+  if (typeof migrerRequeteVehicules_ === 'function' && props.getProperty('SIMU_PRET') === '1') migrerRequeteVehicules_();
   if (typeof masquerCarteStatsAvril_ === 'function' && props.getProperty('SIMU_PRET') === '1') masquerCarteStatsAvril_();
   if (typeof ajouterCarteParametres_ === 'function' && props.getProperty('SIMU_PRET') === '1') ajouterCarteParametres_();
   if (typeof migrerIconeBanchy_ === 'function' && props.getProperty('SIMU_PRET') === '1') migrerIconeBanchy_();

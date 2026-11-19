@@ -45,10 +45,14 @@ function fermeture(decls, entrees, ignorer) {
 function prefixe(d, min, maj) { return d.type === 'const' || /^[A-Z0-9_]+$/.test(d.nom) ? maj + '_' + d.nom : min + '_' + d.nom; }
 
 /**
- * opts : { srcPath, sortie, entrees: [nom,…], prefixeMin, prefixeMaj, ignorer: [nom,…], entete, alias }
+ * opts : { srcPath, sortie, entrees: [nom,…], prefixeMin, prefixeMaj, ignorer: [nom,…], entete, alias, remplacements }
  * `prefixeMin` préfixe les fonctions et variables ordinaires (ex. « bsw » → bsw_maFonction) ;
  * `prefixeMaj` préfixe les constantes en MAJUSCULES (ex. « BSW » → BSW_MA_CONSTANTE).
  * `entete`/`alias` : texte libre ajouté en tête / en fin de fichier généré (optionnels).
+ * `remplacements` : [[RegExp, texte], …] appliqués au texte final, APRÈS le renommage — sert à remplacer un appel
+ * laissé tel quel (une fonction listée dans `ignorer`, donc jamais reprise ni renommée) par l'équivalent natif déjà
+ * présent dans la passerelle (ex. deposerDansSortieCommune_(f) → sortieDeposer_(f)), pour ne plus avoir besoin d'une
+ * clé partagée ni d'un aller-retour réseau une fois l'application fusionnée dans le portail.
  */
 function generer(opts) {
   const src = fs.readFileSync(opts.srcPath, 'utf8'), decls = declarations(src), prises = fermeture(decls, opts.entrees, opts.ignorer);
@@ -57,6 +61,7 @@ function generer(opts) {
   const renom = prises.map(d => ({ d, neuf: prefixe(d, opts.prefixeMin, opts.prefixeMaj) }));
   let texte = renom.map(x => x.d.texte).join('\n\n');
   renom.sort((a, b) => b.d.nom.length - a.d.nom.length).forEach(x => { texte = texte.replace(ident(x.d.nom.replace(/\$/g, '\\$')), (m, p) => p + x.neuf); });
+  (opts.remplacements || []).forEach(([re, rep]) => { texte = texte.replace(re, rep); });
   const entete = opts.entete || ('// GÉNÉRÉ par un outil de outils/ à partir de ' + opts.srcPath + ' — ne pas modifier à la main (modifier Code.js).\n');
   fs.mkdirSync(path.dirname(opts.sortie), { recursive: true });
   fs.writeFileSync(opts.sortie, entete + '\n' + texte + '\n' + (opts.alias || ''));

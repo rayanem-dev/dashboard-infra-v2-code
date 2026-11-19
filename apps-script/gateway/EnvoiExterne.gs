@@ -90,6 +90,19 @@ function envoiExterneAutorise_(req) {
   return { autorise: true };
 }
 
+/**
+ * Équivalent NATIF de l'action « envoi_externe », pour une application FUSIONNÉE dans la passerelle (même script :
+ * pas de clé à vérifier, pas d'aller-retour réseau). `extra.evenement === 'generee'` = document généré, pas encore
+ * envoyé (on note qui l'a fait) ; sinon un envoi réel (on note à qui). Jamais bloquant.
+ */
+function notifierGenere_(app, sujet, destinataires, extra) {
+  try {
+    var e = extra || {};
+    if (e.evenement === 'generee') Store.journal('document_genere', app, String(sujet || '') + ' | par: ' + (e.par || '?'));
+    else Store.journal('diffusion_externe', app, String(sujet || '') + ' → ' + (destinataires || []).join(', '));
+  } catch (err) { /* le journal ne doit jamais bloquer une génération */ }
+}
+
 /** Action « envoi_externe_sortie » (sans session : la clé partagée fait foi) : l'identifiant du dossier de sortie commun (Paramètres → « Dossier de sortie »), pour qu'une application séparée y dépose une copie de chaque document généré. */
 function envoiExterneSortie_(req) {
   var v = EnvoiExterne.validerSortie(req, parametre_('envoi_externe.cle'));
