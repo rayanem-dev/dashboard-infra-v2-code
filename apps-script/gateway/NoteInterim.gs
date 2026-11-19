@@ -161,6 +161,7 @@ function niGenerer_(req) {
     parties.forEach(function (p) { p.replaceText('[ÉEé]dit[ée][\\s\\x{00A0}]+par[\\s\\x{00A0}]*:?[\\s\\x{00A0}]*HAMZA[\\s\\x{00A0}]+LOUCIF', ''); p.replaceText('HAMZA\\s+LOUCIF', ''); p.replaceText('[ÉEé]dit[ée]\\s+par\\s*:?\\s*$', ''); });   // plus de mention « Édité par » (ni nom de l'ancien éditeur)
     doc.saveAndClose();
     var pdf = dossier.createFile(DriveApp.getFileById(copie.getId()).getAs('application/pdf').setName(nom + '.pdf'));
+    if (typeof sortieDeposer_ === 'function') sortieDeposer_(pdf);
     var id = Utilities.getUuid().slice(0, 12), sh = niFeuille_(), r = sh.getRange(sh.getLastRow() + 1, 1, 1, NI_ENTETES_.length); r.setNumberFormat('@');
     r.setValues([[id, copie.getId(), pdf.getId(), nom, n.absent_nom, n.interim_nom, n.poste, n.du, n.au, String(c.u.email).toLowerCase(), c.nom, new Date().toISOString()]]);
     Store.journal('note_interim', c.u.email, nom + ' → ' + n.interim_nom);

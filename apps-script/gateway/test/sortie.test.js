@@ -96,6 +96,21 @@ test('sortieSupprimer_ : met le fichier à la corbeille et journalise', () => {
   assert.deepStrictEqual(m.journal[0], ['sortie_suppr', 'admin@x.dz', 'Macaron_X.pdf']);
 });
 
+test('sortieDeposer_ : dépose une copie dans le dossier commun (documents générés par la passerelle elle-même, ex. Note d\'intérim) ; silencieux sans dossier réglé ou en cas d\'erreur', () => {
+  const m = monde({ parametres: { 'sortie.dossier_id': 'DOSSIER-SORTIE-ID' } });
+  const deposes = [];
+  m.ctx.DriveApp.getFolderById = id => ({ createFile: blob => { deposes.push([id, blob]); return { setName: nom => { deposes[deposes.length - 1].push(nom); } }; } });
+  vm.runInContext('sortieDeposer_({ getBlob: () => "B", getName: () => "Note_X.pdf" })', m.ctx);
+  assert.deepStrictEqual(deposes, [['DOSSIER-SORTIE-ID', 'B', 'Note_X.pdf']]);
+
+  const sans = monde({ parametres: {} });
+  assert.doesNotThrow(() => vm.runInContext('sortieDeposer_({ getBlob: () => "B", getName: () => "Note_X.pdf" })', sans.ctx), 'sans dossier réglé : rien ne doit lever');
+
+  const casse = monde({ parametres: { 'sortie.dossier_id': 'DOSSIER-SORTIE-ID' } });
+  casse.ctx.DriveApp.getFolderById = () => { throw new Error('Drive indisponible'); };
+  assert.doesNotThrow(() => vm.runInContext('sortieDeposer_({ getBlob: () => "B", getName: () => "N.pdf" })', casse.ctx), 'une panne du dépôt commun ne doit jamais faire échouer la génération');
+});
+
 test('sortieToutSupprimer_ : met tout à la corbeille, compte les fichiers, « 0 fichier » sans dossier réglé', () => {
   const sans = monde({ parametres: {} });
   assert.deepStrictEqual(sans.run('sortieToutSupprimer_({})'), { message: '0 fichier supprimé.' });

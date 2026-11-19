@@ -52,6 +52,21 @@ function getArticles(atelier) {
   return articles;
 }
 
+/** Dépose une COPIE du document dans le dossier de sortie commun (Paramètres → « Dossier de sortie » du portail), EN PLUS du dossier
+ *  habituel de cette application. Jamais bloquant : une panne du dépôt commun (clé absente, portail injoignable, dossier non réglé)
+ *  ne doit jamais empêcher la génération. Régler une fois la propriété de script ENVOI_CLE avec la clé de Paramètres → « Clé des
+ *  applications séparées » du portail (cette application n'envoie aucun e-mail : seule cette clé est nécessaire ici). */
+function deposerDansSortieCommune_(fichier) {
+  try {
+    const p = PropertiesService.getScriptProperties(), cle = p.getProperty('ENVOI_CLE');
+    if (!cle) return;
+    const rep = UrlFetchApp.fetch(p.getProperty('PORTAIL_URL') || 'https://script.google.com/macros/s/AKfycbzrXkomfA6HRzetFiOkLXT_lGr8Sl2BBfG4quM4-UFerramO3hgGM0iR4UH4p5TM2je/exec',
+      { method: 'post', contentType: 'application/json', muteHttpExceptions: true, followRedirects: true, payload: JSON.stringify({ action: 'envoi_externe_sortie', cle: cle, app: 'commande-pieces' }) });
+    const j = JSON.parse(rep.getContentText());
+    if (j && j.ok && j.dossier_id) DriveApp.getFolderById(j.dossier_id).createFile(fichier.getBlob()).setName(fichier.getName());
+  } catch (e) { /* amélioration facultative : ne doit jamais faire échouer la génération */ }
+}
+
 function processCommande(data) {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var log = ss.getSheetByName("Commandes_Enregistrees");
@@ -160,6 +175,7 @@ function processCommande(data) {
   var folder = getOrCreateFolder("Commandes_Pieces_PDF");
   var pdfFile = folder.createFile(blob);
   pdfFile.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  deposerDansSortieCommune_(pdfFile);
   var pdfUrl = pdfFile.getUrl();
 
   data.articles.forEach(function(item) {

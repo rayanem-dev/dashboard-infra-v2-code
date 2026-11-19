@@ -33,6 +33,12 @@ function sortieDossier_() {
   if (!id) return null;
   try { return DriveApp.getFolderById(id); } catch (e) { return null; }
 }
+/** Dépose une COPIE d'un document généré PAR LA PASSERELLE elle-même (ex. Note d'intérim) dans le dossier de sortie commun, en
+ *  plus de l'endroit où il est déjà rangé. Jamais bloquant. Pour une application SÉPARÉE (déploiement distinct), voir plutôt
+ *  l'action « envoi_externe_sortie » (EnvoiExterne.gs) : la passerelle, elle, a déjà sortieDossier_() sous la main. */
+function sortieDeposer_(fichier) {
+  try { var d = sortieDossier_(); if (d) d.createFile(fichier.getBlob()).setName(fichier.getName()); } catch (e) { /* amélioration facultative : ne doit jamais faire échouer la génération */ }
+}
 /** Fichier du dossier de sortie commun uniquement (jamais un autre fichier du Drive). */
 function sortieFichier_(fileId) {
   var dossier = sortieDossier_(); if (!dossier) throw new Error('Aucun dossier de sortie réglé (Paramètres → « Dossier de sortie »).');
