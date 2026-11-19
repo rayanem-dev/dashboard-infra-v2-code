@@ -200,6 +200,7 @@ function pecAppeler_(req) {
     else if (req.fn === 'rechercherPersonnes' && r.personnes) r.personnes = r.personnes.filter(function (p) { return badgesDansPortee_(portee, p.entreprise); });
     else if (req.fn === 'listerFichiersGeneres' && r.fichiers) { var mes = pecMesFichiers_(u); r.fichiers = r.fichiers.filter(function (x) { return mes.indexOf(x.id) !== -1; }); }
   }
+  if (req.fn === 'listerFichiersGeneres' && r) r.email_suspendu = typeof emailSuspendu_ === 'function' ? emailSuspendu_() : false;   // pour griser « Envoyer par email » tant que le bouton rouge est activé
   if (req.fn === 'soumettreFormulairePEC' && r && r.success && r.liens) {   // tous les profils : le créateur est noté (copie, retrouver ses documents, suppression par personne)
     var idsNeufs = pecIdsDeLiens_(r.liens); pecRetenirFichiers_(u, idsNeufs);
     var nbCopie = pecCopieCreateur_(u, idsNeufs, 'Prise en charge / autorisation — ' + String(args[0] && args[0].prestataire || '').slice(0, 80)); if (nbCopie) r.copie_envoyee = nbCopie;
