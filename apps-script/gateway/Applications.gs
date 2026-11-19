@@ -142,7 +142,7 @@ var SEED_APPS = [
   "Fiche d'évaluation",
   "Fiche d'évaluation mensuelle des travaux et prestations : cartouche remplie depuis le Suivi CPM, cases à cliquer, taux de satisfaction calculé automatiquement, PDF et archive des fiches éditées.",
   "📝",
-  "https://script.google.com/macros/s/AKfycbzHk520IN5bl93shq4y1tArmIbWt3dvkITqvvx-qWUpkpS-lKA9R7z19BbTUAu-KZJd/exec",
+  "fiche-evaluation.html",
   2
  ],
  [
@@ -738,6 +738,20 @@ function migrerBonSortie_() {
     var sh = SpreadsheetApp.openById(prop_('DB_ID')).getSheetByName('Applications'), v = sh.getDataRange().getValues(), h = v[0].map(String), iT = h.indexOf('titre'), iU = h.indexOf('url');
     for (var i = 1; i < v.length; i += 1) if (/^Bon de sortie matériel$/.test(String(v[i][iT])) && String(v[i][iU]) !== 'bon-sortie.html') sh.getRange(i + 1, iU + 1).setValue('bon-sortie.html');
     props.setProperty('BS_FUSION_V1', '1');
+    try { CacheService.getScriptCache().remove('TBL_Applications'); } catch (e) {}
+  } catch (e) { /* on réessaiera à la requête suivante */ }
+}
+
+
+/** Une seule fois : « Fiche d'évaluation » pointe vers la page fusionnée du portail (fiche-evaluation.html), plus
+ *  vers l'ancien déploiement séparé — comme les trois applications fusionnées avant elle. */
+function migrerFicheEvaluation_() {
+  var props = PropertiesService.getScriptProperties();
+  if (props.getProperty('FE_FUSION_V1') === '1') return;
+  try {
+    var sh = SpreadsheetApp.openById(prop_('DB_ID')).getSheetByName('Applications'), v = sh.getDataRange().getValues(), h = v[0].map(String), iT = h.indexOf('titre'), iU = h.indexOf('url');
+    for (var i = 1; i < v.length; i += 1) if (/^Fiche d.évaluation$/.test(String(v[i][iT])) && String(v[i][iU]) !== 'fiche-evaluation.html') sh.getRange(i + 1, iU + 1).setValue('fiche-evaluation.html');
+    props.setProperty('FE_FUSION_V1', '1');
     try { CacheService.getScriptCache().remove('TBL_Applications'); } catch (e) {}
   } catch (e) { /* on réessaiera à la requête suivante */ }
 }
