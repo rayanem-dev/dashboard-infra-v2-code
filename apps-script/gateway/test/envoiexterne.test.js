@@ -46,6 +46,12 @@ test('interrupteur général d\'e-mail : un envoi réel est refusé, un document
   assert.match(E.validerAutorise({ cle: CLE, app: 'bon-sortie' }, CLE, true).erreur, /suspendu/);
   assert.match(E.validerAutorise({ cle: 'autre', app: 'bon-sortie' }, CLE, false).erreur, /refusée/);
 });
+test('dossier de sortie commun : même clé, application connue, jamais bloqué par l\'interrupteur d\'e-mail', () => {
+  assert.deepStrictEqual(E.validerSortie({ cle: CLE, app: 'dotation' }, CLE), { app: 'dotation' });
+  assert.match(E.validerSortie({ cle: CLE, app: 'dotation' }, '').erreur, /non configurée/);
+  assert.match(E.validerSortie({ cle: 'autre', app: 'dotation' }, CLE).erreur, /refusée/);
+  assert.match(E.validerSortie({ cle: CLE, app: 'pirate' }, CLE).erreur, /inconnue/);
+});
 test('document généré par une application séparée : pas de destinataire exigé, la personne est notée', () => {
   const g = E.valider({ cle: CLE, app: 'requete-transport', sujet: 'Requête Transport - Requête_Construction_2026-11-05.pdf', evenement: 'generee', par: '  KHELIFI   Amine ' }, CLE);
   assert.deepStrictEqual(g, { app: 'requete-transport', sujet: 'Requête Transport - Requête_Construction_2026-11-05.pdf', dest: [], evenement: 'generee', par: 'KHELIFI Amine' });

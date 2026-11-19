@@ -162,6 +162,7 @@ function genererDotationVivres_(form) {
     const pdfBlob = doc.getAs('application/pdf');
     const pdfFile = dossierParent.createFile(pdfBlob);
     pdfFile.setName(nomBase + '.pdf');
+    deposerDansSortieCommune_(pdfFile);
 
     return { success: true, docUrl: copie.getUrl(), pdfUrl: pdfFile.getUrl(),
              docId: copie.getId(), pdfId: pdfFile.getId(), nom: nomBase };
@@ -201,6 +202,7 @@ function genererDotationEau_(form) {
     const pdfBlob = doc.getAs('application/pdf');
     const pdfFile = dossierParent.createFile(pdfBlob);
     pdfFile.setName(nomBase + '.pdf');
+    deposerDansSortieCommune_(pdfFile);
 
     return { success: true, docUrl: copie.getUrl(), pdfUrl: pdfFile.getUrl(),
              docId: copie.getId(), pdfId: pdfFile.getId(), nom: nomBase };
@@ -313,6 +315,7 @@ function genererDotationEntretien_(form) {
     const pdfBlob = doc.getAs('application/pdf');
     const pdfFile = dossierParent.createFile(pdfBlob);
     pdfFile.setName(nomBase + '.pdf');
+    deposerDansSortieCommune_(pdfFile);
 
     return { success: true, docUrl: copie.getUrl(), pdfUrl: pdfFile.getUrl(),
              docId: copie.getId(), pdfId: pdfFile.getId(), nom: nomBase };
@@ -387,7 +390,7 @@ function genererEntretienLibre_(form) {
     ['Direction Régionale Rhourde-Nouss - BP 27 Hassi Messaoud – Ouargla Algérie', 'Tél. : 029 74 01 48     Fax : 029 74 01 40     www.sonatrach.dz     Secrétariat.RNS@sonatrach.dz'].forEach(t => mise(pied.appendParagraph(t), { align: C, taille: 8 }));
     doc.saveAndClose();
     const docFile = DriveApp.getFileById(doc.getId()); docFile.moveTo(dossier);
-    const pdfFile = dossier.createFile(doc.getAs('application/pdf')); pdfFile.setName(nomBase + '.pdf');
+    const pdfFile = dossier.createFile(doc.getAs('application/pdf')); pdfFile.setName(nomBase + '.pdf'); deposerDansSortieCommune_(pdfFile);
     return { success: true, docUrl: docFile.getUrl(), pdfUrl: pdfFile.getUrl(), docId: doc.getId(), pdfId: pdfFile.getId(), nom: nomBase };
   } catch (error) {
     return { success: false, error: error.message || String(error) };
@@ -472,6 +475,7 @@ function genererDotationDivision_(form) {
     const pdfBlob = doc.getAs('application/pdf');
     const pdfFile = dossierParent.createFile(pdfBlob);
     pdfFile.setName(nomBase + '.pdf');
+    deposerDansSortieCommune_(pdfFile);
 
     return { success: true, docUrl: copie.getUrl(), pdfUrl: pdfFile.getUrl(),
              docId: copie.getId(), pdfId: pdfFile.getId(), nom: nomBase };
@@ -556,7 +560,7 @@ function genererPriseEnChargeRepas_(form) {
     noms.forEach((nom, i) => cellule(sig.getRow(0).getCell(i), [nom], { gras: true, taille: 9, align: i === 0 ? DocumentApp.HorizontalAlignment.LEFT : C }));
     doc.saveAndClose();
     const docFile = DriveApp.getFileById(doc.getId()); docFile.moveTo(dossier);
-    const pdfFile = dossier.createFile(doc.getAs('application/pdf')); pdfFile.setName(nomBase + '.pdf');
+    const pdfFile = dossier.createFile(doc.getAs('application/pdf')); pdfFile.setName(nomBase + '.pdf'); deposerDansSortieCommune_(pdfFile);
     return { success: true, docUrl: docFile.getUrl(), pdfUrl: pdfFile.getUrl(), docId: doc.getId(), pdfId: pdfFile.getId(), nom: nomBase };
   } catch (error) {
     return { success: false, error: error.message || String(error) };
@@ -616,7 +620,7 @@ function genererCasseCroute_(form, c, dossier) {
   ['Direction Régionale Rhourde-Nouss - BP 27 Hassi Messaoud \u2013 Ouargla Algérie', 'Tél. : 029 74 01 48     Fax : 029 74 01 40     www.sonatrach.dz     Secrétariat.RNS@sonatrach.dz'].forEach(t => mise(pied.appendParagraph(t), { align: C, taille: 7.5, apres: 2 }));
   doc.saveAndClose();
   const docFile = DriveApp.getFileById(doc.getId()); docFile.moveTo(dossier);
-  const pdfFile = dossier.createFile(doc.getAs('application/pdf')); pdfFile.setName(nomBase + '.pdf');
+  const pdfFile = dossier.createFile(doc.getAs('application/pdf')); pdfFile.setName(nomBase + '.pdf'); deposerDansSortieCommune_(pdfFile);
   return { success: true, docUrl: docFile.getUrl(), pdfUrl: pdfFile.getUrl(), docId: doc.getId(), pdfId: pdfFile.getId(), nom: nomBase };
 }
 
@@ -698,6 +702,18 @@ function envoiAutorise_() {
   } catch (e) { throw new Error('Portail injoignable pour le moment : réessayez dans un instant.'); }
   let j = null; try { j = JSON.parse(rep.getContentText()); } catch (e) { j = null; }
   if (!j || !j.ok) throw new Error((j && j.erreur) || "Envoi refusé (portail en pause, clé refusée, ou envoi d'e-mail suspendu dans Paramètres).");
+}
+/** Dépose une COPIE du document dans le dossier de sortie commun (Paramètres → « Dossier de sortie »), EN PLUS du dossier habituel de cette
+ *  application. Jamais bloquant : une panne du dépôt commun ne doit jamais empêcher la génération ni l'envoi. */
+function deposerDansSortieCommune_(fichier) {
+  try {
+    const p = PropertiesService.getScriptProperties(), cle = p.getProperty('ENVOI_CLE');
+    if (!cle) return;
+    const rep = UrlFetchApp.fetch(p.getProperty('PORTAIL_URL') || 'https://script.google.com/macros/s/AKfycbzrXkomfA6HRzetFiOkLXT_lGr8Sl2BBfG4quM4-UFerramO3hgGM0iR4UH4p5TM2je/exec',
+      { method: 'post', contentType: 'application/json', muteHttpExceptions: true, followRedirects: true, payload: JSON.stringify({ action: 'envoi_externe_sortie', cle: cle, app: 'dotation' }) });
+    const j = JSON.parse(rep.getContentText());
+    if (j && j.ok && j.dossier_id) DriveApp.getFolderById(j.dossier_id).createFile(fichier.getBlob()).setName(fichier.getName());
+  } catch (e) { /* amélioration facultative : ne doit jamais faire échouer la génération */ }
 }
 const BOITES_SERVICE = {
   construction: { nom: 'Service Construction INFRA - RNS', email: 'infra_constr.rns@sonatrach.dz' },

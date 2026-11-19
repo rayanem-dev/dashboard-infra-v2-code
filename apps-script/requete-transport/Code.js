@@ -34,6 +34,18 @@ function envoiAutorise_() {
   let j = null; try { j = JSON.parse(rep.getContentText()); } catch (e) { j = null; }
   if (!j || !j.ok) throw new Error((j && j.erreur) || "Envoi refusé (portail en pause, clé refusée, ou envoi d'e-mail suspendu dans Paramètres).");
 }
+/** Dépose une COPIE du document dans le dossier de sortie commun (Paramètres → « Dossier de sortie »), EN PLUS du dossier habituel de cette
+ *  application. Jamais bloquant : une panne du dépôt commun ne doit jamais empêcher la génération ni l'envoi. */
+function deposerDansSortieCommune_(fichier) {
+  try {
+    const p = PropertiesService.getScriptProperties(), cle = p.getProperty('ENVOI_CLE');
+    if (!cle) return;
+    const rep = UrlFetchApp.fetch(p.getProperty('PORTAIL_URL') || 'https://script.google.com/macros/s/AKfycbzrXkomfA6HRzetFiOkLXT_lGr8Sl2BBfG4quM4-UFerramO3hgGM0iR4UH4p5TM2je/exec',
+      { method: 'post', contentType: 'application/json', muteHttpExceptions: true, followRedirects: true, payload: JSON.stringify({ action: 'envoi_externe_sortie', cle: cle, app: 'requete-transport' }) });
+    const j = JSON.parse(rep.getContentText());
+    if (j && j.ok && j.dossier_id) DriveApp.getFolderById(j.dossier_id).createFile(fichier.getBlob()).setName(fichier.getName());
+  } catch (e) { /* amélioration facultative : ne doit jamais faire échouer la génération */ }
+}
 
 function doGet() {
   return HtmlService.createHtmlOutputFromFile('requete')
@@ -68,6 +80,7 @@ function genererDocument(data) {
     const nomFichierPDF = "Requête_" + data.serviceLabel.replace(/\s+/g, '_') + "_" + data.dateEntete + ".pdf";
     const pdfFile = dossierParent.createFile(pdfBlob);
     pdfFile.setName(nomFichierPDF);
+    deposerDansSortieCommune_(pdfFile);
 
     // 4. Supprimer le document temporaire (Google Doc) pour ne garder que le PDF
     docCopie.setTrashed(true);

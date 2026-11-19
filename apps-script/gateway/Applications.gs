@@ -15,6 +15,7 @@ var SEED_APPS = [
  ["admin", "Paramètres", "Les petits réglages de tous les programmes au même endroit : destinataires des envois, heures par agent, taux et seuils du benchmark, adresse du portail. Réservé au secrétariat.", "⚙️", "parametres.html", 3, "secretariat"],
  ["admin", "Santé du site", "Vue globale de la santé du portail : poids du site, contrôle des scripts et des appels, taille du classeur, dossiers de documents générés (et ceux qu'on aurait oubliés), déclencheurs, quotas, avec un bouton qui optimise tout ce qui peut l'être.", "🩺", "sante.html", 3, "secretariat"],
  ["admin", "Pause du portail", "Interrupteur qui suspend tout accès au portail (sauf aux administrateurs) : à utiliser en cas d'incident ou de consigne de sécurité. Les envois automatiques sont aussi suspendus. Réversible en un clic.", "⏸️", "pause.html", 3, "secretariat"],
+ ["admin", "Documents générés", "Tous les documents générés par le portail ET par les cinq applications séparées (requête de transport, dotation, bon de sortie, fiche d'évaluation, prise en charge), au même endroit : ouvrir, imprimer en un clic (sans passer par e-mail), envoyer par e-mail seulement au clic, supprimer un document ou tout supprimer.", "🗂️", "sortie.html", 3, "secretariat"],
  ["admin", "Gestion des privilèges", "Rôles, droits par module, exceptions individuelles, comptes et codes de secours.", "🛡️", "privileges.html", 3, "secretariat"],
  [
   "logistique",
@@ -800,6 +801,14 @@ function ajouterCarteSante_() {
   var props = PropertiesService.getScriptProperties();
   if (props.getProperty('CARTE_SANTE_V1') === '1') return;
   try { ajouterApplicationsManquantes(); props.setProperty('CARTE_SANTE_V1', '1'); try { CacheService.getScriptCache().remove('TBL_Applications'); } catch (e) {} } catch (e) { /* on réessaiera à la requête suivante */ }
+}
+
+
+/** Une seule fois : ajoute au catalogue la carte « Documents générés » (module administration, secrétariat). */
+function ajouterCarteSortie_() {
+  var props = PropertiesService.getScriptProperties();
+  if (props.getProperty('CARTE_SORTIE_V1') === '1') return;
+  try { ajouterApplicationsManquantes(); props.setProperty('CARTE_SORTIE_V1', '1'); try { CacheService.getScriptCache().remove('TBL_Applications'); } catch (e) {} } catch (e) { /* on réessaiera à la requête suivante */ }
 }
 
 

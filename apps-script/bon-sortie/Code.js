@@ -39,6 +39,19 @@ function envoiAutorise_() {
   let j = null; try { j = JSON.parse(rep.getContentText()); } catch (e) { j = null; }
   if (!j || !j.ok) throw new Error((j && j.erreur) || "Envoi refusé (portail en pause, clé refusée, ou envoi d'e-mail suspendu dans Paramètres).");
 }
+/** Dépose une COPIE du document dans le dossier de sortie commun (Paramètres → « Dossier de sortie »), EN PLUS du dossier habituel de cette
+ *  application. Jamais bloquant : une panne du dépôt commun (clé absente, portail injoignable, dossier non réglé) ne doit jamais empêcher
+ *  la génération ni l'envoi — c'est un confort en plus, pas une dépendance. */
+function deposerDansSortieCommune_(fichier) {
+  try {
+    const p = PropertiesService.getScriptProperties(), cle = p.getProperty('ENVOI_CLE');
+    if (!cle) return;
+    const rep = UrlFetchApp.fetch(p.getProperty('PORTAIL_URL') || 'https://script.google.com/macros/s/AKfycbzrXkomfA6HRzetFiOkLXT_lGr8Sl2BBfG4quM4-UFerramO3hgGM0iR4UH4p5TM2je/exec',
+      { method: 'post', contentType: 'application/json', muteHttpExceptions: true, followRedirects: true, payload: JSON.stringify({ action: 'envoi_externe_sortie', cle: cle, app: 'bon-sortie' }) });
+    const j = JSON.parse(rep.getContentText());
+    if (j && j.ok && j.dossier_id) DriveApp.getFolderById(j.dossier_id).createFile(fichier.getBlob()).setName(fichier.getName());
+  } catch (e) { /* amélioration facultative : ne doit jamais faire échouer la génération */ }
+}
 const PRINTBYXEROX_EMAIL = 'print@PrintByXerox.com';
 
 // Colonnes de BDDORGA repérées par le NOM de leur en-tête (plusieurs libellés acceptés)
@@ -213,6 +226,7 @@ function genererBon(data) {
     const nom = 'Bon_de_sortie_' + propre_(data.autorise.nom).replace(/[^\wÀ-ÿ]+/g, '_') + '_' + jour + '.pdf';
     const fichier = dossierPdf_().createFile(pdf).setName(nom);
     fichier.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    deposerDansSortieCommune_(fichier);
     prevenirPortail_('Bon de sortie matériel — ' + nom.replace(/\.pdf$/, ''), [], { evenement: 'generee', par: propre_(data.soussigne.nom) });   // le portail compte le bon GÉNÉRÉ et sait qui signe
     return { success: true, fileId: fichier.getId(), fileName: nom, pdfUrl: fichier.getUrl(), downloadUrl: 'https://drive.google.com/uc?export=download&id=' + fichier.getId() };
   } catch (e) { return { success: false, error: e.message }; }

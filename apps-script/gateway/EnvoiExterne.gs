@@ -49,7 +49,18 @@ var EnvoiExterne = (function () {
    * connue, interrupteur général. À appeler juste avant tout MailApp.sendEmail de ces applications.
    */
   function validerAutorise(req, cleConfiguree, suspendu) { return validerDestinataire(req, cleConfiguree, suspendu); }
-  return { APPS: APPS, memeCle: memeCle, valider: valider, validerDestinataire: validerDestinataire, validerAutorise: validerAutorise };
+  /**
+   * Demande du dossier de sortie commun par une application séparée : même clé, même application connue — mais
+   * PAS soumis à l'interrupteur d'e-mail (déposer un fichier dans un dossier n'est pas un envoi d'e-mail), seulement
+   * à la clé et au portail en pause (voir pauseControler_ : l'action est dans la liste bloquée pendant la pause).
+   */
+  function validerSortie(req, cleConfiguree) {
+    if (!cleConfiguree) return { erreur: 'Notification non configurée' };
+    if (!memeCle(cleConfiguree, req && req.cle)) return { erreur: 'Clé refusée' };
+    var app = String(req.app || ''); if (!APPS[app]) return { erreur: 'Application inconnue' };
+    return { app: app };
+  }
+  return { APPS: APPS, memeCle: memeCle, valider: valider, validerDestinataire: validerDestinataire, validerAutorise: validerAutorise, validerSortie: validerSortie };
 })();
 if (typeof module !== 'undefined') module.exports = EnvoiExterne;
 
@@ -77,4 +88,13 @@ function envoiExterneAutorise_(req) {
   var v = EnvoiExterne.validerAutorise(req, parametre_('envoi_externe.cle'), emailSuspendu_());
   if (v.erreur) throw Object.assign(new Error(v.erreur), { code: 'DROITS' });
   return { autorise: true };
+}
+
+/** Action « envoi_externe_sortie » (sans session : la clé partagée fait foi) : l'identifiant du dossier de sortie commun (Paramètres → « Dossier de sortie »), pour qu'une application séparée y dépose une copie de chaque document généré. */
+function envoiExterneSortie_(req) {
+  var v = EnvoiExterne.validerSortie(req, parametre_('envoi_externe.cle'));
+  if (v.erreur) throw Object.assign(new Error(v.erreur), { code: 'DROITS' });
+  var id = String(parametre_('sortie.dossier_id') || '').trim();
+  if (!id) throw Object.assign(new Error('Dossier de sortie non réglé (Paramètres → « Dossier de sortie »).'), { code: 'SORTIE_NON_REGLEE' });
+  return { dossier_id: id };
 }

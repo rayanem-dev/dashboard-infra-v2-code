@@ -45,6 +45,7 @@ function route_(req) {
     case 'envoi_externe': return envoiExterne_(req);   // appels des applications séparées (clé partagée, sans session)
     case 'envoi_externe_destinataire': return envoiExterneDestinataire_(req);   // adresse du secrétariat réglée dans Paramètres, pour une application séparée (clé partagée, sans session)
     case 'envoi_externe_autorise': return envoiExterneAutorise_(req);   // autorisation de pré-envoi (sans adresse) pour une application séparée, ex. vers une boîte de service (clé partagée, sans session)
+    case 'envoi_externe_sortie': return envoiExterneSortie_(req);   // identifiant du dossier de sortie commun, pour qu'une application séparée y dépose une copie de chaque document généré (clé partagée, sans session)
     case 'liste':        return Auth.liste(req.q);
     case 'demanderCode': return Auth.demanderCode(req.ident);
     case 'login':   return pauseApresConnexion_(Auth.login(req.ident, req.mdp, req.remember));
@@ -53,6 +54,11 @@ function route_(req) {
     case 'pause_etat': return pauseEtatPublic_();
     case 'pause_details': return pauseDetails_(req);
     case 'pause_changer': return pauseChanger_(req);
+    case 'sortie_liste': return sortieListe_(req);
+    case 'sortie_imprimer': return sortieImprimer_(req);
+    case 'sortie_envoyer': return sortieEnvoyer_(req);
+    case 'sortie_supprimer': return sortieSupprimer_(req);
+    case 'sortie_tout_supprimer': return sortieToutSupprimer_(req);
     case 'logout':  Auth.logout(req.token, req.rt); return {};
     case 'changer_mdp': return Auth.changerMdp(req.token, req.ancien, req.nouveau);
     case 'me':      { var um = Auth.userFromToken(req.token); return { user: pubUser_(um), acces: acces_(um) }; }

@@ -924,6 +924,7 @@ function genererPEC(ss, silencieux, options) {
   doc.saveAndClose();
   const pdf = copie.getAs("application/pdf");
   const pdfFile = pdfFolder.createFile(pdf).setName(nomFichier + ".pdf");
+  deposerDansSortieCommune_(pdfFile);
 
   return { url: pdfFile.getUrl() };
 }
@@ -1327,9 +1328,11 @@ function genererAutorisations(ss, silencieux, options) {
 
   const pdfAutorisations = DriveApp.getFileById(docAutorisations.getId()).getAs("application/pdf");
   const fichierAuto = pdfFolder.createFile(pdfAutorisations).setName(baseNomAuto + ".pdf");
+  deposerDansSortieCommune_(fichierAuto);
 
   const pdfMacarons = DriveApp.getFileById(docMacarons.getId()).getAs("application/pdf");
   const fichierMacaron = pdfFolder.createFile(pdfMacarons).setName(baseNomMacaron + ".pdf");
+  deposerDansSortieCommune_(fichierMacaron);
 
   return { autoUrl: fichierAuto.getUrl(), macaronUrl: fichierMacaron.getUrl(), avertissements: avertissements };
 }
@@ -1584,6 +1587,19 @@ function destinatairesSecretariat_() {
   if (!j || !j.ok || !Array.isArray(j.destinataires) || !j.destinataires.length) throw new Error((j && j.erreur) || "Adresse du secrétariat indisponible (portail en pause, clé refusée, ou aucune adresse réglée dans Paramètres → Envoi des documents).");
   return j.destinataires;
 }
+/** Dépose une COPIE du document dans le dossier de sortie commun (Paramètres → « Dossier de sortie »), EN PLUS du dossier « output/pdf »
+ *  habituel. Jamais bloquant : une panne du dépôt commun ne doit jamais empêcher la génération ni l'envoi.
+ *  (Dans la passerelle, cette même fonction est reprise telle quelle sous le nom pecw_deposerDansSortieCommune_.) */
+function deposerDansSortieCommune_(fichier) {
+  try {
+    const p = PropertiesService.getScriptProperties(), cle = p.getProperty("ENVOI_CLE");
+    if (!cle) return;
+    const rep = UrlFetchApp.fetch(p.getProperty("PORTAIL_URL") || "https://script.google.com/macros/s/AKfycbzrXkomfA6HRzetFiOkLXT_lGr8Sl2BBfG4quM4-UFerramO3hgGM0iR4UH4p5TM2je/exec",
+      { method: "post", contentType: "application/json", muteHttpExceptions: true, followRedirects: true, payload: JSON.stringify({ action: "envoi_externe_sortie", cle: cle, app: "prise-en-charge" }) });
+    const j = JSON.parse(rep.getContentText());
+    if (j && j.ok && j.dossier_id) DriveApp.getFolderById(j.dossier_id).createFile(fichier.getBlob()).setName(fichier.getName());
+  } catch (e) { /* amélioration facultative : ne doit jamais faire échouer la génération */ }
+}
 
 /** Dossier « output/pdf » à côté du fichier PEC, ou null. */
 function dossierPdfGeneres_() {
@@ -1667,6 +1683,7 @@ function actualiserPdfDepuisDoc(fileId) {
     if (!doc) return { success: false, error: "Le document modifiable n'existe plus." };
     const dossier = dossierPdfGeneres_(), nom = pdf.getName();
     const neuf = dossier.createFile(doc.getAs("application/pdf")).setName(nom);
+    deposerDansSortieCommune_(neuf);
     pdf.setTrashed(true);
     return { success: true, id: neuf.getId(), ancienId: String(fileId), nom: nom.replace(/\.pdf$/i, "") };
   } catch (err) { return { success: false, error: err.message }; }
@@ -1788,7 +1805,7 @@ function contratDeAutorisation_(body) { const m = /CONTRAT\s*:\s*([^\s-][^\n]*?)
 /** Refait le PDF d'un document généré (même nom, nouvel identifiant), l'ancien va à la corbeille. */
 function refairePdfDepuisDoc_(pdf, doc) {
   const dossier = dossierPdfGeneres_(), nom = pdf.getName();
-  const neuf = dossier.createFile(doc.getAs("application/pdf")).setName(nom); pdf.setTrashed(true);
+  const neuf = dossier.createFile(doc.getAs("application/pdf")).setName(nom); deposerDansSortieCommune_(neuf); pdf.setTrashed(true);
   return { id: neuf.getId(), ancienId: pdf.getId(), nom: nom.replace(/\.pdf$/i, "") };
 }
 
