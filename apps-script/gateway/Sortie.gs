@@ -45,15 +45,16 @@ function sortieFichier_(fileId) {
 /** Liste des PDF du dossier commun, du plus récent au plus ancien. */
 function sortieListe_(req) {
   admin_(req);
+  var suspendu = typeof emailSuspendu_ === 'function' ? emailSuspendu_() : false;
   var dossier = sortieDossier_();
-  if (!dossier) return { fichiers: [], regle: false };
+  if (!dossier) return { fichiers: [], regle: false, email_suspendu: suspendu };
   var it = dossier.getFiles(), l = [];
   while (it.hasNext()) {
     var f = it.next(); if (f.getMimeType() !== MimeType.PDF) continue;
     l.push({ id: f.getId(), nom: f.getName().replace(/\.pdf$/i, ''), type: Sortie.type(f.getName()), t: f.getDateCreated().getTime(), date: Utilities.formatDate(f.getDateCreated(), Session.getScriptTimeZone(), 'dd/MM/yyyy HH:mm') });
   }
   l.sort(function (a, b) { return b.t - a.t; });
-  return { fichiers: l.slice(0, 300).map(function (x) { return { id: x.id, nom: x.nom, type: x.type, date: x.date }; }), regle: true };
+  return { fichiers: l.slice(0, 300).map(function (x) { return { id: x.id, nom: x.nom, type: x.type, date: x.date }; }), regle: true, email_suspendu: suspendu };
 }
 /** Contenu du PDF (base64) pour l'impression directe depuis le navigateur : la page ouvre la fenêtre d'impression sur l'imprimante par défaut. */
 function sortieImprimer_(req) {

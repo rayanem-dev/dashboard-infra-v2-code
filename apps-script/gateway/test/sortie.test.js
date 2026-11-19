@@ -57,12 +57,18 @@ function monde(opts) {
 
 test('sortieListe_ : regle=false sans dossier réglé ; sinon la liste, du plus récent au plus ancien, PDF seulement', () => {
   const sans = monde({ parametres: {} });
-  assert.deepStrictEqual(sans.run('sortieListe_({})'), { fichiers: [], regle: false });
+  assert.deepStrictEqual(sans.run('sortieListe_({})'), { fichiers: [], regle: false, email_suspendu: false });
 
   const m = monde({ parametres: { 'sortie.dossier_id': 'DOSSIER-SORTIE-ID' }, fichiers: ['PEC_A.pdf', 'Bon_de_sortie_B.pdf'] });
   const r = m.run('sortieListe_({})');
   assert.strictEqual(r.regle, true);
+  assert.strictEqual(r.email_suspendu, false);
   assert.deepStrictEqual(r.fichiers.map(f => [f.nom, f.type]), [['Bon_de_sortie_B', 'Bon de sortie'], ['PEC_A', 'Prise en charge']]);
+});
+test('sortieListe_ : email_suspendu reflète l\'interrupteur général (Paramètres → « Envoi d\'e-mail »)', () => {
+  const m = monde({ parametres: { 'sortie.dossier_id': 'DOSSIER-SORTIE-ID' }, fichiers: ['PEC_A.pdf'] });
+  m.ctx.emailSuspendu_ = () => true;
+  assert.strictEqual(m.run('sortieListe_({})').email_suspendu, true);
 });
 
 test('sortieImprimer_ : contenu en base64 ; refuse un fichier hors du dossier de sortie', () => {
