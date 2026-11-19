@@ -150,6 +150,7 @@ function route_(req) {
     case 'rt': return rtAppeler_(req);
     case 'bs': return bsAppeler_(req);
     case 'fe': return feAppeler_(req);
+    case 'dt': return dtAppeler_(req);
     case 'reservation_orga': return reservationOrga_(req);
     case 'reservation_envoyer': return reservationEnvoyer_(req);
     case 'reservation_trajet_supprimer': return reservationTrajetSupprimer_(req);

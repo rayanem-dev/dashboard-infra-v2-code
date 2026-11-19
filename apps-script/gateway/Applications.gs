@@ -236,9 +236,9 @@ var SEED_APPS = [
  [
   "logistique",
   "Dotation Vivres & Eau Minérale",
-  "Génération des fiches de dotation (vivres et eau minérale) pour le personnel présent, avec durées et quantités calculées automatiquement selon le service.",
+  "Génération des fiches de dotation (vivres, eau minérale, entretien, division, repas) pour le personnel présent, avec durées et quantités calculées automatiquement selon le service.",
   "🍞💧",
-  "https://script.google.com/macros/s/AKfycbzwhfoD33zKvmQ2Vv_XhNJWIAMWlBys3NbfolmI_SXc5wFoaxptw-leI18IaHK8sC7M/exec",
+  "dotation.html",
   1
  ],
  [
@@ -752,6 +752,20 @@ function migrerFicheEvaluation_() {
     var sh = SpreadsheetApp.openById(prop_('DB_ID')).getSheetByName('Applications'), v = sh.getDataRange().getValues(), h = v[0].map(String), iT = h.indexOf('titre'), iU = h.indexOf('url');
     for (var i = 1; i < v.length; i += 1) if (/^Fiche d.évaluation$/.test(String(v[i][iT])) && String(v[i][iU]) !== 'fiche-evaluation.html') sh.getRange(i + 1, iU + 1).setValue('fiche-evaluation.html');
     props.setProperty('FE_FUSION_V1', '1');
+    try { CacheService.getScriptCache().remove('TBL_Applications'); } catch (e) {}
+  } catch (e) { /* on réessaiera à la requête suivante */ }
+}
+
+
+/** Une seule fois : « Dotation Vivres & Eau Minérale » pointe vers la page fusionnée du portail (dotation.html),
+ *  plus vers l'ancien déploiement séparé — comme les applications fusionnées avant elle. */
+function migrerDotation_() {
+  var props = PropertiesService.getScriptProperties();
+  if (props.getProperty('DT_FUSION_V1') === '1') return;
+  try {
+    var sh = SpreadsheetApp.openById(prop_('DB_ID')).getSheetByName('Applications'), v = sh.getDataRange().getValues(), h = v[0].map(String), iT = h.indexOf('titre'), iU = h.indexOf('url');
+    for (var i = 1; i < v.length; i += 1) if (/^Dotation Vivres/.test(String(v[i][iT])) && String(v[i][iU]) !== 'dotation.html') sh.getRange(i + 1, iU + 1).setValue('dotation.html');
+    props.setProperty('DT_FUSION_V1', '1');
     try { CacheService.getScriptCache().remove('TBL_Applications'); } catch (e) {}
   } catch (e) { /* on réessaiera à la requête suivante */ }
 }
