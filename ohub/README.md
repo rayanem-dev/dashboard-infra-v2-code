@@ -21,6 +21,19 @@ ohub/
 
 Le mot de passe MySQL, la clé du compte Google et le poivre des mots de passe vont dans un fichier `config.local.php` créé **directement sur le serveur**, hors du dossier public. Il est exclu du dépôt (`.gitignore`) et du déploiement automatique.
 
+## Import des données depuis les Sheets
+
+L'import lit des **CSV** (jamais les Sheets eux-mêmes, qui ne sont pas modifiés) et remplace chaque table MySQL par cet instantané.
+
+1. Dans Google Sheets, pour chaque onglet de `Gateway_DB` (et l'onglet `Identifiants` de `Gateway_Secrets`) : *Fichier › Télécharger › Valeurs séparées par des virgules (.csv)*. Les noms de téléchargement de Google (`Gateway_DB - Utilisateurs.csv`) sont reconnus tels quels.
+2. Envoyer les CSV sur le serveur dans un dossier **hors du dossier public** (par exemple `~/ohub-import/`).
+3. En SSH, depuis le dossier `ohub/` : d'abord la simulation, qui n'écrit rien et affiche des compteurs :
+   `php outils/importer.php --dossier=$HOME/ohub-import`
+4. Si le rapport est correct : `php outils/importer.php --dossier=$HOME/ohub-import --appliquer`
+5. **Supprimer les CSV du serveur** (données personnelles et empreintes de mots de passe).
+
+Garanties : simulation par défaut ; une table dont une ligne est refusée garde son contenu précédent (sauf `--ignorer-erreurs`) ; aucune valeur n'est affichée, seulement des compteurs ; `sessions` et `tentatives` ne sont jamais touchées. Test : `php tests/importer_test.php`.
+
 ## Déploiement automatique (prévu)
 
 Un workflow GitHub Actions publiera `ohub/` vers le serveur par SSH (rsync), uniquement quand ce dossier change. Secrets GitHub à créer : `OHUB_SSH_HOST`, `OHUB_SSH_PORT`, `OHUB_SSH_USER`, `OHUB_SSH_KEY`, `OHUB_DEPLOY_PATH`.

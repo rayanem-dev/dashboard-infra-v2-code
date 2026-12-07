@@ -3,3 +3,6 @@ config.local.php
 *.json.key
 service-account*.json
 vendor/
+# Exports des Sheets (données personnelles et empreintes de mots de passe) : jamais dans Git
+*.csv
+import-csv/
