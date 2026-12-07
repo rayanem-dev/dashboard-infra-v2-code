@@ -82,7 +82,7 @@ $opts['appliquer'] = true;
 $r = executerImport($opts, $pdo);
 verifier('utilisateurs : 2 personnes (Alice dédoublonnée, e-mail en minuscules)', $compte('utilisateurs') === 2, (string) $compte('utilisateurs'));
 $alice = $pdo->query("SELECT * FROM utilisateurs WHERE email='alice@exemple.dz'")->fetch(PDO::FETCH_ASSOC);
-verifier('doublon : la dernière ligne l\'emporte', ($alice['nom'] ?? '') === 'Alice A (doublon)', json_encode($alice));
+verifier('doublon : la première ligne est conservée (comme la passerelle)', ($alice['nom'] ?? '') === 'Alice A', json_encode($alice));
 verifier('matricule « 0012 » garde son zéro', ($alice['matricule'] ?? '') === '0012');
 $bob = $pdo->query("SELECT nom, actif FROM utilisateurs WHERE email='bob@exemple.dz'")->fetch(PDO::FETCH_ASSOC);
 verifier('cellule sur plusieurs lignes et guillemets conservés', ($bob['nom'] ?? '') === "Bob \"le grand\"\nB", json_encode($bob));

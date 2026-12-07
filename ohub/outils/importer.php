@@ -210,23 +210,17 @@ function preparerTable(string $table, array $def, array $entetes, array $lignesC
             $rapport['sans_cle']++;
             continue;
         }
+        // Doublon de clé : la PREMIÈRE ligne est conservée. C'est le comportement de la passerelle, qui lit toujours
+        // la première ligne trouvée pour une adresse (les lignes suivantes ne sont jamais lues ni mises à jour).
         if ($def['cle'] && !$def['auto']) {
             $k = implode("\x1F", $cle);
             if (isset($vues[$k])) {
                 $rapport['doublons']++;
+                continue;
             }
             $vues[$k] = true;
         }
         $sortie[] = $row;
-    }
-    // Doublons de clé primaire dans le CSV : la dernière ligne l'emporte.
-    if ($def['cle'] && !$def['auto'] && $rapport['doublons'] > 0) {
-        $derniers = [];
-        foreach ($sortie as $row) {
-            $k = implode("\x1F", array_map(static fn($c) => (string) ($row[$c] ?? ''), $def['cle']));
-            $derniers[$k] = $row;
-        }
-        $sortie = array_values($derniers);
     }
     $rapport['preparees'] = count($sortie);
     return ['lignes' => $sortie, 'rapport' => $rapport];
@@ -337,7 +331,7 @@ function afficherRapport(array $rapports, bool $appliquer): int
             continue;
         }
         $rem = [];
-        foreach (['vides' => 'vides', 'sans_cle' => 'sans clé', 'doublons' => 'doublons (dernier retenu)', 'dates_illisibles' => 'dates illisibles'] as $k => $lib) {
+        foreach (['vides' => 'vides', 'sans_cle' => 'sans clé', 'doublons' => 'doublons (premier conservé)', 'dates_illisibles' => 'dates illisibles'] as $k => $lib) {
             if (!empty($r[$k])) {
                 $rem[] = "{$r[$k]} $lib";
             }

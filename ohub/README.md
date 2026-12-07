@@ -25,8 +25,9 @@ Le mot de passe MySQL, la clé du compte Google et le poivre des mots de passe v
 
 L'import lit des **CSV** (jamais les Sheets eux-mêmes, qui ne sont pas modifiés) et remplace chaque table MySQL par cet instantané.
 
-1. Dans Google Sheets, pour chaque onglet de `Gateway_DB` (et l'onglet `Identifiants` de `Gateway_Secrets`) : *Fichier › Télécharger › Valeurs séparées par des virgules (.csv)*. Les noms de téléchargement de Google (`Gateway_DB - Utilisateurs.csv`) sont reconnus tels quels.
-2. Envoyer les CSV sur le serveur dans un dossier **hors du dossier public** (par exemple `~/ohub-import/`).
+1. **Exporter** : coller `outils/export-csv.gs` dans un nouveau projet Apps Script du compte du secrétariat et lancer `exporterPourOhub()`. Il crée un seul ZIP de CSV dans Drive (lecture seule, rien n'est modifié). À la main, on peut aussi télécharger chaque onglet en CSV : les noms de téléchargement de Google (`Gateway_DB - Utilisateurs.csv`) sont reconnus.
+   **Attention : la base active est le classeur « Organigrame Div Infra » (BDDORGA), pas `Gateway_DB`**, qui est une ancienne copie figée au 17/10/2026 (depuis l'activation de la « base unique »). Les onglets de la passerelle y sont, avec les mêmes noms.
+2. Décompresser le ZIP et envoyer les CSV sur le serveur dans un dossier **hors du dossier public** (par exemple `~/ohub-import/`).
 3. En SSH, depuis le dossier `ohub/` : d'abord la simulation, qui n'écrit rien et affiche des compteurs :
    `php outils/importer.php --dossier=$HOME/ohub-import`
 4. Si le rapport est correct : `php outils/importer.php --dossier=$HOME/ohub-import --appliquer`
