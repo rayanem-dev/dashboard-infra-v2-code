@@ -1,0 +1,3 @@
+# Filet de sécurité : si le sous-domaine pointe par erreur sur le dossier ohub/ entier (et non sur ohub/public),
+# rien n'est servi (ni src/, ni config.local.php, ni sql/, ni les données).
+Require all denied

@@ -21,12 +21,12 @@ $schemaChemin = __DIR__ . '/../sql/schema.sql';
 $schema = lireSchema($schemaChemin);
 
 echo "Schéma\n";
-verifier('19 tables lues', count($schema) === 19, (string) count($schema));
+verifier('21 tables lues', count($schema) === 21, (string) count($schema));
 verifier('utilisateurs : clé = email, uid unique', $schema['utilisateurs']['cle'] === ['email'] && $schema['utilisateurs']['uniques'] === [['uid']]);
 verifier('droits_role : clé composée', $schema['droits_role']['cle'] === ['role', 'module']);
 verifier('applications : id auto-incrémenté', $schema['applications']['auto'] === 'id');
 verifier('journal.date est DATETIME', $schema['journal']['colonnes']['date'] === 'DATETIME');
-verifier('chaque onglet de la passerelle a sa table', count(array_unique(array_values(ONGLETS_VERS_TABLES))) === 17 && !array_diff(array_values(ONGLETS_VERS_TABLES), array_keys($schema)));
+verifier('chaque onglet de la passerelle a sa table', count(array_unique(array_values(ONGLETS_VERS_TABLES))) === 19 && !array_diff(array_values(ONGLETS_VERS_TABLES), array_keys($schema)));
 
 // Base SQLite construite à partir du schéma lui-même.
 $pdo = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
@@ -64,6 +64,8 @@ file_put_contents("$dossier/Gateway_DB - Journal.csv", "date,action,email,detail
 file_put_contents("$dossier/Applications.csv", "module,titre,niveau_min\ncpm,Suivi CPM,1\ncpm,Vivier,2\n");
 file_put_contents("$dossier/Gateway_Secrets - Identifiants.csv", "email,sel,empreinte,sel_code,empreinte_code,code_expire,doit_changer\nalice@exemple.dz,SEL,EMPREINTE,,,,1\n");
 file_put_contents("$dossier/Autre chose.csv", "a,b\n1,2\n");
+file_put_contents("$dossier/Profils.csv", "email,nom_affiche\nz@x.dz,Premier\nz@x.dz,Dernier\ny@x.dz,Seul\n");
+file_put_contents("$dossier/Parametres.csv", "cle,valeur,maj_par,maj_le\nemail.suspendu,non,secretariat,2026-11-01\n");
 
 $opts = ['dossier' => $dossier, 'schema' => $schemaChemin, 'appliquer' => false, 'tables' => [], 'ignorer_erreurs' => false];
 
@@ -94,6 +96,9 @@ verifier('journal : date ISO convertie', $pdo->query("SELECT date FROM journal W
 verifier('journal : date illisible comptée', $r['journal']['dates_illisibles'] === 1 && $compte('journal') === 3);
 verifier('identifiants importés (nom de fichier Google reconnu)', $compte('identifiants') === 1);
 verifier('applications : 2 lignes, id attribués', $compte('applications') === 2);
+verifier('profils : pour une adresse en double, la DERNIÈRE ligne est lue (comme la passerelle)',
+    $compte('profils') === 2 && $pdo->query("SELECT nom_affiche FROM profils WHERE email='z@x.dz'")->fetchColumn() === 'Dernier' && $r['profils']['doublons'] === 1);
+verifier('parametres importés', $pdo->query("SELECT valeur FROM parametres WHERE cle='email.suspendu'")->fetchColumn() === 'non');
 
 echo "\nRelance (instantané : pas de doublons)\n";
 executerImport($opts, $pdo);

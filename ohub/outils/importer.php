@@ -26,6 +26,8 @@ const ONGLETS_VERS_TABLES = [
     'Utilisateurs'    => 'utilisateurs',
     'Modules'         => 'modules',
     'Applications'    => 'applications',
+    'Rubriques'       => 'rubriques',
+    'Parametres'      => 'parametres',
     'Roles'           => 'roles',
     'DroitsRole'      => 'droits_role',
     'Exceptions'      => 'exceptions',
@@ -41,6 +43,12 @@ const ONGLETS_VERS_TABLES = [
     'Journal'         => 'journal',
     'Identifiants'    => 'identifiants',   // onglet de Gateway_Secrets (empreintes des mots de passe)
 ];
+
+/**
+ * Quelle ligne garder quand une clé est en double dans un onglet ? « premier » par défaut : la passerelle lit la première ligne trouvée.
+ * Exception vérifiée dans le code : pour « Profils », la lecture (profilsParEmail_) garde la DERNIÈRE ligne d'une adresse.
+ */
+const POLITIQUE_DOUBLONS = ['profils' => 'dernier'];
 
 /** Colonnes d'adresse e-mail mises en minuscules (l'application compare toujours en minuscules). */
 const COLONNES_EMAIL = ['email', 'auteur_email'];
@@ -165,7 +173,7 @@ function preparerTable(string $table, array $def, array $entetes, array $lignesC
     $colonnes = $def['colonnes'];
     $connues = array_values(array_filter($entetes, static fn($e) => $e !== '' && isset($colonnes[$e])));
     $inconnues = array_values(array_filter($entetes, static fn($e) => $e !== '' && !isset($colonnes[$e])));
-    $absentes = array_values(array_filter(array_keys($colonnes), static fn($c) => !in_array($c, $entetes, true) && $c !== $def['auto']));
+    $absentes = array_values(array_filter(array_keys($colonnes), static fn($c) => !in_array($c, $entetes, true) && $c !== $def['auto'] && $c !== 'pos'));
     $rapport = [
         'lignes_csv' => count($lignesCsv), 'preparees' => 0, 'vides' => 0, 'sans_cle' => 0, 'doublons' => 0,
         'dates_illisibles' => 0, 'colonnes_inconnues' => $inconnues, 'colonnes_absentes' => $absentes, 'erreurs' => [],
@@ -202,6 +210,9 @@ function preparerTable(string $table, array $def, array $entetes, array $lignesC
             }
             $row[$col] = $v;
         }
+        if (isset($colonnes['pos']) && !isset($row['pos'])) {
+            $row['pos'] = count($sortie);   // rang dans l'onglet : départage les ordres égaux comme l'ordre des lignes du Sheet
+        }
         $cle = [];
         foreach ($def['cle'] as $c) {
             $cle[] = (string) ($row[$c] ?? '');
@@ -216,9 +227,15 @@ function preparerTable(string $table, array $def, array $entetes, array $lignesC
             $k = implode("\x1F", $cle);
             if (isset($vues[$k])) {
                 $rapport['doublons']++;
+                if ((POLITIQUE_DOUBLONS[$table] ?? 'premier') === 'dernier') {
+                    if (isset($row['pos'])) {
+                        $row['pos'] = $sortie[$vues[$k]]['pos'];
+                    }
+                    $sortie[$vues[$k]] = $row;   // la ligne suivante remplace la précédente, à sa place
+                }
                 continue;
             }
-            $vues[$k] = true;
+            $vues[$k] = count($sortie);
         }
         $sortie[] = $row;
     }
@@ -331,7 +348,7 @@ function afficherRapport(array $rapports, bool $appliquer): int
             continue;
         }
         $rem = [];
-        foreach (['vides' => 'vides', 'sans_cle' => 'sans clé', 'doublons' => 'doublons (premier conservé)', 'dates_illisibles' => 'dates illisibles'] as $k => $lib) {
+        foreach (['vides' => 'vides', 'sans_cle' => 'sans clé', 'doublons' => 'doublons (voir règle)', 'dates_illisibles' => 'dates illisibles'] as $k => $lib) {
             if (!empty($r[$k])) {
                 $rem[] = "{$r[$k]} $lib";
             }

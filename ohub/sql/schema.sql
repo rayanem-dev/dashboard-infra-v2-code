@@ -11,7 +11,7 @@ SET NAMES utf8mb4;
 
 CREATE TABLE IF NOT EXISTS utilisateurs (
   email            VARCHAR(190) NOT NULL,
-  uid              VARCHAR(64)  NOT NULL,
+  uid              VARCHAR(64)  COLLATE utf8mb4_bin NOT NULL,
   matricule        VARCHAR(40)  NOT NULL DEFAULT '',
   nom              VARCHAR(190) NOT NULL DEFAULT '',
   service          VARCHAR(120) NOT NULL DEFAULT '',
@@ -42,6 +42,7 @@ CREATE TABLE IF NOT EXISTS modules (
   icone  VARCHAR(20)  NOT NULL DEFAULT '',
   ordre  INT          NOT NULL DEFAULT 0,
   actif  VARCHAR(10)  NOT NULL DEFAULT '',
+  pos    INT          NOT NULL DEFAULT 0,
   PRIMARY KEY (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -77,8 +78,30 @@ CREATE TABLE IF NOT EXISTS applications (
   niveau_min   INT          NOT NULL DEFAULT 1,
   roles        VARCHAR(255) NOT NULL DEFAULT '',
   rubrique     VARCHAR(120) NOT NULL DEFAULT '',
+  ordre        VARCHAR(20)  NOT NULL DEFAULT '',
+  actif        VARCHAR(10)  NOT NULL DEFAULT '',
+  vision       VARCHAR(40)  NOT NULL DEFAULT '',
+  nom          VARCHAR(255) NOT NULL DEFAULT '',
   PRIMARY KEY (id),
   KEY idx_applications_module (module)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS rubriques (
+  id     VARCHAR(60)  NOT NULL,
+  titre  VARCHAR(190) NOT NULL DEFAULT '',
+  icone  VARCHAR(20)  NOT NULL DEFAULT '',
+  ordre  INT          NOT NULL DEFAULT 0,
+  pos    INT          NOT NULL DEFAULT 0,
+  PRIMARY KEY (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Réglages du portail (onglet « Parametres ») : cle = identifiant du réglage, valeur = texte. Les valeurs d'origine sont dans le code.
+CREATE TABLE IF NOT EXISTS parametres (
+  cle      VARCHAR(190) NOT NULL,
+  valeur   MEDIUMTEXT NULL,
+  maj_par  VARCHAR(190) NOT NULL DEFAULT '',
+  maj_le   VARCHAR(40)  NOT NULL DEFAULT '',
+  PRIMARY KEY (cle)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS demandes_acces (
@@ -220,13 +243,13 @@ CREATE TABLE IF NOT EXISTS affectations (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS vis_a_vis (
-  uid              VARCHAR(64)  NOT NULL,
-  vis_travail      VARCHAR(64)  NOT NULL DEFAULT '',
-  vis_chambre      VARCHAR(64)  NOT NULL DEFAULT '',
+  uid              VARCHAR(64)  COLLATE utf8mb4_bin NOT NULL,
+  vis_travail      VARCHAR(64)  COLLATE utf8mb4_bin NOT NULL DEFAULT '',
+  vis_chambre      VARCHAR(64)  COLLATE utf8mb4_bin NOT NULL DEFAULT '',
   maj_par          VARCHAR(190) NOT NULL DEFAULT '',
   maj_le           VARCHAR(40)  NOT NULL DEFAULT '',
-  prop_vis_travail VARCHAR(64)  NOT NULL DEFAULT '',
-  prop_vis_chambre VARCHAR(64)  NOT NULL DEFAULT '',
+  prop_vis_travail VARCHAR(64)  COLLATE utf8mb4_bin NOT NULL DEFAULT '',
+  prop_vis_chambre VARCHAR(64)  COLLATE utf8mb4_bin NOT NULL DEFAULT '',
   PRIMARY KEY (uid)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

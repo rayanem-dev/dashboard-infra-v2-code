@@ -11,11 +11,19 @@ Version PHP/MySQL du portail de la Division Infrastructure. Elle vit **à côté
 ```
 ohub/
   README.md              ce fichier
-  api/                   API PHP (point d'entrée public)
+  public/                SEUL dossier visible du web (racine du sous-domaine) : public/api/index.php
+  src/                   le code PHP (connexion, droits, menu…), non accessible depuis le web
   sql/                   schéma MySQL
   outils/                import depuis les Sheets (lancé à la main, en SSH)
+  tests/                 tests automatiques : sh tests/tout.sh
   config.exemple.php     modèle de configuration (sans secret)
 ```
+
+**Mise en place sur cPanel** : créer le sous-domaine `ohub.jawladev.com` en pointant sa « racine du document » sur `…/ohub/public` (pas sur `ohub/`). Créer la base MySQL, y exécuter `sql/schema.sql` (phpMyAdmin → Importer), copier `config.exemple.php` en `config.local.php` (dans `ohub/`) et le remplir. Le **poivre** doit être le même que la propriété `PEPPER` du script de la passerelle. Vérification : `https://ohub.jawladev.com/api/` doit répondre `{"ok":true,"service":"O-Hub"}`.
+
+## Ce qui fonctionne déjà (socle)
+
+Connexion (recherche du nom, mot de passe, première connexion avec `0000` selon les mêmes règles, code par e-mail, code de secours du secrétariat), « rester connecté » (30 jours), déconnexion, changement de mot de passe, limites d'essais, fiche (`me`), droits et menu (`menu`). Toutes les autres actions répondent « pas encore disponible » (code `NON_PORTEE`) sans rien casser. **Aucun e-mail ne part tant que le réglage `email.suspendu` vaut `oui`** (valeur par défaut, comme la passerelle).
 
 ## Secrets : jamais dans Git
 

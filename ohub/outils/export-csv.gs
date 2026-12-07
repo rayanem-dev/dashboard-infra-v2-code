@@ -13,7 +13,7 @@
 var OHUB_EXPORT = [
   // Base ACTIVE de la passerelle : depuis « base unique », ses onglets vivent dans le classeur Organigramme (BDDORGA).
   // L'ancien classeur « Gateway_DB » n'est plus à jour : ne pas l'utiliser.
-  { classeur: 'Organigrame Div Infra', onglets: ['Utilisateurs', 'Modules', 'Applications', 'Roles', 'DroitsRole', 'Exceptions', 'Rotations', 'Chantiers', 'Rapports', 'Modifications', 'Affectations', 'VisAVis', 'TaillesEPI', 'Profils', 'DemandesAcces', 'Journal'] },
+  { classeur: 'Organigrame Div Infra', onglets: ['Utilisateurs', 'Modules', 'Applications', 'Rubriques', 'Parametres', 'Roles', 'DroitsRole', 'Exceptions', 'Rotations', 'Chantiers', 'Rapports', 'Modifications', 'Affectations', 'VisAVis', 'TaillesEPI', 'Profils', 'DemandesAcces', 'Journal'] },
   // Empreintes des mots de passe (sel + hachage) : jamais de mot de passe en clair.
   { classeur: 'Gateway_Secrets', onglets: ['Identifiants'] }
 ];
