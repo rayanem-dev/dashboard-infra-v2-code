@@ -1,0 +1,58 @@
+# Déploiement d'O-Hub (PHP/MySQL) vers le serveur cPanel, par SSH (rsync).
+# Ne se déclenche QUE pour la branche ohub-php et le dossier ohub/ : les workflows du site actuel ne sont pas concernés.
+# Tant que les secrets ne sont pas créés, la tâche de déploiement s'arrête proprement sans rien envoyer.
+name: O-Hub — tests et déploiement
+
+on:
+  push:
+    branches: [ohub-php]
+    paths: ['ohub/**', '.github/workflows/ohub-deploy.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: ohub-deploy
+  cancel-in-progress: false
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: intl, mbstring, pdo_sqlite, curl
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: sh ohub/tests/tout.sh
+
+  deploiement:
+    needs: tests
+    runs-on: ubuntu-latest
+    env:
+      SSH_HOST: ${{ secrets.OHUB_SSH_HOST }}
+      SSH_PORT: ${{ secrets.OHUB_SSH_PORT }}
+      SSH_USER: ${{ secrets.OHUB_SSH_USER }}
+      SSH_KEY: ${{ secrets.OHUB_SSH_KEY }}
+      DEPLOY_PATH: ${{ secrets.OHUB_DEPLOY_PATH }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Secrets présents ?
+        id: secrets
+        run: |
+          if [ -z "$SSH_HOST" ] || [ -z "$SSH_USER" ] || [ -z "$SSH_KEY" ] || [ -z "$DEPLOY_PATH" ]; then
+            echo "Secrets OHUB_* non créés : déploiement ignoré."; echo "ok=non" >> "$GITHUB_OUTPUT"
+          else echo "ok=oui" >> "$GITHUB_OUTPUT"; fi
+      - name: Envoi par rsync
+        if: steps.secrets.outputs.ok == 'oui'
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/ohub_key && chmod 600 ~/.ssh/ohub_key
+          ssh-keyscan -p "${SSH_PORT:-22}" "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          # Jamais envoyés ni supprimés : la configuration du serveur, les CSV d'import, les secrets.
+          rsync -az --delete \
+            --exclude='config.local.php' --exclude='*.csv' --exclude='import-csv/' --exclude='*.key' --exclude='tests/' \
+            -e "ssh -i ~/.ssh/ohub_key -p ${SSH_PORT:-22}" \
+            ohub/ "$SSH_USER@$SSH_HOST:$DEPLOY_PATH/"
+          rm -f ~/.ssh/ohub_key
