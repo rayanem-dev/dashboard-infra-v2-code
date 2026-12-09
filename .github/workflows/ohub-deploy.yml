@@ -6,7 +6,7 @@ name: O-Hub — tests et déploiement
 on:
   push:
     branches: [ohub-php]
-    paths: ['ohub/**', '.github/workflows/ohub-deploy.yml']
+    paths: ['ohub/**', '.github/workflows/ohub-deploy.yml', '*.html', 'js/**', 'css/**', 'img/**', 'badges/**', '*.json', 'sw*.js']
   workflow_dispatch:
 
 concurrency:
@@ -44,6 +44,13 @@ jobs:
           if [ -z "$SSH_HOST" ] || [ -z "$SSH_USER" ] || [ -z "$SSH_KEY" ] || [ -z "$DEPLOY_PATH" ]; then
             echo "Secrets OHUB_* non créés : déploiement ignoré."; echo "ok=non" >> "$GITHUB_OUTPUT"
           else echo "ok=oui" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/setup-node@v4
+        if: steps.secrets.outputs.ok == 'oui'
+        with:
+          node-version: '22'
+      - name: Assembler le front (site actuel branché sur l'API d'O-Hub)
+        if: steps.secrets.outputs.ok == 'oui'
+        run: sh ohub/outils/assembler-front.sh
       - name: Envoi par rsync
         if: steps.secrets.outputs.ok == 'oui'
         run: |

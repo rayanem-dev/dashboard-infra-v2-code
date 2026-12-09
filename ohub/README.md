@@ -21,6 +21,10 @@ ohub/
 
 **Mise en place sur cPanel** : créer le sous-domaine `ohub.jawladev.com` en pointant sa « racine du document » sur `…/ohub/public` (pas sur `ohub/`). Créer la base MySQL, y exécuter `sql/schema.sql` (phpMyAdmin → Importer), copier `config.exemple.php` en `config.local.php` (dans `ohub/`) et le remplir. Le **poivre** doit être le même que la propriété `PEPPER` du script de la passerelle. Vérification : `https://ohub.jawladev.com/api/` doit répondre `{"ok":true,"service":"O-Hub"}`.
 
+## Le site (pages)
+
+O-Hub n'a pas de pages à lui : il sert **les mêmes pages que le site actuel**, parlant à son API (`/api/`, même contrat que la passerelle). `sh ohub/outils/assembler-front.sh` copie les pages, scripts et styles dans `ohub/public/` (non versionné) et remplace seulement l'adresse de la passerelle dans la COPIE de `js/config.js`. Le déploiement automatique le fait avant l'envoi. Une page dont les fonctions ne sont pas encore portées s'ouvre mais affiche « pas encore disponible » à l'action concernée. Essai complet dans un vrai navigateur : `php ohub/tests/e2e_front_test.php`.
+
 ## Ce qui fonctionne déjà (socle)
 
 Connexion (recherche du nom, mot de passe, première connexion avec `0000` selon les mêmes règles, code par e-mail, code de secours du secrétariat), « rester connecté » (30 jours), déconnexion, changement de mot de passe, limites d'essais, fiche (`me`), droits et menu (`menu`), profil personnel (corrections, photo, applications accordées, demandes) et changement d'adresse de contact par code. Les demandes d'accès au secrétariat (`acces_demander`, `profil_correction`) ne sont pas encore portées. Toutes les autres actions répondent « pas encore disponible » (code `NON_PORTEE`) sans rien casser. **Aucun e-mail ne part tant que le réglage `email.suspendu` vaut `oui`** (valeur par défaut, comme la passerelle).

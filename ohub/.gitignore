@@ -6,3 +6,14 @@ vendor/
 # Exports des Sheets (données personnelles et empreintes de mots de passe) : jamais dans Git
 *.csv
 import-csv/
+
+# Front assemblé à partir du site actuel (sh outils/assembler-front.sh) : jamais versionné ici
+public/*.html
+public/*.json
+public/*.png
+public/sw*.js
+public/robots.txt
+public/css/
+public/js/
+public/img/
+public/badges/
