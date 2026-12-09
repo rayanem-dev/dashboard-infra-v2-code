@@ -359,6 +359,48 @@ final class Auth
         return [];
     }
 
+    /** Changer son adresse de contact : un code part à la NOUVELLE adresse (30 min), l'adresse ne change qu'une fois le code saisi. */
+    public static function demanderEmailContact(array $u, mixed $adresse): array
+    {
+        $a = Annuaire::analyserEmail($adresse);
+        $email = self::emailDe($u);
+        if (!$a['valide']) {
+            throw new Erreur('Adresse e-mail invalide' . ($a['problemes'] ? ' : ' . $a['problemes'][0] : ''), 'ADRESSE');
+        }
+        if (Store::compterTentatives('ec:' . $email, 'code', 3600) >= self::MAX_CODES_PAR_HEURE) {
+            self::noter('code_limite', $email, "changement d'adresse : 3 demandes cette heure");
+            throw new Erreur('Trop de demandes. Réessayez dans une heure.', 'LIMITE');
+        }
+        Store::noterTentative('ec:' . $email, 'code');
+        $code = (string) random_int(100000, 999999);
+        $sel = self::sel();
+        Store::poserCodeContact($email, $a['propre'], $sel, self::hash($code, $sel), self::CODE_EMAIL_MINUTES * 60);
+        try {
+            Mail::envoyerCode($a['propre'], (string) ($u['nom'] ?? ''), $code, self::CODE_EMAIL_MINUTES, 'adresse');
+        } catch (\Throwable $e) {
+            self::noter('code_echec', $email, "changement d'adresse : envoi impossible : " . $e->getMessage());
+            throw new Erreur("Le code n'a pas pu être envoyé à cette adresse. Vérifiez-la ou contactez le secrétariat.", 'MAIL');
+        }
+        self::noter('email_contact_code', $email, 'code envoyé à ' . Mail::masquer($a['propre']));
+        return ['masque' => Mail::masquer($a['propre'])];
+    }
+
+    public static function confirmerEmailContact(array $u, mixed $code): array
+    {
+        $email = self::emailDe($u);
+        $echec = self::limiter($email);
+        $o = Store::codeContact($email);
+        if (!$o || !hash_equals($o['empreinte'], self::hash(trim((string) ($code ?? '')), $o['sel']))) {
+            $echec();
+            self::noter('activation_echec', $email, "changement d'adresse : code " . ($o ? 'incorrect' : 'absent ou expiré'));
+            throw new Erreur('Code invalide ou expiré');
+        }
+        Store::majEmailContact($email, $o['adresse']);
+        Store::effacerCodeContact($email);
+        self::noter('email_contact', $email, 'adresse de contact changée : ' . Mail::masquer($o['adresse']));
+        return ['email_contact' => $o['adresse']];
+    }
+
     public static function logout(mixed $token, mixed $rt): void
     {
         foreach ([$token, $rt] as $t) {

@@ -23,7 +23,7 @@ ohub/
 
 ## Ce qui fonctionne déjà (socle)
 
-Connexion (recherche du nom, mot de passe, première connexion avec `0000` selon les mêmes règles, code par e-mail, code de secours du secrétariat), « rester connecté » (30 jours), déconnexion, changement de mot de passe, limites d'essais, fiche (`me`), droits et menu (`menu`). Toutes les autres actions répondent « pas encore disponible » (code `NON_PORTEE`) sans rien casser. **Aucun e-mail ne part tant que le réglage `email.suspendu` vaut `oui`** (valeur par défaut, comme la passerelle).
+Connexion (recherche du nom, mot de passe, première connexion avec `0000` selon les mêmes règles, code par e-mail, code de secours du secrétariat), « rester connecté » (30 jours), déconnexion, changement de mot de passe, limites d'essais, fiche (`me`), droits et menu (`menu`), profil personnel (corrections, photo, applications accordées, demandes) et changement d'adresse de contact par code. Les demandes d'accès au secrétariat (`acces_demander`, `profil_correction`) ne sont pas encore portées. Toutes les autres actions répondent « pas encore disponible » (code `NON_PORTEE`) sans rien casser. **Aucun e-mail ne part tant que le réglage `email.suspendu` vaut `oui`** (valeur par défaut, comme la passerelle).
 
 ## Secrets : jamais dans Git
 

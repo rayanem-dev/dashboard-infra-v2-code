@@ -21,7 +21,7 @@ $schemaChemin = __DIR__ . '/../sql/schema.sql';
 $schema = lireSchema($schemaChemin);
 
 echo "Schéma\n";
-verifier('21 tables lues', count($schema) === 21, (string) count($schema));
+verifier('22 tables lues', count($schema) === 22, (string) count($schema));
 verifier('utilisateurs : clé = email, uid unique', $schema['utilisateurs']['cle'] === ['email'] && $schema['utilisateurs']['uniques'] === [['uid']]);
 verifier('droits_role : clé composée', $schema['droits_role']['cle'] === ['role', 'module']);
 verifier('applications : id auto-incrémenté', $schema['applications']['auto'] === 'id');

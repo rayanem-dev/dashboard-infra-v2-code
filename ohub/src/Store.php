@@ -12,7 +12,7 @@ final class Store
     /** Tables lisibles en bloc (liste blanche : le nom de table n'est jamais pris dans la requête d'un visiteur). */
     private const TABLES = [
         'utilisateurs' => 'id_none', 'modules' => 'pos, id', 'applications' => 'id', 'rubriques' => 'pos, id', 'roles' => 'id',
-        'droits_role' => 'role, module', 'exceptions' => 'email, module', 'profils' => 'email',
+        'droits_role' => 'role, module', 'exceptions' => 'email, module', 'profils' => 'email', 'demandes_acces' => 'numero',
     ];
 
     /** @return array<int, array<string, string>> lignes (NULL → chaîne vide, comme les cellules vides d'un Sheet) */
@@ -64,6 +64,57 @@ final class Store
         $st->execute([strtolower($email)]);
         $r = $st->fetch();
         return $r ? self::nettoyerLigne($r) : null;
+    }
+
+    /** Colonnes modifiables par l'agent lui-même (liste blanche : jamais un nom de colonne venu de la requête). */
+    private const COLONNES_PROFIL = ['nom_affiche', 'civilite', 'telephone', 'date_integration', 'wifi_user', 'photo_mini', 'photo', 'maj_le'];
+
+    /** Met à jour (ou crée) la ligne de profil d'un agent avec les seules colonnes autorisées fournies. */
+    public static function majProfil(string $email, array $champs): void
+    {
+        $email = strtolower($email);
+        $champs = array_intersect_key($champs, array_flip(self::COLONNES_PROFIL));
+        if (!$champs) {
+            return;
+        }
+        $pdo = Db::pdo();
+        $existe = $pdo->prepare('SELECT 1 FROM profils WHERE email = ?');
+        $existe->execute([$email]);
+        if ($existe->fetchColumn()) {
+            $pdo->prepare('UPDATE profils SET ' . implode(', ', array_map(static fn($c) => "`$c` = ?", array_keys($champs))) . ' WHERE email = ?')
+                ->execute([...array_values($champs), $email]);
+        } else {
+            $champs['email'] = $email;
+            $pdo->prepare('INSERT INTO profils (' . implode(', ', array_map(static fn($c) => "`$c`", array_keys($champs))) . ') VALUES (' . implode(', ', array_fill(0, count($champs), '?')) . ')')
+                ->execute(array_values($champs));
+        }
+    }
+
+    public static function majEmailContact(string $email, string $adresse): void
+    {
+        Db::pdo()->prepare('UPDATE utilisateurs SET email_contact = ? WHERE email = ?')->execute([$adresse, strtolower($email)]);
+    }
+
+    public static function poserCodeContact(string $email, string $adresse, string $sel, string $empreinte, int $dureeSecondes): void
+    {
+        $pdo = Db::pdo();
+        $pdo->prepare('DELETE FROM codes_contact WHERE email = ?')->execute([$email]);
+        $pdo->prepare('INSERT INTO codes_contact (email, adresse, sel, empreinte, expire_le) VALUES (?,?,?,?,?)')
+            ->execute([$email, $adresse, $sel, $empreinte, Horloge::texte(Horloge::maintenant() + $dureeSecondes)]);
+    }
+
+    /** @return array<string, string>|null code en attente et encore valable */
+    public static function codeContact(string $email): ?array
+    {
+        $st = Db::pdo()->prepare('SELECT * FROM codes_contact WHERE email = ? AND expire_le > ?');
+        $st->execute([$email, Horloge::texte()]);
+        $r = $st->fetch();
+        return $r ? self::nettoyerLigne($r) : null;
+    }
+
+    public static function effacerCodeContact(string $email): void
+    {
+        Db::pdo()->prepare('DELETE FROM codes_contact WHERE email = ?')->execute([$email]);
     }
 
     private static function nettoyerLigne(array $r): array

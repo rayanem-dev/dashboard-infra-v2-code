@@ -307,3 +307,13 @@ CREATE TABLE IF NOT EXISTS journal (
   KEY idx_journal_email (email),
   KEY idx_journal_action (action)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Changement d'adresse de contact : code à usage unique en attente (30 min), seule son empreinte est gardée.
+CREATE TABLE IF NOT EXISTS codes_contact (
+  email      VARCHAR(190) NOT NULL,
+  adresse    VARCHAR(190) NOT NULL,
+  sel        VARCHAR(64)  NOT NULL,
+  empreinte  VARCHAR(120) NOT NULL,
+  expire_le  DATETIME     NOT NULL,
+  PRIMARY KEY (email)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -33,7 +33,7 @@ final class Api
     private static function route(array $req): array
     {
         // Seules des chaînes sont acceptées pour l'action, le jeton et l'identifiant : un tableau envoyé à la place est ignoré.
-        foreach (['action', 'token', 'ident', 'mdp', 'code', 'ancien', 'nouveau', 'rt', 'q', 'email'] as $k) {
+        foreach (['action', 'token', 'ident', 'mdp', 'code', 'ancien', 'nouveau', 'rt', 'q', 'email', 'adresse', 'mini', 'grand', 'nom_affiche', 'civilite', 'telephone', 'date_integration', 'wifi_user'] as $k) {
             if (isset($req[$k]) && !is_scalar($req[$k])) {
                 $req[$k] = '';
             }
@@ -75,6 +75,19 @@ final class Api
             }
             case 'menu':
                 return self::menu(Auth::userFromToken($token));
+            case 'profil_moi':
+                return Profil::moi(Auth::userFromToken($token));
+            case 'profil_maj':
+                return Profil::maj(Auth::userFromToken($token), $req);
+            case 'profil_photo':
+                return Profil::photo(Auth::userFromToken($token), $req);
+            case 'photos_mini':
+                Auth::userFromToken($token);
+                return Profil::photosMini();
+            case 'email_contact_demander':
+                return Auth::demanderEmailContact(Auth::userFromToken($token), $req['adresse'] ?? '');
+            case 'email_contact_confirmer':
+                return Auth::confirmerEmailContact(Auth::userFromToken($token), $req['code'] ?? '');
             case 'emettreCode': {
                 $admin = Auth::userFromToken($token);
                 if ((self::acces($admin)['securite'] ?? 0) < 3) {
