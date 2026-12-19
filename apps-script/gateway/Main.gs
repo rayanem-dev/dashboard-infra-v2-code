@@ -13,13 +13,18 @@
  * `ident` = identifiant opaque (uid) choisi dans le sélecteur ; l'e-mail est aussi accepté.
  * Les données métier ne sortent QUE par cette passerelle, jamais par un lien public.
  */
+// Applications fusionnées dont le point d'entrée ({ fn, args }) peut renvoyer N'IMPORTE QUEL type JS (tableau compris,
+// ex. getServices() d'une liste de chaînes) : leur résultat est transporté tel quel sous out.r, jamais fusionné
+// champ par champ dans out (un for...in sur un tableau casserait le tableau : {ok:true,"0":"A","1":"B"} au lieu de ["A","B"]).
+var ACTIONS_RESULTAT_BRUT_ = { pec: 1, rt: 1, bs: 1, fe: 1, dt: 1, cp: 1 };
 function doPost(e) {
   var out;
   try {
     var req = JSON.parse(e.postData.contents || '{}');
     out = { ok: true };
     var r = route_(req);
-    for (var k in r) out[k] = r[k];
+    if (ACTIONS_RESULTAT_BRUT_[String(req.action)]) out.r = r;
+    else for (var k in r) out[k] = r[k];
   } catch (err) {
     out = { ok: false, erreur: err.message, code: err.code || 'ERR' };
   }

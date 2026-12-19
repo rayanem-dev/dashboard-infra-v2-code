@@ -1,5 +1,16 @@
 [
   {
+    "id": "2026-12-19-454",
+    "date": "2026-12-19",
+    "title": "Version 6.124.0 — correctif critique n°2 : un tableau renvoyé par les 6 applications fusionnées cassait le menu (ex. « Service » vide dans Dotation)",
+    "changes": [
+      "Bug confirmé dans la console du navigateur (merci pour la capture) : « Uncaught TypeError: services.forEach is not a function ». Cause trouvée dans Main.gs (doPost) : le résultat des 6 applications fusionnées (Prise en charge, Requête de transport, Bon de sortie, Fiche d'évaluation, Dotation, Commande de pièces) était fusionné champ par champ dans la réponse (for...in) — ce qui marche pour un objet, mais transforme un TABLEAU (ex. getServices() → ['Service A','Service B']) en objet {\"0\":\"Service A\",\"1\":\"Service B\"}, qui n'a plus de .forEach().",
+      "Corrigé : le résultat de ces 6 applications est maintenant transporté tel quel (tableau ou objet, intact) sous la clé « r » de la réponse, jamais fusionné. Les 6 pages correspondantes (dotation.html, bon-sortie.html, fiche-evaluation.html, requete-vehicules.html, prise-en-charge.html, commande-pieces.html) ont été mises à jour pour lire ce « r ».",
+      "Ce bug touchait potentiellement toute fonction de ces 6 applications renvoyant directement une liste (services, personnel, ateliers, articles, signataires, critères...), pas seulement Dotation — corrigé partout d'un coup, à la source (Main.gs).",
+      "Nouveau test (doPost-resultat-brut.test.js) qui aurait détecté ce bug avant la mise en production : vérifie qu'un tableau (y compris vide) traverse doPost intact. Les 605 tests de la passerelle passent."
+    ]
+  },
+  {
     "id": "2026-12-19-453",
     "date": "2026-12-19",
     "title": "Version 6.123.0 — correctif critique : les 5 applications fusionnées n'étaient pas réellement déployées (moteur manquant)",

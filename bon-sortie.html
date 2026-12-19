@@ -23,7 +23,7 @@ window.google = { script: { run: (function () {
       if (nom === 'withFailureHandler') return function (f) { return chaine(ok, f); };
       return function () {
         var args = Array.prototype.slice.call(arguments);
-        Api.call('bs', { fn: String(nom), args: args }).then(function (r) { if (ok) ok(r); }, function (e) { if (ko) ko(e); else if (window.console) console.error(e); });
+        Api.call('bs', { fn: String(nom), args: args }).then(function (j) { if (ok) ok(j.r); }, function (e) { if (ko) ko(e); else if (window.console) console.error(e); });
       };
     } });
   }
