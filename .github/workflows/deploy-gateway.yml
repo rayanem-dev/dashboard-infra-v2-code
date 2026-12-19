@@ -5,7 +5,7 @@ name: Déployer la passerelle
 on:
   push:
     branches: [claude/exciting-ritchie-u1o1dl, main]
-    paths: ['apps-script/gateway/**', 'js/simulation.js', 'data/annuaire-data.js', 'data/pointage-effectif.js', 'badges/badges.js', 'apps-script/prise-en-charge/Enquetes.gs', 'apps-script/prise-en-charge/Code.js', 'apps-script/prise-en-charge/LecturePEC.gs', 'outils/generer-pec-gateway.js', 'data/videos/**', 'outils/generer-videos-gateway.js', '.github/workflows/deploy-gateway.yml']
+    paths: ['apps-script/gateway/**', 'js/simulation.js', 'data/annuaire-data.js', 'data/pointage-effectif.js', 'badges/badges.js', 'apps-script/prise-en-charge/Enquetes.gs', 'apps-script/prise-en-charge/Code.js', 'apps-script/prise-en-charge/LecturePEC.gs', 'outils/generer-pec-gateway.js', 'apps-script/dotation/Code.js', 'outils/generer-moteur-dotation.js', 'apps-script/bon-sortie/Code.js', 'outils/generer-moteur-bon-sortie.js', 'apps-script/fiche-evaluation/Code.js', 'outils/generer-moteur-fiche-evaluation.js', 'apps-script/requete-transport/Code.js', 'outils/generer-moteur-requete-transport.js', 'apps-script/commande-pieces/Code.js', 'outils/generer-moteur-commande-pieces.js', 'data/videos/**', 'outils/generer-videos-gateway.js', '.github/workflows/deploy-gateway.yml']
   workflow_dispatch:
 
 concurrency:
@@ -41,6 +41,21 @@ jobs:
 
       - name: "Générer le moteur de la prise en charge (source : apps-script/prise-en-charge/Code.js)"
         run: node outils/generer-pec-gateway.js apps-script/prise-en-charge/Code.js apps-script/gateway/PecMoteur.gs
+
+      - name: "Générer le moteur de la Dotation (source : apps-script/dotation/Code.js)"
+        run: node outils/generer-moteur-dotation.js apps-script/dotation/Code.js apps-script/gateway/DotationMoteur.gs
+
+      - name: "Générer le moteur du Bon de sortie (source : apps-script/bon-sortie/Code.js)"
+        run: node outils/generer-moteur-bon-sortie.js apps-script/bon-sortie/Code.js apps-script/gateway/BonSortieMoteur.gs
+
+      - name: "Générer le moteur de la Fiche d'évaluation (source : apps-script/fiche-evaluation/Code.js)"
+        run: node outils/generer-moteur-fiche-evaluation.js apps-script/fiche-evaluation/Code.js apps-script/gateway/FicheEvaluationMoteur.gs
+
+      - name: "Générer le moteur de la Requête de transport (source : apps-script/requete-transport/Code.js)"
+        run: node outils/generer-moteur-requete-transport.js apps-script/requete-transport/Code.js apps-script/gateway/RequeteTransportMoteur.gs
+
+      - name: "Générer le moteur de la Commande de pièces (source : apps-script/commande-pieces/Code.js)"
+        run: node outils/generer-moteur-commande-pieces.js apps-script/commande-pieces/Code.js apps-script/gateway/CommandePiecesMoteur.gs
 
       - name: "Autorisations Google de la prise en charge (Docs, Drive) : seulement quand la variable GATEWAY_SCOPES_PEC vaut 1"
         if: ${{ vars.GATEWAY_SCOPES_PEC == '1' }}

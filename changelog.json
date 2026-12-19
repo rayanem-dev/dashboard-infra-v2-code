@@ -1,5 +1,17 @@
 [
   {
+    "id": "2026-12-19-453",
+    "date": "2026-12-19",
+    "title": "Version 6.123.0 — correctif critique : les 5 applications fusionnées n'étaient pas réellement déployées (moteur manquant)",
+    "changes": [
+      "Bug trouvé suite à un signalement (« Dotation Vivres/Eau n'affiche aucun service ni personnel ») : le workflow de déploiement de la passerelle (deploy-gateway.yml) ne générait que le moteur de « Prise en charge » avant chaque envoi à Apps Script — les moteurs de Dotation, Bon de sortie, Fiche d'évaluation, Requête de transport et Commande de pièces n'étaient JAMAIS générés ni poussés en ligne depuis leur fusion.",
+      "Conséquence réelle pour l'utilisateur : sur la passerelle en production, chaque appel de ces 5 applications échouait silencieusement (« Moteur indisponible »), sans aucun message d'erreur visible — les listes (services, personnel, ateliers...) restaient vides et les boutons « Générer » ne faisaient rien.",
+      "Corrigé : deploy-gateway.yml génère maintenant les 5 moteurs manquants (DotationMoteur.gs, BonSortieMoteur.gs, FicheEvaluationMoteur.gs, RequeteTransportMoteur.gs, CommandePiecesMoteur.gs) avant chaque clasp push, exactement comme c'était déjà fait pour la Prise en charge.",
+      "Les fichiers Code.js des 5 applications et leurs générateurs (outils/generer-moteur-*.js) déclenchent maintenant aussi un redéploiement automatique de la passerelle en cas de modification future, comme c'était déjà le cas pour la Prise en charge.",
+      "Les 600 tests de la passerelle continuent de passer (ils testent la génération en local, ce qui masquait l'absence de ce même déploiement en production — à surveiller à l'avenir)."
+    ]
+  },
+  {
     "id": "2026-11-19-452",
     "date": "2026-11-19",
     "title": "Version 6.122.0 — « Commande de pièces » fusionnée dans le portail (5e et dernière des applications séparées : « fusionne tout » terminé)",
