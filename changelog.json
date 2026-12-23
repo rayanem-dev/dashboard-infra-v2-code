@@ -1,5 +1,16 @@
 [
   {
+    "id": "2026-12-23-456",
+    "date": "2026-12-23",
+    "title": "Version 6.125.1 — correctif : « pecRemplacementContrat_ is not defined » (la 6.125.0 cassait la génération de l'autorisation d'accès et du macaron)",
+    "changes": [
+      "Erreur confirmée par capture d'écran juste après le déploiement de la 6.125.0 : « pecRemplacementContrat_ is not defined » à la génération, pour tout le monde (organisme ou pas).",
+      "Cause : dans le moteur généré pour la passerelle, l'appel « ...pecRemplacementContrat_(...) » (opérateur de décomposition) n'était pas reconnu comme un appel à cette fonction par le générateur (outils/generer-pec-gateway.js) — le « . » de « ... » ressemblait à un accès de propriété — donc la fonction n'était pas reprise dans le moteur, provoquant l'erreur à l'exécution.",
+      "Corrigé par un simple espace après les points de décomposition ; nouveau test qui aurait détecté ce bug avant le déploiement (vérifie que toute fonction appelée par un point d'entrée est bien reprise, avec cet appel précis en exemple).",
+      "61 tests sur la prise en charge, 605 sur la passerelle, tous passent."
+    ]
+  },
+  {
     "id": "2026-12-23-455",
     "date": "2026-12-23",
     "title": "Version 6.125.0 — Prise en charge : le macaron suit vraiment la fin de contrat (avec question avant impression) ; un organisme ne s'affiche plus « ORGANISME » / un X",

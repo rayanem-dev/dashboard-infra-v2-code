@@ -1289,7 +1289,7 @@ function genererAutorisations(ss, silencieux, options) {
     }
 
     ajouterContenuAvecRemplacement(templateAutoBody, bodyAutorisations, {
-      ...pecRemplacementContrat_(estVisiteSurSite, entreprise),
+      ... pecRemplacementContrat_(estVisiteSurSite, entreprise),
       "{{Numero}}": numeroAutorisation,
       "{{Date}}": jour,
       "{{Periode}}": "Du " + jour + " Au " + fin,
@@ -1314,7 +1314,7 @@ function genererAutorisations(ss, silencieux, options) {
     });
 
     ajouterContenuAvecRemplacement(templateMacaronBody, bodyMacarons, {
-      ...pecRemplacementContrat_(estVisiteSurSite, entreprise),
+      ... pecRemplacementContrat_(estVisiteSurSite, entreprise),
       "{{Numero}}": numeroMacaron,
       "{{Date}}": jour,
       "{{Periode}}": "Du " + jour + " Au " + finMacaron,
