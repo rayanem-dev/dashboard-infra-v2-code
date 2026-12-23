@@ -515,6 +515,7 @@ function soumettreFormulairePEC(formData) {
       if (resultatPEC && resultatPEC.url) liens.push({ nom: "Prise en charge" + etiquette + " (PDF)", url: resultatPEC.url });
     });
 
+    const macarons = [];   // { id, source } de chaque macaron généré : pour l'impression automatique côté formulaire, si acceptée à la question posée avant génération
     lotsAuto.forEach((g, k) => {
       ecrireTableau(g.personnes);
       const resultatAuto = genererAutorisations(ss, true, { travailNuit: !!formData.travailNuit, avertirSites: !!formData.avertirSites });
@@ -523,6 +524,7 @@ function soumettreFormulairePEC(formData) {
         (resultatAuto.avertissements || []).forEach(x => { if (avertAuto.indexOf(x) < 0) avertAuto.push(x); });
         if (resultatAuto.autoUrl) liens.push({ nom: "Autorisation(s) d'accès" + etiquette + " (PDF)", url: resultatAuto.autoUrl });
         if (resultatAuto.macaronUrl) liens.push({ nom: "Macaron(s)" + etiquette + " (PDF)", url: resultatAuto.macaronUrl });
+        if (resultatAuto.macaronId) macarons.push({ id: resultatAuto.macaronId, source: resultatAuto.macaronSource });
       }
     });
 
@@ -539,7 +541,7 @@ function soumettreFormulairePEC(formData) {
     journaliserPEC_(ss, formData, enq);
 
     retenirHabitudes_(formData.prestataire, formData);   // documents et type (hébergement / restauration) habituels de cette entreprise
-    return { success: true, message: message, liens: liens };
+    return { success: true, message: message, liens: liens, macarons: macarons };
 
   } catch (err) {
     return { success: false, message: err.message };
@@ -771,6 +773,12 @@ const PEC_LOGO_B64_ = "iVBORw0KGgoAAAANSUhEUgAAAKoAAAD+CAMAAACdt25RAAAAAXNSR0IAr
  * tableau (une ligne par personne : nom, dates, nombre, S/traitant, SH, fonction, base réservée à la Division MG, centre de coût), trois signatures.
  * d = { jour, dateArrivee, dateDepart, cases: { complete, restauration }, personnes: [{ nom, fonction }], entreprise, numContrat, sh, centre, mention }.
  */
+/** Pur : colonnes « Entreprise S/traitant » et « Entreprise SH » du modèle PEC. d.sh ne doit être vrai que pour le cas « SONATRACH
+ *  elle-même, sans sous-traitant » d'un vrai contrat (alors la colonne S/traitant reste vide et SH affiche « X ») — jamais pour un
+ *  organisme (d.sh doit y être forcé à false par l'appelant : son nom doit toujours s'afficher, jamais remplacé par un simple « X »). */
+function pecColonneEntreprise_(d) {
+  return { texte: d.sh ? "" : d.entreprise + (d.numContrat ? " (" + d.numContrat + ")" : ""), sh: d.sh ? "X" : "" };
+}
 function pecConstruireDoc_(doc, d) {
   const body = doc.getBody();
   body.clear();
@@ -808,8 +816,8 @@ function pecConstruireDoc_(doc, d) {
   const entetes = ["Nom Prénom", "Date d’arrivée", "Date de Départ", "Nbr de personnes", "Entreprise S/traitant", "Entreprise SH", "Fonction", "Base d’hébergement (Case Réservée à la Division MG)", "Centre de coût"];
   // Une seule ligne de données : les valeurs communes (dates, nombre, entreprise, centre de coût) ne sont écrites qu'une fois ; noms et fonctions sont listés, un par paragraphe
   const noms = d.personnes.map(p => p.nom).join("\n"), fonctions = d.personnes.map(p => p.fonction || " ").join("\n");
-  const entrepriseTexte = d.sh ? "" : d.entreprise + (d.numContrat ? " (" + d.numContrat + ")" : "");
-  const tab = body.appendTable([entetes, [noms, d.dateArrivee, d.dateDepart, String(d.personnes.length), entrepriseTexte, d.sh ? "X" : "", fonctions, "", d.centre + (d.mention ? "\n" + d.mention : "")]]);
+  const entrepriseTexte = pecColonneEntreprise_(d).texte;
+  const tab = body.appendTable([entetes, [noms, d.dateArrivee, d.dateDepart, String(d.personnes.length), entrepriseTexte, pecColonneEntreprise_(d).sh, fonctions, "", d.centre + (d.mention ? "\n" + d.mention : "")]]);
   [140, 62, 62, 58, 88, 40, 98, 110, 104].forEach((w, c) => tab.setColumnWidth(c, w));
   tab.getRow(0).setMinimumHeight(44);
   tab.getRow(1).setMinimumHeight(Math.max(60, 20 * d.personnes.length + 14));
@@ -917,7 +925,9 @@ function genererPEC(ss, silencieux, options) {
   pecConstruireDoc_(doc, {
     jour: jour, dateArrivee: dateArrivee, dateDepart: dateDepart, cases: pecChoixCases_(hebergement, restauration),
     personnes: personnes.map((p, i) => ({ nom: (p[0] + (p[1] ? " " + p[1] : "")).trim(), fonction: String(fonctions[i] || "").trim() })),
-    entreprise: entreprise, numContrat: numContrat, sh: pecEstSh_(entreprise), centre: String(codeEmputation || ""),
+    // Organisme (pas un contrat CPM numéroté) : toujours son nom tel quel, jamais le mot « ORGANISME » ni la case SH
+    // (qui ne marque que le vrai cas « SONATRACH elle-même, sans sous-traitant » d'un contrat).
+    entreprise: entreprise, numContrat: estVisiteSurSitePEC ? "" : numContrat, sh: estVisiteSurSitePEC ? false : pecEstSh_(entreprise), centre: String(codeEmputation || ""),
     mention: [estRemplacement ? "Remplacement" : "", options && options.renouvellement ? "Renouvellement" : ""].filter(Boolean).join(" / ")
   });
 
@@ -1143,22 +1153,49 @@ function datesFin_(o) {
   const suitContrat = !!fc && !echu;   // contrat échu : déjà accepté dans les délais (préparation chantier / levée des réserves) → règle normale
   return { autorisation: mois, macaron: suitContrat ? fc : mois, source: suitContrat ? "fin de contrat" : echu ? "contrat échu : règle du mois" : "mois" };
 }
+// Comparaison du numéro de contrat tolérante (espaces, casse) : un « 56 / 2026 » du formulaire doit quand même
+// retrouver un « 56/2026 » du Suivi CPM. N'affecte jamais ce qui est écrit ou affiché, seulement la recherche.
+function cleContratCpm_(t) { return String(t == null ? "" : t).trim().toLowerCase().replace(/\s+/g, " "); }
 /** Fin de contrat lue dans le Suivi CPM (LECTURE SEULE) pour un numéro de contrat ; null si introuvable. */
 function lireFinContratCpm_(numContrat) {
-  const cle = String(numContrat == null ? "" : numContrat).trim();
+  const cle = cleContratCpm_(numContrat);
   if (!cle || /^visite sur site/i.test(cle)) return null;
   try {
     const sh = SpreadsheetApp.openById(SUIVI_CPM_ID).getSheetByName(SUIVI_CPM_TAB);
     const v = sh.getRange(3, 1, Math.max(sh.getLastRow() - 2, 1), 44).getValues();
     // Échéance du contrat dans le Suivi CPM : « Fin après prolongation 2 / 1 » si renseignées (colonnes AR / AQ), sinon « Échéance » (colonne S) ; à défaut ODS + durée
-    for (let i = 0; i < v.length; i++) if (String(v[i][13]).trim() === cle) {
+    for (let i = 0; i < v.length; i++) if (cleContratCpm_(v[i][13]) === cle) {
       for (const c of [43, 42, 18]) { const d = dateLue_(v[i][c]); if (d) return d; }
       return finContrat_(v[i][16], v[i][17]);
     }
   } catch (e) { /* Suivi CPM illisible : on retombe sur la règle mensuelle */ }
   return null;
 }
+/**
+ * Aperçu SANS RIEN GÉNÉRER de la date de fin retenue pour le macaron (et sa source), d'après les mêmes données
+ * que le formulaire enverrait. Sert à poser la question de confirmation (et d'impression) avant de générer pour
+ * de vrai, à CHAQUE génération d'un macaron — jamais pour l'autorisation d'accès, qui reste mensuelle, automatique.
+ * `formData` : { prestataire, dateDepart ("aaaa-mm-jj" ou ""), valable2Mois }.
+ */
+function pecApercuMacaron_(formData) {
+  const prestataire = String((formData && formData.prestataire) || "");
+  const numContrat = (prestataire.split(" - ")[0] || "").trim();
+  const estVisite = pecSansContrat_(prestataire);
+  const depart = dateLue_((formData && formData.dateDepart) || "");
+  const df = datesFin_({
+    aujourdhui: new Date(), depart: depart, visite: estVisite && !!depart,
+    deuxMois: !!(formData && formData.valable2Mois), finContrat: estVisite ? null : lireFinContratCpm_(numContrat)
+  });
+  return { numContrat: numContrat, date: Utilities.formatDate(df.macaron, Session.getScriptTimeZone(), "dd/MM/yyyy"), source: df.source };
+}
 
+/** Pur : remplacement(s) à appliquer EN PREMIER (avant les balises individuelles {{Numero de contrat}} / {{Entreprise}}) pour la ligne
+ *  « CONTRAT : {{Numero de contrat}} - {{Entreprise}} » du modèle. Pour un organisme (pas de numéro de contrat), ce remplacement combiné
+ *  consomme les deux balises ET le tiret littéral entre elles d'un coup, pour ne jamais afficher le mot « ORGANISME » ni un tiret orphelin ;
+ *  les balises individuelles (ajoutées après par l'appelant) ne retrouvent alors plus rien à remplacer. Pour un vrai contrat, rien à faire ici. */
+function pecRemplacementContrat_(estVisiteSurSite, entreprise) {
+  return estVisiteSurSite ? { "\\{\\{Numero de contrat\\}\\}\\s*-\\s*\\{\\{Entreprise\\}\\}": entreprise } : {};
+}
 function genererAutorisations(ss, silencieux, options) {
   ss = ss || SpreadsheetApp.getActiveSpreadsheet();
   silencieux = silencieux || false;
@@ -1252,6 +1289,7 @@ function genererAutorisations(ss, silencieux, options) {
     }
 
     ajouterContenuAvecRemplacement(templateAutoBody, bodyAutorisations, {
+      ...pecRemplacementContrat_(estVisiteSurSite, entreprise),
       "{{Numero}}": numeroAutorisation,
       "{{Date}}": jour,
       "{{Periode}}": "Du " + jour + " Au " + fin,
@@ -1276,6 +1314,7 @@ function genererAutorisations(ss, silencieux, options) {
     });
 
     ajouterContenuAvecRemplacement(templateMacaronBody, bodyMacarons, {
+      ...pecRemplacementContrat_(estVisiteSurSite, entreprise),
       "{{Numero}}": numeroMacaron,
       "{{Date}}": jour,
       "{{Periode}}": "Du " + jour + " Au " + finMacaron,
@@ -1334,7 +1373,9 @@ function genererAutorisations(ss, silencieux, options) {
   const fichierMacaron = pdfFolder.createFile(pdfMacarons).setName(baseNomMacaron + ".pdf");
   deposerDansSortieCommune_(fichierMacaron);
 
-  return { autoUrl: fichierAuto.getUrl(), macaronUrl: fichierMacaron.getUrl(), avertissements: avertissements };
+  // macaronId / macaronSource : pour la question de confirmation posée côté formulaire avant génération (pecApercuMacaron_)
+  // et l'impression automatique si elle a été acceptée — df vient du calcul de datesFin_ plus haut.
+  return { autoUrl: fichierAuto.getUrl(), macaronUrl: fichierMacaron.getUrl(), macaronId: fichierMacaron.getId(), macaronSource: df.source, avertissements: avertissements };
 }
 
 /******************************
@@ -1864,4 +1905,4 @@ function definirSitesFichier(fileId, sites) {
   } catch (err) { return { success: false, error: err.message }; }
 }
 
-if (typeof module !== 'undefined') module.exports = { pecConstruireDoc_, pecChoixCases_, pecEstSh_, cleSitesPrestataire_, cocherNuit_, appliquerSitesAutorisation_, appliquerSitesMacaron_, lireSitesAutorisation_, contratDeAutorisation_, cleSite_, sitesNormaliser_, texteCase_, SITES_AUTORISATION, SITES_MACARON, repartirParBase_, typeFichier_, dateLue_, finContrat_, departManuel_, datesFin_, nomAvecTiret_, largeursColonnes_ };
+if (typeof module !== 'undefined') module.exports = { pecConstruireDoc_, pecChoixCases_, pecEstSh_, pecColonneEntreprise_, cleSitesPrestataire_, cocherNuit_, appliquerSitesAutorisation_, appliquerSitesMacaron_, lireSitesAutorisation_, contratDeAutorisation_, cleSite_, sitesNormaliser_, texteCase_, SITES_AUTORISATION, SITES_MACARON, repartirParBase_, typeFichier_, dateLue_, finContrat_, departManuel_, datesFin_, nomAvecTiret_, largeursColonnes_, cleContratCpm_, pecApercuMacaron_, pecRemplacementContrat_ };

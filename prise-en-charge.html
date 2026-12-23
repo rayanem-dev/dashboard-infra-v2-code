@@ -753,10 +753,11 @@ window.google = { script: { run: (function () {
     }).withFailureHandler(function(err) { div.innerHTML = '<div class="placeholder">Erreur : ' + echapper(err.message) + '</div>'; }).listerFichiersGeneres();
   }
   /** Impression en un clic : le PDF est chargé puis la fenêtre d'impression du navigateur s'ouvre directement (imprimante par défaut déjà choisie : il ne reste qu'à valider). */
-  function imprimerDirect(btn, id) {
-    const txt = btn.textContent; btn.disabled = true; btn.textContent = '⏳ Préparation…';
+  /** Impression en un clic d'un fichier déjà généré, par son id — sans bouton (utilisée aussi pour imprimer automatiquement
+   *  le macaron juste généré, quand la question posée avant génération a été répondue « Générer et imprimer »). */
+  function imprimerFichierId_(id, onTermine) {
     google.script.run.withSuccessHandler(function(res) {
-      btn.disabled = false; btn.textContent = txt;
+      if (onTermine) onTermine();
       if (!res.success) { afficherAlerteModale('Erreur', String(res.error || 'Impression impossible'), 'err'); return; }
       try {
         const bin = atob(res.base64), octets = new Uint8Array(bin.length);
@@ -771,7 +772,11 @@ window.google = { script: { run: (function () {
         cadre.src = url; document.body.appendChild(cadre);
         setTimeout(function() { cadre.remove(); URL.revokeObjectURL(url); }, 180000);
       } catch (e) { afficherAlerteModale('Erreur', 'Impression impossible : ' + e.message, 'err'); }
-    }).withFailureHandler(function(err) { btn.disabled = false; btn.textContent = txt; afficherAlerteModale('Erreur', err.message, 'err'); }).lireFichierPourImpression(id);
+    }).withFailureHandler(function(err) { if (onTermine) onTermine(); afficherAlerteModale('Erreur', err.message, 'err'); }).lireFichierPourImpression(id);
+  }
+  function imprimerDirect(btn, id) {
+    const txt = btn.textContent; btn.disabled = true; btn.textContent = '⏳ Préparation…';
+    imprimerFichierId_(id, function() { btn.disabled = false; btn.textContent = txt; });
   }
   /** Ouvre le document Google du PDF dans un nouvel onglet (la fenêtre est ouverte tout de suite pour ne pas être bloquée, puis dirigée vers le document). */
   function modifierDoc(btn, id) {
@@ -822,8 +827,23 @@ window.google = { script: { run: (function () {
   /** Annule l'envoi en cours (réactive le bouton). */
   function annulerEnvoi() { document.getElementById('btnEnvoyer').disabled = false; document.getElementById('spinner').style.display = 'none'; }
   /** Avant de générer une autorisation : (1) alerte si un véhicule a déjà une autorisation valable ; (2) première autorisation d'un contrat : choisir une fois les sites (personnel de la division). */
+  /** Question posée à CHAQUE régénération d'un macaron (jamais pour l'autorisation d'accès, mensuelle et obligatoire) :
+   *  montre la date retenue et sa source (Suivi CPM toujours relu en direct, jamais une valeur mémorisée), et demande si on imprime. */
+  function afficherQuestionMacaron(sousTitre, onChoix) {
+    document.getElementById('modaleIcone').innerText = '🚗';
+    document.getElementById('modaleIcone').style.color = '#0B57D0';
+    document.getElementById('modaleTitre').innerText = 'Macaron';
+    document.getElementById('modaleMessage').innerHTML = sousTitre;
+    document.getElementById('modaleBoutons').innerHTML =
+      '<button class="modal-btn-secondary" id="btnMacaronSansImpr">Générer sans imprimer</button>' +
+      '<button class="modal-btn" id="btnMacaronAvecImpr">Générer et imprimer</button>';
+    document.getElementById('overlayModale').classList.add('show');
+    document.getElementById('btnMacaronSansImpr').onclick = function() { fermerModaleGenerique(); onChoix(false); };
+    document.getElementById('btnMacaronAvecImpr').onclick = function() { fermerModaleGenerique(); onChoix(true); };
+  }
   function etapesAvantEnvoi(data) {
     if (!data.genererAuto) { envoyerPEC(data); return; }
+    const suite = function() {
     const sites = function() {
       if (estPrestataire) { envoyerPEC(data); return; }
       // Une lecture impossible ne passe plus sous silence : la fenêtre s'ouvre quand même (avec la raison), pour qu'on choisisse les sites.
@@ -851,6 +871,17 @@ window.google = { script: { run: (function () {
       const oui = document.createElement('button'); oui.type = 'button'; oui.className = 'modal-btn'; oui.textContent = 'Créer quand même'; oui.onclick = function() { fond.remove(); sites(); };
       bar.appendChild(non); bar.appendChild(oui); boite.appendChild(bar); fond.appendChild(boite); document.body.appendChild(fond);
     }).withFailureHandler(function() { sites(); }).verifierAutorisationsVehicules(data);
+    };
+    google.script.run.withSuccessHandler(function(r) {
+      if (!r || !r.success) { suite(); return; }   // aperçu impossible : on continue sans bloquer, juste pas de question posée
+      const texte = 'Le macaron sera valable jusqu\'au <b>' + echapper(r.date) + '</b>' + (
+        r.source === 'fin de contrat' ? ' (fin de contrat, Suivi CPM).' :
+        r.source === 'date choisie' ? ' (date de départ saisie).' :
+        r.source === 'contrat échu : règle du mois' ? ' — ⚠️ le contrat ' + echapper(r.numContrat || '') + ' semble échu dans le Suivi CPM : repli sur la règle du mois (comme l\'autorisation d\'accès).' :
+        ' — ⚠️ échéance introuvable dans le Suivi CPM pour le contrat ' + echapper(r.numContrat || '') + ' : repli sur la règle du mois (comme l\'autorisation d\'accès).'
+      );
+      afficherQuestionMacaron(texte, function(imprimer) { data.imprimerMacaronApres = imprimer; suite(); });
+    }).withFailureHandler(function() { suite(); }).apercuMacaron(data);
   }
   function majPdf(btn, id) {
     const txt = btn.textContent; btn.disabled = true; btn.textContent = '⏳ Mise à jour…';
@@ -1096,6 +1127,9 @@ window.google = { script: { run: (function () {
           Array.from(document.getElementById('listePrestataires').options).forEach(o => { if (cle(o.value) === cle(data.prestataire)) basesParPrestataire[o.value] = data.base; });
         }
         afficherResultat(res);
+        // Impression automatique du/des macaron(s) tout juste généré(s), seulement si accepté à la question posée avant l'envoi
+        // (le bouton « 🖨 Imprimer » de la liste des fichiers reste disponible dans tous les cas, en repli).
+        if (res && res.success && data.imprimerMacaronApres && res.macarons && res.macarons.length) res.macarons.forEach(function(m) { imprimerFichierId_(m.id); });
       })
       .withFailureHandler(function(err) { afficherResultat({ success: false, message: err.message }); })
       .soumettreFormulairePEC(data);

@@ -13,6 +13,30 @@ test('SH ou sous-traitant', () => {
   ['SONATRACH', 'Sonatrach DP RNS', 'SH', 'sh'].forEach(x => assert.ok(P.pecEstSh_(x), x));
   ['ACOSCO', 'ETB ZATOUT ABDENACER', 'SHAREK', ''].forEach(x => assert.ok(!P.pecEstSh_(x), x));
 });
+test('colonnes Entreprise S/traitant et SH : un organisme affiche toujours son nom, jamais un X à la place (genererPEC force sh:false, numContrat:"")', () => {
+  assert.deepStrictEqual(P.pecColonneEntreprise_({ entreprise: 'SONATRACH DIVISION LABORATOIRES', numContrat: '', sh: false }), { texte: 'SONATRACH DIVISION LABORATOIRES', sh: '' });
+  // vrai sous-traitant avec numéro de contrat
+  assert.deepStrictEqual(P.pecColonneEntreprise_({ entreprise: 'ACOSCO', numContrat: '12', sh: false }), { texte: 'ACOSCO (12)', sh: '' });
+  // vrai cas SH (SONATRACH elle-même, sans sous-traitant) d'un contrat numéroté : colonne S/traitant vide, X dans la colonne SH
+  assert.deepStrictEqual(P.pecColonneEntreprise_({ entreprise: 'SONATRACH DP RNS', numContrat: '7', sh: true }), { texte: '', sh: 'X' });
+});
+test('ligne CONTRAT de l\'autorisation / du macaron : pour un organisme, juste son nom (jamais « ORGANISME », jamais de tiret orphelin)', () => {
+  assert.deepStrictEqual(P.pecRemplacementContrat_(true, 'SONATRACH DIVISION LABORATOIRES'), { '\\{\\{Numero de contrat\\}\\}\\s*-\\s*\\{\\{Entreprise\\}\\}': 'SONATRACH DIVISION LABORATOIRES' });
+  // appliqué sur le texte du modèle, le remplacement combiné laisse juste le nom, sans « ORGANISME » ni tiret
+  const r = P.pecRemplacementContrat_(true, 'SONATRACH DIVISION LABORATOIRES');
+  const cle = Object.keys(r)[0];
+  const texte = 'CONTRAT : {{Numero de contrat}} - {{Entreprise}}'.replace(new RegExp(cle), r[cle]);
+  assert.strictEqual(texte, 'CONTRAT : SONATRACH DIVISION LABORATOIRES');
+  // vrai contrat : rien à faire ici, les balises individuelles s'en chargent normalement
+  assert.deepStrictEqual(P.pecRemplacementContrat_(false, 'ACOSCO'), {});
+});
+test('numéro de contrat (Suivi CPM) : comparaison tolérante aux espaces et à la casse', () => {
+  assert.strictEqual(P.cleContratCpm_(' 56 / 2026 '), '56 / 2026');
+  assert.strictEqual(P.cleContratCpm_('56/2026'), P.cleContratCpm_(' 56/2026 '));
+  assert.strictEqual(P.cleContratCpm_('ABC-12'), P.cleContratCpm_('abc-12'));
+  assert.strictEqual(P.cleContratCpm_('12   2026'), P.cleContratCpm_('12 2026'));
+  assert.strictEqual(P.cleContratCpm_(null), '');
+});
 
 test('construction du document : une ligne par personne, cases, logo, sans erreur (Docs simulé)', () => {
   const journal = [];

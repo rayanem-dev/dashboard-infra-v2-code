@@ -9,6 +9,7 @@
 // fonction appelée par la page → { moteur: nom dans PecMoteur.gs ou null si définie dans Enquetes.gs / ici, niveau, admin: réservé (niveau 2, jamais un prestataire) }
 var PEC_APPELS_ = {
   obtenirOptionsFormulaire: { moteur: 'pecw_obtenirOptionsFormulaire', niveau: 1 },
+  apercuMacaron: { moteur: 'pecw_pecApercuMacaron_', niveau: 1 },
   soumettreFormulairePEC: { moteur: 'pecw_soumettreFormulairePEC', niveau: 1, verrou: true },
   traiterPDFUploadPECWeb: { moteur: 'pecw_traiterPDFUploadPECWeb', niveau: 1 },
   rechercherPersonnes: { global: 'rechercherPersonnes', niveau: 1 },

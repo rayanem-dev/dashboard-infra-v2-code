@@ -5,7 +5,7 @@
 // Usage : node outils/generer-pec-gateway.js [Code.js] [sortie.gs]
 const M = require('./generer-moteur.js');
 const ENTREES = ['obtenirOptionsFormulaire', 'soumettreFormulairePEC', 'ajouterOrganisme', 'actualiserPrestatairesWeb', 'effacerToutWeb', 'traiterPDFUploadPECWeb',
-  'listerFichiersGeneres', 'envoyerFichierParMail', 'lireFichierPourImpression', 'supprimerFichierGenere', 'ouvrirDossierPDFWeb', 'ouvrirDocPourModification', 'actualiserPdfDepuisDoc', 'lireSitesFichier', 'definirSitesFichier', 'lireSitesContrat', 'definirSitesContrat'];
+  'listerFichiersGeneres', 'envoyerFichierParMail', 'lireFichierPourImpression', 'supprimerFichierGenere', 'ouvrirDossierPDFWeb', 'ouvrirDocPourModification', 'actualiserPdfDepuisDoc', 'lireSitesFichier', 'definirSitesFichier', 'lireSitesContrat', 'definirSitesContrat', 'pecApercuMacaron_'];
 
 const ENTETE = '// GÉNÉRÉ par outils/generer-pec-gateway.js à partir de apps-script/prise-en-charge/Code.js — ne pas modifier à la main (modifier Code.js).\n' +
   '// Moteur « Prise en charge et autorisation d\'accès » exécuté par la passerelle : mêmes fonctions, noms préfixés pecw_ / PECW_.\n';

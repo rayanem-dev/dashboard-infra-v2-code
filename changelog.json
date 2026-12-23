@@ -1,5 +1,17 @@
 [
   {
+    "id": "2026-12-23-455",
+    "date": "2026-12-23",
+    "title": "Version 6.125.0 — Prise en charge : le macaron suit vraiment la fin de contrat (avec question avant impression) ; un organisme ne s'affiche plus « ORGANISME » / un X",
+    "changes": [
+      "Macaron : avant chaque génération, une question s'affiche (toujours, à chaque régénération — jamais pour l'autorisation d'accès, qui reste mensuelle et automatique) montrant la date retenue et sa source (fin de contrat lue dans le Suivi CPM, date de départ choisie, ou repli sur la règle du mois si le contrat est échu ou introuvable dans le Suivi CPM) ; impression optionnelle, en un clic si acceptée.",
+      "Le Suivi CPM reste toujours la source relue en direct à chaque génération (jamais une valeur mémorisée qui pourrait devenir fausse).",
+      "Recherche du contrat dans le Suivi CPM rendue tolérante aux espaces et à la casse, pour éviter les échéances non trouvées à cause d'une simple différence de saisie.",
+      "Organisme (prise en charge sans numéro de contrat, ex. « ORGANISME - SONATRACH DIVISION LABORATOIRES ») : son nom s'affiche maintenant tel quel dans la prise en charge (colonne « Entreprise S/traitant », plus de case vide avec un simple X) et dans l'autorisation d'accès / le macaron (ligne CONTRAT, plus le mot « ORGANISME » ni de tiret orphelin).",
+      "Nouveaux tests (prise-en-charge) ; 57 → 60 tests sur ce module, 605 sur la passerelle, tous passent."
+    ]
+  },
+  {
     "id": "2026-12-19-454",
     "date": "2026-12-19",
     "title": "Version 6.124.0 — correctif critique n°2 : un tableau renvoyé par les 6 applications fusionnées cassait le menu (ex. « Service » vide dans Dotation)",
