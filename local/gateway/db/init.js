@@ -56,6 +56,14 @@ CREATE TABLE IF NOT EXISTS applications (
 CREATE TABLE IF NOT EXISTS modules (
   id TEXT PRIMARY KEY, titre TEXT, icone TEXT, ordre INTEGER DEFAULT 0, actif INTEGER DEFAULT 1
 );
+
+-- Premier module métier branché sur la passerelle locale (apps-script/gateway/TitresConge.gs, onglet « TitresConge »).
+CREATE TABLE IF NOT EXISTS titres_conge (
+  id TEXT PRIMARY KEY, numero TEXT, cree_le TEXT, cree_par_email TEXT, cree_par TEXT,
+  agent TEXT, agent_email TEXT, fonction TEXT, structure TEXT, depart TEXT, retour TEXT, jours INTEGER,
+  destination TEXT, date_doc TEXT, statut TEXT, demande_le TEXT, decide_par TEXT, decide_le TEXT,
+  commentaire TEXT, valeurs TEXT
+);
 `;
 
 function ouvrir() {

@@ -10,12 +10,14 @@ const path = require('path');
 const { ouvrir } = require('./db/init.js');
 const { creerStore } = require('./lib/store.js');
 const { creerAuth } = require('./lib/auth.js');
+const { creerTitresConge } = require('./lib/titres-conge.js');
 const path2 = require('path');
 const Droits = require(path2.join(__dirname, '..', '..', 'apps-script', 'gateway', 'Droits.gs'));
 
 const db = ouvrir();
 const Store = creerStore(db);
 const Auth = creerAuth(db, Store);
+const TitresConge = creerTitresConge(db, Store, Auth);
 
 const app = express();
 app.use(express.text({ type: '*/*', limit: '2mb' }));   // le vrai client (js/api.js) envoie du text/plain (pour éviter la pré-requête CORS)
@@ -61,6 +63,12 @@ function route(req) {
                menu: Droits.menu(acces(u), Store.table('Modules'), Store.table('Applications'), u.role),
                rubriques: [], organiser: false, usages: [], populaires: [] };
     }
+    // ----- Titre de congé (apps-script/gateway/TitresConge.gs) -----
+    case 'tc_liste': return TitresConge.liste(req);
+    case 'tc_enregistrer': return TitresConge.enregistrer(req);
+    case 'tc_demander': return TitresConge.demander(req);
+    case 'tc_decider': return TitresConge.decider(req);
+    case 'tc_supprimer': return TitresConge.supprimer(req);
     default: {
       const e = new Error("Fonction non disponible dans la passerelle locale pour l'instant : « " + req.action + " ».");
       e.code = 'ACTION_INCONNUE'; throw e;
