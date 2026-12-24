@@ -14,8 +14,9 @@ const { creerTitresConge } = require('./lib/titres-conge.js');
 const { creerSortie } = require('./lib/sortie.js');
 const { creerParametres } = require('./lib/parametres.js');
 const { creerSignalements } = require('./lib/signalements.js');
-const path2 = require('path');
-const Droits = require(path2.join(__dirname, '..', '..', 'apps-script', 'gateway', 'Droits.gs'));
+const { creerEpi } = require('./lib/epi.js');
+const Droits = require(path.join(__dirname, '..', '..', 'apps-script', 'gateway', 'Droits.gs'));
+const Annuaire = require(path.join(__dirname, '..', '..', 'apps-script', 'gateway', 'Annuaire.gs'));
 
 const db = ouvrir();
 const Store = creerStore(db);
@@ -24,6 +25,7 @@ const TitresConge = creerTitresConge(db, Store, Auth);
 const Sortie = creerSortie(db, Store, Auth, path.join(__dirname, 'data', 'sortie'));
 const Parametres = creerParametres(db);
 const Signalements = creerSignalements(db, Store, Auth, Droits, Parametres);
+const Epi = creerEpi(db, Store, Auth, Droits, Annuaire);
 
 const app = express();
 app.use(express.text({ type: '*/*', limit: '2mb' }));   // le vrai client (js/api.js) envoie du text/plain (pour éviter la pré-requête CORS)
@@ -86,6 +88,11 @@ function route(req) {
     case 'signal_liste': return Signalements.liste(req);
     case 'signal_statut': return Signalements.statut(req);
     case 'signal_prestataire': return Signalements.prestataire(req);
+    // ----- Dotation EPI (apps-script/gateway/Epi.gs) -----
+    case 'epi_moi': return Epi.moi(req);
+    case 'epi_enregistrer': return Epi.enregistrer(req);
+    case 'epi_liste': return Epi.liste(req);
+    case 'epi_envoyer_lien': return Epi.envoyerLien(req);
     default: {
       const e = new Error("Fonction non disponible dans la passerelle locale pour l'instant : « " + req.action + " ».");
       e.code = 'ACTION_INCONNUE'; throw e;

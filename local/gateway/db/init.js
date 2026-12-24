@@ -70,6 +70,12 @@ CREATE TABLE IF NOT EXISTS signalements (
   statut TEXT DEFAULT 'ouvert', statut_par TEXT, statut_le TEXT, note TEXT, alerte TEXT, transmis_le TEXT
 );
 
+-- Dotation EPI (apps-script/gateway/Epi.gs, onglet « TaillesEPI »).
+CREATE TABLE IF NOT EXISTS tailles_epi (
+  email TEXT PRIMARY KEY, haut TEXT, pantalon TEXT, chaussures TEXT, veste_cuir TEXT, remarque TEXT,
+  genre TEXT, modele TEXT, div_ref TEXT, service_ref TEXT, obs_ref TEXT, ref1_eu TEXT, maj_le TEXT, maj_par TEXT
+);
+
 -- Premier module métier branché sur la passerelle locale (apps-script/gateway/TitresConge.gs, onglet « TitresConge »).
 CREATE TABLE IF NOT EXISTS titres_conge (
   id TEXT PRIMARY KEY, numero TEXT, cree_le TEXT, cree_par_email TEXT, cree_par TEXT,
