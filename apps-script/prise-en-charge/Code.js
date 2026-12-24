@@ -1155,7 +1155,7 @@ function datesFin_(o) {
 }
 // Comparaison du numéro de contrat tolérante (espaces, casse) : un « 56 / 2026 » du formulaire doit quand même
 // retrouver un « 56/2026 » du Suivi CPM. N'affecte jamais ce qui est écrit ou affiché, seulement la recherche.
-function cleContratCpm_(t) { return String(t == null ? "" : t).trim().toLowerCase().replace(/\s+/g, " "); }
+function cleContratCpm_(t) { return String(t == null ? "" : t).toLowerCase().replace(/\s+/g, ""); }
 /** Fin de contrat lue dans le Suivi CPM (LECTURE SEULE) pour un numéro de contrat ; null si introuvable. */
 function lireFinContratCpm_(numContrat) {
   const cle = cleContratCpm_(numContrat);

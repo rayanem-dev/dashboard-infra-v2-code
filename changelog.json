@@ -1,5 +1,15 @@
 [
   {
+    "id": "2026-12-24-457",
+    "date": "2026-12-24",
+    "title": "Version 6.125.2 — amélioration : numéro de contrat (Suivi CPM) tolérant aux espaces autour de « / » ou « - » (ex. « 56 / 2026 » = « 56/2026 »)",
+    "changes": [
+      "Simulation complète de genererAutorisations() et pecApercuMacaron_() (mocks fidèles des services Apps Script, aucune donnée réelle touchée) pour vérifier le correctif 6.125.1 : organisme affiché correctement, et surtout un vrai contrat numéroté qui suit bien sa fin de contrat (Suivi CPM) une fois retrouvé.",
+      "Pendant cette vérification : la tolérance aux espaces ajoutée en 6.125.0 ne retirait que les espaces en trop en début/fin et les espaces multiples, pas ceux autour d'un « / » ou d'un « - » (ex. « 56 / 2026 » restait différent de « 56/2026 »). Rendue plus tolérante : tous les espaces sont maintenant ignorés dans la comparaison, pour retrouver l'échéance du contrat même avec une saisie légèrement différente entre le formulaire et le Suivi CPM.",
+      "61 tests sur la prise en charge, 605 sur la passerelle, tous passent."
+    ]
+  },
+  {
     "id": "2026-12-23-456",
     "date": "2026-12-23",
     "title": "Version 6.125.1 — correctif : « pecRemplacementContrat_ is not defined » (la 6.125.0 cassait la génération de l'autorisation d'accès et du macaron)",

@@ -31,10 +31,11 @@ test('ligne CONTRAT de l\'autorisation / du macaron : pour un organisme, juste s
   assert.deepStrictEqual(P.pecRemplacementContrat_(false, 'ACOSCO'), {});
 });
 test('numéro de contrat (Suivi CPM) : comparaison tolérante aux espaces et à la casse', () => {
-  assert.strictEqual(P.cleContratCpm_(' 56 / 2026 '), '56 / 2026');
+  assert.strictEqual(P.cleContratCpm_(' 56 / 2026 '), '56/2026');
   assert.strictEqual(P.cleContratCpm_('56/2026'), P.cleContratCpm_(' 56/2026 '));
+  assert.strictEqual(P.cleContratCpm_('56 / 2026'), P.cleContratCpm_('56/2026'));   // espaces autour du séparateur : même contrat
   assert.strictEqual(P.cleContratCpm_('ABC-12'), P.cleContratCpm_('abc-12'));
-  assert.strictEqual(P.cleContratCpm_('12   2026'), P.cleContratCpm_('12 2026'));
+  assert.strictEqual(P.cleContratCpm_('12   2026'), P.cleContratCpm_('122026'));
   assert.strictEqual(P.cleContratCpm_(null), '');
 });
 
