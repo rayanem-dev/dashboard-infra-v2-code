@@ -19,6 +19,7 @@ const { creerVivier } = require('./lib/vivier.js');
 const { creerReservation } = require('./lib/reservation.js');
 const { creerReservationBus } = require('./lib/reservation-bus.js');
 const { creerPause } = require('./lib/pause.js');
+const { creerCourriel } = require('./lib/courriel.js');
 const Droits = require(path.join(__dirname, '..', '..', 'apps-script', 'gateway', 'Droits.gs'));
 const Annuaire = require(path.join(__dirname, '..', '..', 'apps-script', 'gateway', 'Annuaire.gs'));
 
@@ -34,6 +35,7 @@ const Vivier = creerVivier(db, Store, Auth, Droits);
 const Reservation = creerReservation(db, Store, Auth, Droits, Annuaire, Parametres);
 const ReservationBus = creerReservationBus(db, Store, Auth, Droits, Annuaire, Parametres, Reservation);
 const Pause = creerPause(db, Store, Auth, Droits, Parametres);
+const Courriel = creerCourriel(db, Store, Auth, Droits);
 
 const app = express();
 app.use(express.text({ type: '*/*', limit: '2mb' }));   // le vrai client (js/api.js) envoie du text/plain (pour éviter la pré-requête CORS)
@@ -72,6 +74,7 @@ function route(req) {
     case 'pause_etat': return Pause.etatPublic();
     case 'pause_changer': return Pause.changer(req);
     case 'pause_details': return Pause.details(req);
+    case 'admin_email_changer': return Courriel.changer(req);
     case 'logout': Auth.logout(req.token, req.rt); return {};
     case 'changer_mdp': return Auth.changerMdp(req.token, req.ancien, req.nouveau);
     case 'me': { const u = Auth.userFromToken(req.token); return { user: pubUser(u), acces: acces(u) }; }
