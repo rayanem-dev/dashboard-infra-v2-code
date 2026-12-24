@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<style>
+  body { font-family: Arial, sans-serif; font-size: 12px; color: #1c1c1c; margin: 0; }
+  .entete { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; }
+  .entete h1 { font-size: 15px; margin: 0; text-align: center; border: 2px solid #1c1c1c; padding: 6px 14px; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
+  td, th { border: 1px solid #1c1c1c; padding: 4px 6px; text-align: center; }
+  .gauche { text-align: left; }
+  .ligne-contrat { font-weight: bold; margin: 8px 0; }
+</style></head>
+<body>
+  <div class="entete">
+    <div><b>Activité Exploration - Production</b><br>Division Production<br>Direction Régionale Rhourde Nouss</div>
+    <h1>AUTORISATION D'ACCÈS<br>PERSONNEL ET MATÉRIEL<br>SOUS TRAITANT</h1>
+    <div>N° : {{Numero}}<br>Date : {{Date}}</div>
+  </div>
+  <p class="gauche"><b>Destinataire :</b> Site concerné pour accès &nbsp;&nbsp;&nbsp;&nbsp; <b>Expéditeur :</b> Division INFRASTRUCTURES</p>
+  <p class="gauche">{{Periode}}</p>
+  <p class="ligne-contrat">CONTRAT : {{Numero de contrat}} - {{Entreprise}}</p>
+  <p class="gauche">INTITULÉ DU CONTRAT : {{IntituleContrat}}</p>
+  <p class="gauche">Motif de l'accès : {{MotifAcces}}</p>
+  <table>
+    <tr><th>Nom</th><th>Prénom</th></tr>
+    <tr><td>{{Nom1}}</td><td>{{Prénom1}}</td></tr>
+    <tr><td>{{Nom2}}</td><td>{{Prénom2}}</td></tr>
+    <tr><td>{{Nom3}}</td><td>{{Prénom3}}</td></tr>
+  </table>
+  <table>
+    <tr><th>Type de véhicule</th><th>Immatriculation</th></tr>
+    <tr><td>{{TypeVehicule1}}</td><td>{{Immatriculation1}}</td></tr>
+  </table>
+</body></html>
