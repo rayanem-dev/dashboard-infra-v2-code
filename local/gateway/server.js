@@ -15,6 +15,7 @@ const { creerSortie } = require('./lib/sortie.js');
 const { creerParametres } = require('./lib/parametres.js');
 const { creerSignalements } = require('./lib/signalements.js');
 const { creerEpi } = require('./lib/epi.js');
+const { creerVivier } = require('./lib/vivier.js');
 const Droits = require(path.join(__dirname, '..', '..', 'apps-script', 'gateway', 'Droits.gs'));
 const Annuaire = require(path.join(__dirname, '..', '..', 'apps-script', 'gateway', 'Annuaire.gs'));
 
@@ -26,6 +27,7 @@ const Sortie = creerSortie(db, Store, Auth, path.join(__dirname, 'data', 'sortie
 const Parametres = creerParametres(db);
 const Signalements = creerSignalements(db, Store, Auth, Droits, Parametres);
 const Epi = creerEpi(db, Store, Auth, Droits, Annuaire);
+const Vivier = creerVivier(db, Store, Auth, Droits);
 
 const app = express();
 app.use(express.text({ type: '*/*', limit: '2mb' }));   // le vrai client (js/api.js) envoie du text/plain (pour éviter la pré-requête CORS)
@@ -93,6 +95,10 @@ function route(req) {
     case 'epi_enregistrer': return Epi.enregistrer(req);
     case 'epi_liste': return Epi.liste(req);
     case 'epi_envoyer_lien': return Epi.envoyerLien(req);
+    // ----- Vivier des entreprises (apps-script/gateway/Vivier.gs) -----
+    case 'vivier_liste': return Vivier.liste(req);
+    case 'vivier_enregistrer': return Vivier.enregistrer(req);
+    case 'vivier_supprimer': return Vivier.supprimer(req);
     default: {
       const e = new Error("Fonction non disponible dans la passerelle locale pour l'instant : « " + req.action + " ».");
       e.code = 'ACTION_INCONNUE'; throw e;

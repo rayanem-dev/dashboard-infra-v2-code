@@ -76,6 +76,12 @@ CREATE TABLE IF NOT EXISTS tailles_epi (
   genre TEXT, modele TEXT, div_ref TEXT, service_ref TEXT, obs_ref TEXT, ref1_eu TEXT, maj_le TEXT, maj_par TEXT
 );
 
+-- Vivier des entreprises (apps-script/gateway/Vivier.gs, onglet « Vivier »).
+CREATE TABLE IF NOT EXISTS vivier (
+  id TEXT PRIMARY KEY, nom TEXT, activite TEXT, telephone TEXT, telephone2 TEXT, email TEXT, email2 TEXT,
+  fax TEXT, adresse TEXT, commentaire TEXT, source TEXT, cree_par TEXT, cree_le TEXT, maj_par TEXT, maj_le TEXT
+);
+
 -- Premier module métier branché sur la passerelle locale (apps-script/gateway/TitresConge.gs, onglet « TitresConge »).
 CREATE TABLE IF NOT EXISTS titres_conge (
   id TEXT PRIMARY KEY, numero TEXT, cree_le TEXT, cree_par_email TEXT, cree_par TEXT,
