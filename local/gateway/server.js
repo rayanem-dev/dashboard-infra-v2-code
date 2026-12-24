@@ -16,6 +16,8 @@ const { creerParametres } = require('./lib/parametres.js');
 const { creerSignalements } = require('./lib/signalements.js');
 const { creerEpi } = require('./lib/epi.js');
 const { creerVivier } = require('./lib/vivier.js');
+const { creerReservation } = require('./lib/reservation.js');
+const { creerReservationBus } = require('./lib/reservation-bus.js');
 const Droits = require(path.join(__dirname, '..', '..', 'apps-script', 'gateway', 'Droits.gs'));
 const Annuaire = require(path.join(__dirname, '..', '..', 'apps-script', 'gateway', 'Annuaire.gs'));
 
@@ -28,6 +30,8 @@ const Parametres = creerParametres(db);
 const Signalements = creerSignalements(db, Store, Auth, Droits, Parametres);
 const Epi = creerEpi(db, Store, Auth, Droits, Annuaire);
 const Vivier = creerVivier(db, Store, Auth, Droits);
+const Reservation = creerReservation(db, Store, Auth, Droits, Annuaire, Parametres);
+const ReservationBus = creerReservationBus(db, Store, Auth, Droits, Annuaire, Parametres, Reservation);
 
 const app = express();
 app.use(express.text({ type: '*/*', limit: '2mb' }));   // le vrai client (js/api.js) envoie du text/plain (pour éviter la pré-requête CORS)
@@ -99,6 +103,13 @@ function route(req) {
     case 'vivier_liste': return Vivier.liste(req);
     case 'vivier_enregistrer': return Vivier.enregistrer(req);
     case 'vivier_supprimer': return Vivier.supprimer(req);
+    // ----- Réservation de vol et de bus (apps-script/gateway/Reservation.gs, ReservationBus.gs) -----
+    case 'reservation_orga': return Reservation.orga(req);
+    case 'reservation_envoyer': return Reservation.envoyer(req);
+    case 'reservation_trajet_supprimer': return Reservation.trajetSupprimer(req);
+    case 'reservation_bus_orga': return ReservationBus.orga(req);
+    case 'reservation_bus_envoyer': return ReservationBus.envoyer(req);
+    case 'reservation_bus_trajet_supprimer': return ReservationBus.trajetSupprimer(req);
     default: {
       const e = new Error("Fonction non disponible dans la passerelle locale pour l'instant : « " + req.action + " ».");
       e.code = 'ACTION_INCONNUE'; throw e;

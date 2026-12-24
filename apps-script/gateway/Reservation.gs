@@ -112,4 +112,4 @@ function reservationTrajetSupprimer_(req) {
   resaTrajetsEcrire_(n); Store.journal('reservation_trajet_suppr', u.email, cle);
   return { trajets_table: resaTrajetsLire_() };
 }
-if (typeof module !== 'undefined') module.exports = { resaTrajet_: resaTrajet_, resaApprendre_: resaApprendre_, resaTrajetsTries_: resaTrajetsTries_, resaMail_: resaMail_, resaLigne_: resaLigne_, resaDateTexte_: resaDateTexte_ };
+if (typeof module !== 'undefined') module.exports = { resaTrajet_: resaTrajet_, resaApprendre_: resaApprendre_, resaTrajetsTries_: resaTrajetsTries_, resaMail_: resaMail_, resaLigne_: resaLigne_, resaDateTexte_: resaDateTexte_, resaEsc_: resaEsc_, RESERVATION_SIGNATURE_: RESERVATION_SIGNATURE_ };
