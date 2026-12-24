@@ -46,6 +46,7 @@ var Connexions = (function () {
   }
   return { evenements: evenements, conseils: conseils, LIBELLES: LIBELLES, ACTIONS: ACTIONS };
 })();
+if (typeof module !== 'undefined') module.exports = Connexions;
 
 function connexionsAdmin_(req) {
   var u = Auth.userFromToken(req.token);

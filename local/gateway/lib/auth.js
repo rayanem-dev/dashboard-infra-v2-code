@@ -208,7 +208,46 @@ function creerAuth(db, Store) {
     return code;
   }
 
-  return { liste, demanderCode, login, activer, reprendre, logout, userFromToken, estUsurpation, changerMdp, estParDefaut, emettreCode, publique };
+  // ---------- administration (Connexions.gs) ----------
+  function compteurs(email) {
+    email = String(email || '').trim().toLowerCase();
+    const t = db.prepare('SELECT compteur FROM limites WHERE cle = ?').get('T_' + email);
+    const c = db.prepare('SELECT compteur FROM limites WHERE cle = ?').get('C_' + email);
+    return { essais: t ? t.compteur : 0, demandes_code: c ? c.compteur : 0 };
+  }
+  function etatSecret(email) {
+    const s = db.prepare('SELECT * FROM secrets WHERE email = ?').get(String(email || '').trim().toLowerCase());
+    if (!s) return 'aucun';
+    const exp = Number(s.doit_changer) || 0;
+    const codeValide = s.sel_code && Number(s.expire_code) > Date.now();
+    if (!s.sel) return codeValide ? 'code_en_attente' : 'aucun';
+    if (exp > 2 && Date.now() > exp) return 'provisoire_expire';
+    if (exp === 2 || exp > Date.now()) return 'provisoire';
+    return codeValide ? 'code_en_attente' : 'choisi';
+  }
+  /** Administrateur : définit un mot de passe PROVISOIRE (sans expiration ; la personne devra en choisir un autre dès sa connexion) et lève les blocages. */
+  function definirMdpAdmin(email, mdp) {
+    email = String(email || '').trim().toLowerCase();
+    if (!Store.utilisateur(email)) throw erreur('Utilisateur inconnu');
+    controleMdp(mdp);
+    const e = empreinteDe(mdp);
+    db.prepare(`INSERT INTO secrets (email, sel, empreinte, sel_code, empreinte_code, expire_code, doit_changer) VALUES (?, ?, ?, '', '', NULL, 2)
+                ON CONFLICT(email) DO UPDATE SET sel = excluded.sel, empreinte = excluded.empreinte, sel_code = '', empreinte_code = '', expire_code = NULL, doit_changer = 2`)
+      .run(email, e.sel, e.empreinte);
+    db.prepare('DELETE FROM limites WHERE cle = ? OR cle = ?').run('T_' + email, 'C_' + email);
+    return true;
+  }
+  /** Administrateur : fixe l'adresse de contact d'un compte (nettoyée et vérifiée). */
+  function definirEmailContact(email, adresse) {
+    if (!Store.utilisateur(email)) throw erreur('Utilisateur inconnu');
+    const a = Annuaire.analyserEmail(adresse);
+    if (adresse && !a.valide) throw erreur('Adresse e-mail invalide' + (a.problemes.length ? ' : ' + a.problemes[0] : ''), 'ADRESSE');
+    Store.maj('Utilisateurs', { email }, { email_contact: adresse ? a.propre : '' });
+    return a.propre;
+  }
+
+  return { liste, demanderCode, login, activer, reprendre, logout, userFromToken, estUsurpation, changerMdp, estParDefaut, emettreCode, publique,
+           compteurs, etatSecret, definirMdpAdmin, definirEmailContact };
 }
 
 module.exports = { creerAuth, hash, PEPPER };

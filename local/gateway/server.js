@@ -21,6 +21,7 @@ const { creerReservationBus } = require('./lib/reservation-bus.js');
 const { creerPause } = require('./lib/pause.js');
 const { creerCourriel } = require('./lib/courriel.js');
 const { creerUsageApps } = require('./lib/usage-apps.js');
+const { creerConnexions } = require('./lib/connexions.js');
 const Droits = require(path.join(__dirname, '..', '..', 'apps-script', 'gateway', 'Droits.gs'));
 const Annuaire = require(path.join(__dirname, '..', '..', 'apps-script', 'gateway', 'Annuaire.gs'));
 
@@ -38,6 +39,7 @@ const ReservationBus = creerReservationBus(db, Store, Auth, Droits, Annuaire, Pa
 const Pause = creerPause(db, Store, Auth, Droits, Parametres);
 const Courriel = creerCourriel(db, Store, Auth, Droits);
 const UsageApps = creerUsageApps(db, Store, Auth, Droits);
+const Connexions = creerConnexions(db, Store, Auth, Droits, Annuaire);
 
 const app = express();
 app.use(express.text({ type: '*/*', limit: '2mb' }));   // le vrai client (js/api.js) envoie du text/plain (pour éviter la pré-requête CORS)
@@ -77,6 +79,13 @@ function route(req) {
     case 'pause_changer': return Pause.changer(req);
     case 'pause_details': return Pause.details(req);
     case 'admin_email_changer': return Courriel.changer(req);
+    // ----- Journal de connexion et aide au dépannage (apps-script/gateway/Connexions.gs) -----
+    case 'admin_connexions': return Connexions.listeConnexions(req);
+    case 'admin_diagnostic': return Connexions.diagnostic(req);
+    case 'admin_mdp': return Connexions.definirMdp(req);
+    case 'admin_test_mail': return Connexions.testMail(req);
+    case 'admin_emails': return Connexions.emailsControle(req);
+    case 'admin_email_contact': return Connexions.emailContact(req);
     case 'logout': Auth.logout(req.token, req.rt); return {};
     case 'changer_mdp': return Auth.changerMdp(req.token, req.ancien, req.nouveau);
     case 'me': { const u = Auth.userFromToken(req.token); return { user: pubUser(u), acces: acces(u) }; }
