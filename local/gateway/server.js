@@ -18,6 +18,7 @@ const { creerEpi } = require('./lib/epi.js');
 const { creerVivier } = require('./lib/vivier.js');
 const { creerReservation } = require('./lib/reservation.js');
 const { creerReservationBus } = require('./lib/reservation-bus.js');
+const { creerPause } = require('./lib/pause.js');
 const Droits = require(path.join(__dirname, '..', '..', 'apps-script', 'gateway', 'Droits.gs'));
 const Annuaire = require(path.join(__dirname, '..', '..', 'apps-script', 'gateway', 'Annuaire.gs'));
 
@@ -32,6 +33,7 @@ const Epi = creerEpi(db, Store, Auth, Droits, Annuaire);
 const Vivier = creerVivier(db, Store, Auth, Droits);
 const Reservation = creerReservation(db, Store, Auth, Droits, Annuaire, Parametres);
 const ReservationBus = creerReservationBus(db, Store, Auth, Droits, Annuaire, Parametres, Reservation);
+const Pause = creerPause(db, Store, Auth, Droits, Parametres);
 
 const app = express();
 app.use(express.text({ type: '*/*', limit: '2mb' }));   // le vrai client (js/api.js) envoie du text/plain (pour éviter la pré-requête CORS)
@@ -60,13 +62,16 @@ const ACTIONS_SANS_TOKEN = new Set(['liste', 'demanderCode', 'login', 'activer',
 
 // ================== route_() : même découpage que Main.gs (switch par action), étendu module par module ==================
 function route(req) {
+  Pause.controler(req);   // portail en pause : refus (code PAUSE) sauf pour les administrateurs
   switch (req.action) {
     case 'liste': return Auth.liste(req.q);
     case 'demanderCode': return Auth.demanderCode(req.ident);
-    case 'login': return Auth.login(req.ident, req.mdp, req.remember);
-    case 'activer': return Auth.activer(req.ident, req.code, req.mdp, req.remember);
-    case 'reprendre': return Auth.reprendre(req.rt);
-    case 'pause_etat': return { pause: false };   // pas d'interrupteur « pause » en local pour l'instant (toujours ouvert)
+    case 'login': return Pause.apresConnexion(Auth.login(req.ident, req.mdp, req.remember));
+    case 'activer': return Pause.apresConnexion(Auth.activer(req.ident, req.code, req.mdp, req.remember));
+    case 'reprendre': return Pause.apresConnexion(Auth.reprendre(req.rt));
+    case 'pause_etat': return Pause.etatPublic();
+    case 'pause_changer': return Pause.changer(req);
+    case 'pause_details': return Pause.details(req);
     case 'logout': Auth.logout(req.token, req.rt); return {};
     case 'changer_mdp': return Auth.changerMdp(req.token, req.ancien, req.nouveau);
     case 'me': { const u = Auth.userFromToken(req.token); return { user: pubUser(u), acces: acces(u) }; }
