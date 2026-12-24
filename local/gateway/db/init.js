@@ -1,0 +1,69 @@
+// Base SQLite de la passerelle locale (local/gateway) : remplace le classeur Google Sheets de la passerelle
+// (apps-script/gateway/, onglets Utilisateurs/Modules/DroitsRole/Exceptions/Journal + classeur « Identifiants »
+// séparé) et le CacheService/PropertiesService d'Apps Script. Un seul fichier (data/gateway.db).
+'use strict';
+const { DatabaseSync } = require('node:sqlite');
+const path = require('path');
+const fs = require('fs');
+
+const DB_PATH = path.join(__dirname, '..', 'data', 'gateway.db');
+
+const SCHEMA = `
+-- Onglet « Utilisateurs » du classeur Gateway_DB (copie nettoyée de BDDORGA en production ; ici saisie/import local).
+CREATE TABLE IF NOT EXISTS utilisateurs (
+  email TEXT PRIMARY KEY,
+  uid TEXT UNIQUE,
+  nom TEXT, civilite TEXT, matricule TEXT, role TEXT, service TEXT, fonction TEXT, dependance TEXT,
+  telephone TEXT, email_contact TEXT, sona TEXT, date_integration TEXT, wifi_user TEXT, sap TEXT, nin TEXT,
+  actif INTEGER NOT NULL DEFAULT 1
+);
+-- Classeur « Identifiants » (séparé en production, par prudence) : [email, sel, empreinte, sel_code, empreinte_code, expire_code, doit_changer]
+-- doit_changer : 0 = mot de passe choisi · 2 = défaut (« 0000 ») sans expiration · > 2 = défaut, expire à cette date (ms epoch)
+CREATE TABLE IF NOT EXISTS secrets (
+  email TEXT PRIMARY KEY,
+  sel TEXT, empreinte TEXT, sel_code TEXT, empreinte_code TEXT, expire_code INTEGER, doit_changer INTEGER DEFAULT 0
+);
+-- CacheService.getScriptCache() côté session ('S_' + token -> email) : ici une vraie table, pas un cache mémoire
+-- (le serveur local peut redémarrer sans déconnecter tout le monde, contrairement à une Map en mémoire).
+CREATE TABLE IF NOT EXISTS sessions (
+  token TEXT PRIMARY KEY, email TEXT NOT NULL, expire_at INTEGER NOT NULL, usurpateur TEXT
+);
+-- PropertiesService : jetons « rester connecté » (30 jours, à usage unique).
+CREATE TABLE IF NOT EXISTS remember (
+  cle TEXT PRIMARY KEY, email TEXT NOT NULL, expire_at INTEGER NOT NULL
+);
+-- Limitation des tentatives de connexion (5 / 15 min) et des demandes de code (3 / heure) : remplace les compteurs CacheService.
+CREATE TABLE IF NOT EXISTS limites (
+  cle TEXT PRIMARY KEY, compteur INTEGER NOT NULL DEFAULT 0, expire_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS journal (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, horodatage TEXT NOT NULL, action TEXT, email TEXT, detail TEXT
+);
+-- Droits : mêmes colonnes que l'onglet « DroitsRole » / « Exceptions » (Droits.resolve, Droits.gs, réutilisé tel quel).
+CREATE TABLE IF NOT EXISTS droits_role (
+  role TEXT NOT NULL, module TEXT NOT NULL, niveau INTEGER NOT NULL, PRIMARY KEY (role, module)
+);
+CREATE TABLE IF NOT EXISTS exceptions (
+  email TEXT NOT NULL, module TEXT NOT NULL, niveau INTEGER NOT NULL, PRIMARY KEY (email, module)
+);
+-- Catalogue des applications (onglet « Applications ») : mêmes colonnes que Droits.menu() attend (Droits.gs, réutilisé
+-- tel quel) — une ligne par page .html de la soixantaine d'applications du portail.
+CREATE TABLE IF NOT EXISTS applications (
+  nom TEXT, url TEXT NOT NULL, module TEXT NOT NULL, roles TEXT, niveau_min INTEGER DEFAULT 1,
+  vision TEXT, description TEXT, emoji TEXT, rubrique TEXT, ordre INTEGER DEFAULT 0, actif INTEGER DEFAULT 1
+);
+-- Catalogue des modules (onglet « Modules ») : mêmes colonnes que Droits.menu() attend pour le « catalogue ».
+CREATE TABLE IF NOT EXISTS modules (
+  id TEXT PRIMARY KEY, titre TEXT, icone TEXT, ordre INTEGER DEFAULT 0, actif INTEGER DEFAULT 1
+);
+`;
+
+function ouvrir() {
+  fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
+  const db = new DatabaseSync(DB_PATH);
+  db.exec('PRAGMA journal_mode = WAL;');
+  db.exec(SCHEMA);
+  return db;
+}
+
+module.exports = { ouvrir, DB_PATH };

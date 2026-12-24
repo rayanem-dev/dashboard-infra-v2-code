@@ -1,0 +1,87 @@
+// Passerelle locale du portail Infra RNS (réseau LAN, aucun service Google) : même contrat que la vraie passerelle
+// (apps-script/gateway/Main.gs) : POST /api/gw avec { action, token?, ...params } -> { ok: true, ... } ou
+// { ok: false, erreur, code }. Les ~60 pages .html du portail (copiées telles quelles dans public/, seul
+// js/config.js est local — js/api.js et js/garde.js sont les VRAIS fichiers, inchangés) les appellent sans le
+// savoir : elles parlent à /api/gw exactement comme elles parleraient à la vraie passerelle Apps Script.
+// Démarrage : node server.js (port 3900 par défaut, ou PORT=xxxx node server.js).
+'use strict';
+const express = require('express');
+const path = require('path');
+const { ouvrir } = require('./db/init.js');
+const { creerStore } = require('./lib/store.js');
+const { creerAuth } = require('./lib/auth.js');
+const path2 = require('path');
+const Droits = require(path2.join(__dirname, '..', '..', 'apps-script', 'gateway', 'Droits.gs'));
+
+const db = ouvrir();
+const Store = creerStore(db);
+const Auth = creerAuth(db, Store);
+
+const app = express();
+app.use(express.text({ type: '*/*', limit: '2mb' }));   // le vrai client (js/api.js) envoie du text/plain (pour éviter la pré-requête CORS)
+app.get('/', (req, res) => res.redirect('/portail.html'));
+// public/ ne contient QUE les quelques fichiers locaux (pour l'instant : js/config.js) ; les vrais dossiers
+// d'actifs (css/, js/, img/) et les vraies pages .html sont servis directement depuis la racine du dépôt, SANS
+// COPIE — un seul exemplaire des vrais fichiers, jamais deux versions à tenir à jour. On ne sert QUE ces
+// dossiers précis (jamais toute la racine : pas question d'exposer .git, apps-script/, portail-php/, les bases
+// SQLite locales... sur le réseau, même local).
+const RACINE = path.join(__dirname, '..', '..');
+app.use(express.static(path.join(__dirname, 'public')));
+['css', 'js', 'img'].forEach(d => app.use('/' + d, express.static(path.join(RACINE, d))));
+['manifest.json', 'icon-192.png', 'icon-512.png', 'connexion.html', 'portail.html'].forEach(f => {
+  app.get('/' + f, (req, res) => res.sendFile(path.join(RACINE, f)));
+});
+
+function acces(u) { return Droits.resolve(u, Store.table('DroitsRole'), Store.table('Exceptions')); }
+function pubUser(u) {
+  const p = Auth.publique(u);
+  p.uid = String(u.uid || '');
+  p.role_libelle = (Droits.LIBELLES_RANGS && Droits.LIBELLES_RANGS[Droits.roleCanon(u.role)]) || u.role;
+  return p;
+}
+
+const ACTIONS_SANS_TOKEN = new Set(['liste', 'demanderCode', 'login', 'activer', 'reprendre', 'logout', 'pause_etat']);
+
+// ================== route_() : même découpage que Main.gs (switch par action), étendu module par module ==================
+function route(req) {
+  switch (req.action) {
+    case 'liste': return Auth.liste(req.q);
+    case 'demanderCode': return Auth.demanderCode(req.ident);
+    case 'login': return Auth.login(req.ident, req.mdp, req.remember);
+    case 'activer': return Auth.activer(req.ident, req.code, req.mdp, req.remember);
+    case 'reprendre': return Auth.reprendre(req.rt);
+    case 'pause_etat': return { pause: false };   // pas d'interrupteur « pause » en local pour l'instant (toujours ouvert)
+    case 'logout': Auth.logout(req.token, req.rt); return {};
+    case 'changer_mdp': return Auth.changerMdp(req.token, req.ancien, req.nouveau);
+    case 'me': { const u = Auth.userFromToken(req.token); return { user: pubUser(u), acces: acces(u) }; }
+    case 'menu': {
+      const u = Auth.userFromToken(req.token);
+      return { user: pubUser(u), mdp_par_defaut: Auth.estParDefaut(u.email), epi_manquants: [], accueil_message: '',
+               tc_attente: 0, inventaire: null, vis_propositions: 0,
+               menu: Droits.menu(acces(u), Store.table('Modules'), Store.table('Applications'), u.role),
+               rubriques: [], organiser: false, usages: [], populaires: [] };
+    }
+    default: {
+      const e = new Error("Fonction non disponible dans la passerelle locale pour l'instant : « " + req.action + " ».");
+      e.code = 'ACTION_INCONNUE'; throw e;
+    }
+  }
+}
+
+app.post('/api/gw', (req, res) => {
+  let out;
+  try {
+    const corps = JSON.parse(req.body || '{}');
+    if (corps.token === undefined) corps.token = '';
+    if (!ACTIONS_SANS_TOKEN.has(String(corps.action)) && !corps.token) { out = { ok: false, erreur: 'Session expirée', code: 'SESSION' }; }
+    else { const r = route(corps); out = Object.assign({ ok: true }, r); }
+  } catch (err) {
+    out = { ok: false, erreur: err.message, code: err.code || 'ERR' };
+  }
+  res.json(out);
+});
+
+const PORT = process.env.PORT || 3900;
+app.listen(PORT, () => console.log('Passerelle locale Infra RNS : http://localhost:' + PORT + '  (et http://<ip-du-poste>:' + PORT + ' depuis le réseau local)'));
+
+module.exports = { db, Store, Auth, acces, pubUser };

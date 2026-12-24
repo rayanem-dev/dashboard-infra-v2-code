@@ -17,3 +17,4 @@ function prop_(k) {
   if (!v) throw new Error('Propriété manquante : ' + k + ' (lancer installer())');
   return v;
 }
+if (typeof module !== 'undefined') module.exports = { CFG: CFG };
