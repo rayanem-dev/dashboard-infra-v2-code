@@ -57,6 +57,19 @@ CREATE TABLE IF NOT EXISTS modules (
   id TEXT PRIMARY KEY, titre TEXT, icone TEXT, ordre INTEGER DEFAULT 0, actif INTEGER DEFAULT 1
 );
 
+-- Réglages (onglet « Parametres » en ligne, Parametres.gs) : clé/valeur générique, utilisé par plusieurs modules
+-- (ex. signalements.service, signalements.conducteurs...).
+CREATE TABLE IF NOT EXISTS parametres (
+  cle TEXT PRIMARY KEY, valeur TEXT
+);
+
+-- Signalements terrain (apps-script/gateway/Signalements.gs, onglet « Signalements »).
+CREATE TABLE IF NOT EXISTS signalements (
+  id TEXT PRIMARY KEY, cree_le TEXT, par_email TEXT, par_nom TEXT, categorie TEXT, sous_type TEXT, urgence TEXT,
+  puits TEXT, lieu TEXT, lat REAL, lon REAL, precision INTEGER, description TEXT,
+  statut TEXT DEFAULT 'ouvert', statut_par TEXT, statut_le TEXT, note TEXT, alerte TEXT, transmis_le TEXT
+);
+
 -- Premier module métier branché sur la passerelle locale (apps-script/gateway/TitresConge.gs, onglet « TitresConge »).
 CREATE TABLE IF NOT EXISTS titres_conge (
   id TEXT PRIMARY KEY, numero TEXT, cree_le TEXT, cree_par_email TEXT, cree_par TEXT,

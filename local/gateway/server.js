@@ -12,6 +12,8 @@ const { creerStore } = require('./lib/store.js');
 const { creerAuth } = require('./lib/auth.js');
 const { creerTitresConge } = require('./lib/titres-conge.js');
 const { creerSortie } = require('./lib/sortie.js');
+const { creerParametres } = require('./lib/parametres.js');
+const { creerSignalements } = require('./lib/signalements.js');
 const path2 = require('path');
 const Droits = require(path2.join(__dirname, '..', '..', 'apps-script', 'gateway', 'Droits.gs'));
 
@@ -20,6 +22,8 @@ const Store = creerStore(db);
 const Auth = creerAuth(db, Store);
 const TitresConge = creerTitresConge(db, Store, Auth);
 const Sortie = creerSortie(db, Store, Auth, path.join(__dirname, 'data', 'sortie'));
+const Parametres = creerParametres(db);
+const Signalements = creerSignalements(db, Store, Auth, Droits, Parametres);
 
 const app = express();
 app.use(express.text({ type: '*/*', limit: '2mb' }));   // le vrai client (js/api.js) envoie du text/plain (pour éviter la pré-requête CORS)
@@ -77,6 +81,11 @@ function route(req) {
     case 'sortie_envoyer': return Sortie.envoyer(req);
     case 'sortie_supprimer': return Sortie.supprimer(req);
     case 'sortie_tout_supprimer': return Sortie.toutSupprimer(req);
+    // ----- Signalements terrain (apps-script/gateway/Signalements.gs) -----
+    case 'signal_creer': return Signalements.creer(req);
+    case 'signal_liste': return Signalements.liste(req);
+    case 'signal_statut': return Signalements.statut(req);
+    case 'signal_prestataire': return Signalements.prestataire(req);
     default: {
       const e = new Error("Fonction non disponible dans la passerelle locale pour l'instant : « " + req.action + " ».");
       e.code = 'ACTION_INCONNUE'; throw e;
