@@ -20,6 +20,7 @@ const { creerReservation } = require('./lib/reservation.js');
 const { creerReservationBus } = require('./lib/reservation-bus.js');
 const { creerPause } = require('./lib/pause.js');
 const { creerCourriel } = require('./lib/courriel.js');
+const { creerUsageApps } = require('./lib/usage-apps.js');
 const Droits = require(path.join(__dirname, '..', '..', 'apps-script', 'gateway', 'Droits.gs'));
 const Annuaire = require(path.join(__dirname, '..', '..', 'apps-script', 'gateway', 'Annuaire.gs'));
 
@@ -36,6 +37,7 @@ const Reservation = creerReservation(db, Store, Auth, Droits, Annuaire, Parametr
 const ReservationBus = creerReservationBus(db, Store, Auth, Droits, Annuaire, Parametres, Reservation);
 const Pause = creerPause(db, Store, Auth, Droits, Parametres);
 const Courriel = creerCourriel(db, Store, Auth, Droits);
+const UsageApps = creerUsageApps(db, Store, Auth, Droits);
 
 const app = express();
 app.use(express.text({ type: '*/*', limit: '2mb' }));   // le vrai client (js/api.js) envoie du text/plain (pour éviter la pré-requête CORS)
@@ -79,12 +81,13 @@ function route(req) {
     case 'changer_mdp': return Auth.changerMdp(req.token, req.ancien, req.nouveau);
     case 'me': { const u = Auth.userFromToken(req.token); return { user: pubUser(u), acces: acces(u) }; }
     case 'menu': {
-      const u = Auth.userFromToken(req.token);
+      const u = Auth.userFromToken(req.token), usage = UsageApps.pourMenu(u);
       return { user: pubUser(u), mdp_par_defaut: Auth.estParDefaut(u.email), epi_manquants: [], accueil_message: '',
                tc_attente: 0, inventaire: null, vis_propositions: 0,
                menu: Droits.menu(acces(u), Store.table('Modules'), Store.table('Applications'), u.role),
-               rubriques: [], organiser: false, usages: [], populaires: [] };
+               rubriques: [], organiser: false, usages: usage.usages, populaires: usage.populaires };
     }
+    case 'usage_app': return UsageApps.enregistrer(req);
     // ----- Titre de congé (apps-script/gateway/TitresConge.gs) -----
     case 'tc_liste': return TitresConge.liste(req);
     case 'tc_enregistrer': return TitresConge.enregistrer(req);

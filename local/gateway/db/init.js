@@ -82,6 +82,11 @@ CREATE TABLE IF NOT EXISTS vivier (
   fax TEXT, adresse TEXT, commentaire TEXT, source TEXT, cree_par TEXT, cree_le TEXT, maj_par TEXT, maj_le TEXT
 );
 
+-- Usage des applications (apps-script/gateway/UsageApps.gs, onglet « UsageApps »).
+CREATE TABLE IF NOT EXISTS usage_apps (
+  uid TEXT NOT NULL, titre TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, maj_le TEXT, PRIMARY KEY (uid, titre)
+);
+
 -- Premier module métier branché sur la passerelle locale (apps-script/gateway/TitresConge.gs, onglet « TitresConge »).
 CREATE TABLE IF NOT EXISTS titres_conge (
   id TEXT PRIMARY KEY, numero TEXT, cree_le TEXT, cree_par_email TEXT, cree_par TEXT,
