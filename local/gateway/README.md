@@ -26,7 +26,7 @@ les deux existent en parallèle, pour des besoins différents.
   lieu de l'URL Apps Script) — `js/api.js` et `js/garde.js`, qui font tout le travail de transport et de
   contrôle d'accès, sont les **vrais fichiers**, totalement inchangés (ils parlent déjà en `{action, token,
   ...}` / `{ok, ...}` : exactement le contrat que `server.js` reproduit).
-- **5 modules métier branchés** (logique pure réutilisée telle quelle via `require()`, seule l'E/S réécrite en
+- **12 modules branchés** (logique pure réutilisée telle quelle via `require()`, seule l'E/S réécrite en
   SQLite/FS) :
   - **Titre de congé** (`TitresConge.gs`) : `tc_liste/enregistrer/demander/decider/supprimer`.
   - **Dossier de sortie commun** (`Sortie.gs`) : `sortie_liste/imprimer/envoyer/supprimer/tout_supprimer`, sur un
@@ -34,6 +34,14 @@ les deux existent en parallèle, pour des besoins différents.
   - **Signalements terrain** (`Signalements.gs`) : `signal_creer/liste/statut/prestataire`.
   - **Dotation EPI** (`Epi.gs`) : `epi_moi/enregistrer/liste/envoyer_lien`.
   - **Vivier des entreprises** (`Vivier.gs`) : `vivier_liste/enregistrer/supprimer`.
+  - **Réservation de vol et de bus** (`Reservation.gs`, `ReservationBus.gs`) : `reservation_*`,
+    `reservation_bus_*`, avec apprentissage des trajets.
+  - **Interrupteur Pause du portail** (`Pause.gs`) : le vrai `pauseControler_`, appliqué à chaque action.
+  - **Changement d'adresse e-mail** (`CourrielChange.gs` + `Store.renommerEmail`) : `admin_email_changer`.
+  - **Usage des applications** (`UsageApps.gs`) : `usage_app`, et `menu` renvoie désormais de vrais compteurs.
+  - **Journal de connexion et dépannage** (`Connexions.gs`) : `admin_connexions/diagnostic/mdp/test_mail/
+    emails/email_contact`.
+  - **Profil personnel et demandes d'accès** (`Profil.gs`) : `profil_*`, `acces_*`, `photos_mini`.
   - Aucun de ces modules n'envoie d'e-mail réel (pas de SMTP local) : chaque action qui enverrait un message en
     ligne le journalise seulement, en console et dans `Store.journal`.
 
@@ -65,19 +73,30 @@ local/gateway/
   lib/store.js        Store.gs local (même contrat : table/utilisateur/parUid/maj/supprimer/journal)
   lib/auth.js         Auth.gs local (même algorithme et constantes ; sessions/« rester connecté » en SQLite)
   lib/parametres.js   Parametres.gs local minimal (clé/valeur), pour les modules qui lisent des réglages
-  lib/titres-conge.js, lib/sortie.js, lib/signalements.js, lib/epi.js, lib/vivier.js   modules métier (ci-dessus)
+  lib/titres-conge.js, lib/sortie.js, lib/signalements.js, lib/epi.js, lib/vivier.js,
+  lib/reservation.js, lib/reservation-bus.js, lib/pause.js, lib/courriel.js, lib/usage-apps.js,
+  lib/connexions.js, lib/profil.js   les 12 modules branchés (ci-dessus)
   server.js       passerelle (POST /api/gw), route_() étendu action par action, module par module
   public/         vraies pages .html + vrais css/js/img du portail ; seul public/js/config.js est local
 ```
 
 ## Prochaines étapes (module par module, dans l'ordre d'intégration)
 
-63 fichiers `.gs` restants dans `apps-script/gateway/` (Badges, Inventaire, Annuaire, Organigramme, Planning,
-Dotation, Habilitations, Benchmark, Réservations, Transport, Rapports, Divergences, CpmJournal...), chacun avec
-son `module.exports` pur déjà testé — à brancher un par un dans `route()` (`server.js`), avec sa propre page
-copiée dans `public/` et ses tables SQLite. Travail de fond, pas fini en une fois : chaque module suit le même
-canevas que les 5 déjà branchés (reprendre la logique pure telle quelle, réécrire seulement l'E/S Sheets →
-SQLite, copier la vraie page, tester avant de committer).
+Une cinquantaine de fichiers `.gs` restants dans `apps-script/gateway/` (Badges, Inventaire, Annuaire,
+Organigramme, Planning/Modifications/Simulation, Dotation, Habilitations, Benchmark, Transport, Rapports,
+Divergences, CpmJournal, Note d'intérim...), chacun avec son `module.exports` pur déjà testé — à brancher un par
+un dans `route()` (`server.js`), avec sa propre page copiée dans `public/` et ses tables SQLite. Travail de fond,
+pas fini en une fois : chaque module suit le même canevas que les 12 déjà branchés (reprendre la logique pure
+telle quelle, réécrire seulement l'E/S Sheets → SQLite, copier la vraie page, tester avant de committer).
+
+Modules volontairement repoussés (pas sans objet, juste plus coûteux à porter fidèlement) :
+- **Planning/Modifications/Simulation** : sous-système à plusieurs fichiers imbriqués (rotations, corrections,
+  demandes de modification avec verrou) — Planning.gs et Cycle.gs sont déjà 100 % purs et prêts, mais
+  Modifications.gs (le gros morceau, actions/décisions) n'a pas encore été étudié en détail.
+- **Note d'intérim** (`NoteInterim.gs`) : nécessite un vrai modèle Google Docs à récupérer et adapter, comme
+  pour les modèles « Autorisation »/« Macaron » de Prise en charge.
+- **Badges, Habilitations, Divergences, Organigramme/Annuaire** : dépendent de données externes non
+  reproductibles en local (BDDORGA, enquêtes administratives sur Drive).
 
 - Import réel des utilisateurs (BDDORGA n'existe pas en local : saisie/CSV à définir, sur le modèle de l'import
   CSV du Suivi CPM dans `local/pec/`).
