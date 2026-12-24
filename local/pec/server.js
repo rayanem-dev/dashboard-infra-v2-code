@@ -10,6 +10,7 @@ const fs = require('fs');
 const { ouvrir } = require('./db/init.js');
 const moteur = require('./lib/moteur.js');
 const { remplir, htmlVersPdf } = require('./lib/pdf.js');
+const { appliquerSitesAutorisationHtml_, appliquerSitesMacaronHtml_, cocherNuitHtml_ } = require('./lib/sites.js');
 
 const db = ouvrir();
 const app = express();
@@ -162,6 +163,10 @@ FN.soumettreFormulairePEC = async function (formData) {
     }
 
     const macarons = [];
+    const avertAuto = [];
+    const cleSites = moteur.cleSitesPrestataire_(prestataire);
+    const sitesMemo = cleSites ? sitesDuContratLocal_(cleSites) : null;
+    if (!sitesMemo && b.genererAuto && b.avertirSites) avertAuto.push("Aucun site coché : aucun choix mémorisé pour ce contrat. Utilisez le bouton « 🏢 Sites » de l'autorisation générée.");
     for (let k = 0; k < lotsAuto.length; k++) {
       const g = lotsAuto[k];
       const df = moteur.datesFin_({
@@ -179,7 +184,7 @@ FN.soumettreFormulairePEC = async function (formData) {
         const chauffeurs = Array.isArray(veh.chauffeurs) && veh.chauffeurs.length ? veh.chauffeurs : [{ nom: veh.nom, prenom: veh.prenom }];
         const numeroAutorisation = 'VEH' + String(idx + 1).padStart(3, '0'), numeroMacaron = 'MAC' + String(idx + 1).padStart(3, '0');
 
-        const htmlAuto = remplir(GABARIT_AUTO, Object.assign({}, baseRemplacements, {
+        let htmlAuto = remplir(GABARIT_AUTO, Object.assign({}, baseRemplacements, {
           '{{Numero}}': numeroAutorisation, '{{Periode}}': 'Du ' + jour + ' Au ' + finAuto,
           '{{Nom1}}': chauffeurs[0]?.nom || '', '{{Pr&eacute;nom1}}': chauffeurs[0]?.prenom || '',
           '{{Nom2}}': chauffeurs[1]?.nom || '', '{{Pr&eacute;nom2}}': chauffeurs[1]?.prenom || '',
@@ -188,16 +193,19 @@ FN.soumettreFormulairePEC = async function (formData) {
           '{{TypeVehicule1}}': veh.typeVehicule || '', '{{Immatriculation1}}': veh.immatriculation || '',
           '{{TypeVehicule2}}': '', '{{Immatriculation2}}': '', '{{TypeVehicule3}}': '', '{{Immatriculation3}}': ''
         }));
+        htmlAuto = appliquerSitesAutorisationHtml_(htmlAuto, sitesMemo);
+        if (b.travailNuit) htmlAuto = cocherNuitHtml_(htmlAuto, true);
         const nomAuto = 'Autorisation_' + nettoyerNomFichier(entreprise) + '_' + nettoyerNomFichier(jour) + '_' + nettoyerNomFichier(veh.immatriculation) + '.pdf';
         const cheminAuto = path.join(DOSSIER_PDF, nomAuto);
         await htmlVersPdf(htmlAuto, cheminAuto, false);
         db.prepare('INSERT INTO fichiers_generes (demande_id, type, nom_fichier, chemin) VALUES (?, ?, ?, ?)').run(demandeId, 'autorisation', nomAuto, cheminAuto);
         liens.push({ nom: "Autorisation d'accès" + etiquette + ' (PDF)', url: '/api/pec/fichier/' + encodeURIComponent(nomAuto) });
 
-        const htmlMacaron = remplir(GABARIT_MACARON, Object.assign({}, baseRemplacements, {
+        let htmlMacaron = remplir(GABARIT_MACARON, Object.assign({}, baseRemplacements, {
           '{{Numero}}': numeroMacaron, '{{Periode}}': 'Du ' + jour + ' Au ' + finMacaron,
           '{{TypeVehicule}}': veh.typeVehicule || '', '{{Immatriculation}}': veh.immatriculation || ''
         }));
+        htmlMacaron = appliquerSitesMacaronHtml_(htmlMacaron, sitesMemo);
         const nomMacaron = 'Macaron_' + nettoyerNomFichier(entreprise) + '_' + nettoyerNomFichier(jour) + '_' + nettoyerNomFichier(veh.immatriculation) + '.pdf';
         const cheminMacaron = path.join(DOSSIER_PDF, nomMacaron);
         await htmlVersPdf(htmlMacaron, cheminMacaron, true);
@@ -209,6 +217,7 @@ FN.soumettreFormulairePEC = async function (formData) {
 
     let message = 'Génération terminée avec succès (locale).';
     if (b.genererPEC && dedup.ignores.length) message += '\n' + dedup.ignores.length + ' doublon(s) ignoré(s) dans la prise en charge : ' + dedup.ignores.join(', ') + '.';
+    avertAuto.forEach(x => { message += '\n⚠ ' + x; });
     return { success: true, message, liens, macarons };
   } catch (e) { return { success: false, message: e.message }; }
 };
@@ -232,10 +241,22 @@ FN.lireFichierPourImpression = function (fileId) {
   return { success: true, nom: l.nom_fichier, base64: fs.readFileSync(l.chemin).toString('base64') };
 };
 
-// ----- Sites concernés par contrat (mémoire simple, remplace le stockage « sites » du classeur) -----
-const SITES = {};
-FN.lireSitesContrat = function (prestataire) { return SITES[prestataire] || null; };
-FN.definirSitesContrat = function (prestataire, sites) { SITES[prestataire] = sites; return { success: true }; };
+// ----- Sites concernés par contrat : table sites_memo (remplace SITES_PAR_CONTRAT de PropertiesService en ligne) -----
+function sitesDuContratLocal_(cle) {
+  const l = db.prepare('SELECT coches_json FROM sites_memo WHERE cle = ?').get(cle);
+  return l ? JSON.parse(l.coches_json) : null;
+}
+FN.lireSitesContrat = function (prestataire) {
+  const cle = moteur.cleSitesPrestataire_(prestataire);
+  return { success: true, cle, liste: moteur.SITES_AUTORISATION, coches: cle ? sitesDuContratLocal_(cle) : null };
+};
+FN.definirSitesContrat = function (prestataire, sites) {
+  const cle = moteur.cleSitesPrestataire_(prestataire);
+  if (!cle) return { success: false, error: 'Contrat inconnu.' };
+  const coches = moteur.SITES_AUTORISATION.filter(s => (Array.isArray(sites) ? sites : []).indexOf(s) !== -1);
+  db.prepare('INSERT INTO sites_memo (cle, coches_json) VALUES (?, ?) ON CONFLICT(cle) DO UPDATE SET coches_json = excluded.coches_json').run(cle, JSON.stringify(coches));
+  return { success: true, cle, coches };
+};
 
 // ----- Hors du périmètre de ce prototype (nécessitent Gmail, OCR Gemini, ou l'édition de Google Docs) : réponses neutres, jamais de crash. -----
 const NON_DISPONIBLE = () => ({ success: false, message: 'Non disponible dans le prototype local pour l’instant.' });

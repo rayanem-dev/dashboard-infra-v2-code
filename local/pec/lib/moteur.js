@@ -9,9 +9,17 @@ const CodeJs = require(path.join(__dirname, '..', '..', '..', 'apps-script', 'pr
 const LecturePEC = require(path.join(__dirname, '..', '..', '..', 'apps-script', 'prise-en-charge', 'LecturePEC.gs'));
 const {
   datesFin_, dateLue_, finContrat_, cleContratCpm_, pecColonneEntreprise_, pecRemplacementContrat_, pecChoixCases_, pecEstSh_,
-  repartirParBase_, EMPUTATIONS, BASES, PEC_LOGO_B64_
+  repartirParBase_, EMPUTATIONS, BASES, PEC_LOGO_B64_, SITES_AUTORISATION
 } = CodeJs;
 const { pecSansContrat_, pecDedoublonner_, PEC_ORGANISME } = LecturePEC;
+
+// cleSitesPrestataire_ (Code.js) appelle pecSansContrat_ : en Apps Script, Code.js et LecturePEC.gs partagent le même
+// espace global, donc ça marche telle quelle ; en Node (deux module.exports séparés), ce n'est pas le cas — reprise
+// ici à l'identique (une ligne), avec le pecSansContrat_ déjà importé de LecturePEC.gs.
+function cleSitesPrestataire_(prestataire) {
+  const t = String(prestataire || '').trim(), p = t.split(' - ');
+  return pecSansContrat_(t) ? p.slice(0, 2).join(' - ').trim() : (p[0] || '').trim();
+}
 
 /** Fin de contrat lue dans la table suivi_cpm (SQLite) — même ordre de priorité et même tolérance aux espaces/casse
  *  que le Suivi CPM réel (lireFinContratCpm_ de Code.js) : fin après prolongation 2 / 1, sinon échéance, sinon ODS + durée. */
@@ -48,5 +56,6 @@ function apercuMacaron(db, { prestataire, dateDepart, valable2Mois }) {
 
 module.exports = {
   CodeJs, pecSansContrat_, pecDedoublonner_, lireFinContratLocal_, apercuMacaron, datesFin_, dateLue_, cleContratCpm_,
-  pecColonneEntreprise_, pecRemplacementContrat_, pecChoixCases_, pecEstSh_, repartirParBase_, EMPUTATIONS, BASES, PEC_LOGO_B64_, PEC_ORGANISME
+  pecColonneEntreprise_, pecRemplacementContrat_, pecChoixCases_, pecEstSh_, repartirParBase_, EMPUTATIONS, BASES, PEC_LOGO_B64_, PEC_ORGANISME,
+  cleSitesPrestataire_, SITES_AUTORISATION
 };

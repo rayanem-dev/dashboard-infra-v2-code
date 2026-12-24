@@ -19,6 +19,11 @@ CREATE TABLE IF NOT EXISTS suivi_cpm (
   fin_apres_prolongation_2 TEXT
 );
 
+CREATE TABLE IF NOT EXISTS sites_memo (
+  cle TEXT PRIMARY KEY,              -- cleSitesPrestataire_(prestataire) : numéro de contrat, ou « Visite sur site - Organisme »
+  coches_json TEXT NOT NULL          -- JSON : liste des sites cochés (SITES_AUTORISATION), comme SITES_PAR_CONTRAT (PropertiesService) en ligne
+);
+
 CREATE TABLE IF NOT EXISTS organismes (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   nom TEXT NOT NULL,

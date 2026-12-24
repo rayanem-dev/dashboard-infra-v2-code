@@ -57,13 +57,20 @@ depuis un autre poste du réseau local). L'alimentation du Suivi CPM local se fa
   soumission (comme le vrai formulaire), avec le tableau multi-personnes et la répartition par base de vie.
 - La vraie page `prise-en-charge.html` se sert correctement (`GET /prise-en-charge.html` → 200), avec ses
   véritables icônes et son CSS.
+- Sites concernés mémorisés pour un contrat (bouton « Sites ») → les 10 lignes OUI/NON de l'autorisation et les
+  badges du macaron sont cochés/décochés en conséquence dans le PDF (vérifié visuellement, y compris les sites
+  accentués « Aéroport », « Direction Régionale », « POSTE BLINDÉ »). Travail de nuit coché → case « Nuit » de
+  l'autorisation cochée dans le PDF.
 
 ## Fonctions couvertes par le dispatcher local (`server.js`, objet `FN`)
 
 Complètes : `obtenirOptionsFormulaire`, `actualiserPrestatairesWeb`, `ajouterOrganisme`, `apercuMacaron`,
 `soumettreFormulairePEC` (Prise en charge + Autorisation/Macaron), `listerFichiersGeneres`,
-`lireFichierPourImpression`, `supprimerFichierGenere`, `lireSitesContrat`/`definirSitesContrat` (mémoire simple,
-pas encore persistée en base).
+`lireFichierPourImpression`, `supprimerFichierGenere`, `lireSitesContrat`/`definirSitesContrat` (persistées en
+base, table `sites_memo`) **et répercutées dans le PDF** : les sites cochés (`lib/sites.js`,
+`appliquerSitesAutorisationHtml_`/`appliquerSitesMacaronHtml_`, même règle que `appliquerSitesAutorisation_`/
+`appliquerSitesMacaron_` de Code.js) et la case « Nuit » de l'autorisation (`cocherNuitHtml_`, cochée quand
+`travailNuit` est demandé — même règle que `cocherNuit_`).
 
 Non disponibles pour l'instant (répondent proprement, sans jamais faire planter la page) : `rechercherPersonnes`
 (annuaire), `verifierEnquetes`/`historiquePEC`/`memoirePEC`, `envoyerFichierParMail` (pas de SMTP local),
@@ -71,10 +78,7 @@ Non disponibles pour l'instant (répondent proprement, sans jamais faire planter
 pertinent ici), `effacerToutWeb`, `definirSitesFichier`/`lireSitesFichier`, `verifierAutorisationsVehicules`.
 
 Non reprises dans ce prototype : le bandeau d'annonce (`js/diffusion.js`) et le pied de page (`js/pied.js`,
-brique `basdepage`), qui dépendent de la passerelle en ligne. Dans le document généré : le tableau des sites
-(OUI/NON) reste figé (le mémoire `lireSitesContrat`/`definirSitesContrat` existe côté serveur mais n'est pas
-encore répercuté dans le PDF — `appliquerSitesAutorisation_`/`appliquerSitesMacaron_` de Code.js à reprendre), et
-la case « Nuit » de l'autorisation n'est pas cochée automatiquement par `travailNuit` (`cocherNuit_` à reprendre).
+brique `basdepage`), qui dépendent de la passerelle en ligne.
 
 ## Pas encore fait (prochaines étapes si on continue dans cette voie)
 
