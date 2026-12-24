@@ -48,8 +48,10 @@ CREATE TABLE IF NOT EXISTS exceptions (
 );
 -- Catalogue des applications (onglet « Applications ») : mêmes colonnes que Droits.menu() attend (Droits.gs, réutilisé
 -- tel quel) — une ligne par page .html de la soixantaine d'applications du portail.
+-- Mêmes colonnes que l'onglet réel (Setup.gs/SCHEMA_.Applications) : module, titre, description, emoji, url,
+-- niveau_min, roles, rubrique (+ vision, ordre, actif, propres à la passerelle).
 CREATE TABLE IF NOT EXISTS applications (
-  nom TEXT, url TEXT NOT NULL, module TEXT NOT NULL, roles TEXT, niveau_min INTEGER DEFAULT 1,
+  titre TEXT, url TEXT NOT NULL, module TEXT NOT NULL, roles TEXT, niveau_min INTEGER DEFAULT 1,
   vision TEXT, description TEXT, emoji TEXT, rubrique TEXT, ordre INTEGER DEFAULT 0, actif INTEGER DEFAULT 1
 );
 -- Catalogue des modules (onglet « Modules ») : mêmes colonnes que Droits.menu() attend pour le « catalogue ».
@@ -85,6 +87,15 @@ CREATE TABLE IF NOT EXISTS vivier (
 -- Usage des applications (apps-script/gateway/UsageApps.gs, onglet « UsageApps »).
 CREATE TABLE IF NOT EXISTS usage_apps (
   uid TEXT NOT NULL, titre TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, maj_le TEXT, PRIMARY KEY (uid, titre)
+);
+
+-- Profil personnel (apps-script/gateway/Profil.gs, onglets « Profils » et « DemandesAcces »).
+CREATE TABLE IF NOT EXISTS profils (
+  email TEXT PRIMARY KEY, nom_affiche TEXT, civilite TEXT, telephone TEXT, date_integration TEXT,
+  wifi_user TEXT, photo_mini TEXT, photo TEXT, maj_le TEXT
+);
+CREATE TABLE IF NOT EXISTS demandes_acces (
+  numero TEXT PRIMARY KEY, email TEXT, titre TEXT, motif TEXT, statut TEXT, cree_le TEXT, traite_par TEXT, traite_le TEXT
 );
 
 -- Premier module métier branché sur la passerelle locale (apps-script/gateway/TitresConge.gs, onglet « TitresConge »).

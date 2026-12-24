@@ -22,6 +22,7 @@ const { creerPause } = require('./lib/pause.js');
 const { creerCourriel } = require('./lib/courriel.js');
 const { creerUsageApps } = require('./lib/usage-apps.js');
 const { creerConnexions } = require('./lib/connexions.js');
+const { creerProfil } = require('./lib/profil.js');
 const Droits = require(path.join(__dirname, '..', '..', 'apps-script', 'gateway', 'Droits.gs'));
 const Annuaire = require(path.join(__dirname, '..', '..', 'apps-script', 'gateway', 'Annuaire.gs'));
 
@@ -40,6 +41,7 @@ const Pause = creerPause(db, Store, Auth, Droits, Parametres);
 const Courriel = creerCourriel(db, Store, Auth, Droits);
 const UsageApps = creerUsageApps(db, Store, Auth, Droits);
 const Connexions = creerConnexions(db, Store, Auth, Droits, Annuaire);
+const Profil = creerProfil(db, Store, Auth, Droits, Annuaire, pubUser);
 
 const app = express();
 app.use(express.text({ type: '*/*', limit: '2mb' }));   // le vrai client (js/api.js) envoie du text/plain (pour éviter la pré-requête CORS)
@@ -86,6 +88,16 @@ function route(req) {
     case 'admin_test_mail': return Connexions.testMail(req);
     case 'admin_emails': return Connexions.emailsControle(req);
     case 'admin_email_contact': return Connexions.emailContact(req);
+    // ----- Profil personnel (apps-script/gateway/Profil.gs) -----
+    case 'profil_enregistrer': return Profil.enregistrer(req);
+    case 'profil_moi': return Profil.moi(req);
+    case 'profil_maj': return Profil.maj(req);
+    case 'profil_photo': return Profil.photo(req);
+    case 'photos_mini': return Profil.photosMini(req);
+    case 'acces_demander': return Profil.demander(req);
+    case 'profil_correction': return Profil.correction(req);
+    case 'acces_demandes': return Profil.demandes(req);
+    case 'acces_traiter': return Profil.traiter(req);
     case 'logout': Auth.logout(req.token, req.rt); return {};
     case 'changer_mdp': return Auth.changerMdp(req.token, req.ancien, req.nouveau);
     case 'me': { const u = Auth.userFromToken(req.token); return { user: pubUser(u), acces: acces(u) }; }
