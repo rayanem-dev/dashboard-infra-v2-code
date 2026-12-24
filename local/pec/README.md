@@ -43,8 +43,20 @@ npm install
 node server.js
 ```
 Puis ouvrir `http://localhost:3800/prise-en-charge.html` (ou `http://<ip-du-poste>:3800/prise-en-charge.html`
-depuis un autre poste du réseau local). L'alimentation du Suivi CPM local se fait pour l'instant par
-`POST /api/suivi-cpm` (voir « Pas encore fait » : un vrai import Excel viendra remplacer cette saisie manuelle).
+depuis un autre poste du réseau local). Le Suivi CPM local s'alimente soit à la main (`POST /api/suivi-cpm`), soit
+par import CSV via la page `http://localhost:3800/admin-suivi-cpm.html` (export du vrai Suivi CPM Google Sheets,
+onglet « suivi » : Fichier → Télécharger → CSV) — voir « Import du Suivi CPM » ci-dessous.
+
+## Import du Suivi CPM
+
+Plutôt qu'une dépendance npm risquée pour lire un vrai `.xlsx` (zip, vulnérabilités connues sans correctif côté
+SheetJS/exceljs — `npm audit`), l'import se fait en **CSV** : export natif de Google Sheets, aucune bibliothèque de
+lecture de zip nécessaire (`lib/csv.js`, zéro dépendance). Mêmes colonnes que `lireFinContratCpm_` /
+`synchroniserPrestataires` (Code.js) : N°Dossier (C), Intitulé (D), Statut (I), Entreprise (M), N°Contrat (N), date
+ODS (Q), durée en jours (R), Échéance (S), fin après prolongation 1/2 (AQ/AR) — données à partir de la 3e ligne.
+`POST /api/suivi-cpm/import` (champ `fichier`, multipart) **remplace** tout le Suivi CPM local (comme
+`synchroniserPrestataires` reconstruit l'onglet Config), jamais une fusion ligne à ligne. Page d'import :
+`public/admin-suivi-cpm.html`.
 
 ## Testé et confirmé (24/12/2026)
 
@@ -57,6 +69,9 @@ depuis un autre poste du réseau local). L'alimentation du Suivi CPM local se fa
   soumission (comme le vrai formulaire), avec le tableau multi-personnes et la répartition par base de vie.
 - La vraie page `prise-en-charge.html` se sert correctement (`GET /prise-en-charge.html` → 200), avec ses
   véritables icônes et son CSS.
+- Import CSV du Suivi CPM (2 lignes d'en-tête, une ligne vide au milieu du tableau, une ligne sans entreprise) →
+  seules les lignes avec N°Contrat ET Entreprise sont reprises, dans le bon ordre (les positions ne sont pas
+  décalées par la ligne vide).
 - Sites concernés mémorisés pour un contrat (bouton « Sites ») → les 10 lignes OUI/NON de l'autorisation et les
   badges du macaron sont cochés/décochés en conséquence dans le PDF (vérifié visuellement, y compris les sites
   accentués « Aéroport », « Direction Régionale », « POSTE BLINDÉ »). Travail de nuit coché → case « Nuit » de
@@ -82,7 +97,6 @@ brique `basdepage`), qui dépendent de la passerelle en ligne.
 
 ## Pas encore fait (prochaines étapes si on continue dans cette voie)
 
-- Import du Suivi CPM depuis un fichier Excel réel (actuellement : `POST /api/suivi-cpm`, saisie manuelle).
 - Les fonctions listées ci-dessus comme « non disponibles ».
 - Authentification (comptes locaux ou annuaire de la division) — aucune pour l'instant.
 - Sauvegarde du dossier `data/` (pas de sauvegarde automatique façon Drive ici).

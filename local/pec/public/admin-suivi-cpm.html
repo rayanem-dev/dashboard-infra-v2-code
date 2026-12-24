@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Suivi CPM local — import</title>
+<style>
+  body { font-family: Arial, sans-serif; max-width: 640px; margin: 24px auto; color: #1c1c1c; }
+  h1 { font-size: 18px; }
+  .aide { background: #f8f9fa; border: 1px solid #e5e7eb; border-radius: 6px; padding: 10px 14px; font-size: 13px; color: #444; }
+  table { border-collapse: collapse; width: 100%; margin-top: 16px; font-size: 12px; }
+  td, th { border: 1px solid #ddd; padding: 4px 6px; text-align: left; }
+  #msg { margin-top: 10px; font-weight: bold; }
+</style></head>
+<body>
+  <h1>Suivi CPM local — import (outil d'administration, hors formulaire)</h1>
+  <p class="aide">
+    Dans le Suivi CPM (Google Sheets, onglet « suivi ») : <b>Fichier → Télécharger → Valeurs séparées par une
+    virgule (.csv)</b>, puis choisir ce fichier ici. Remplace entièrement le Suivi CPM local (comme la
+    synchronisation « Config » en ligne). Colonnes lues : N°Contrat (N), Entreprise (M), Intitulé (D), date ODS (Q),
+    durée en jours (R), Échéance (S), fin après prolongation 1/2 (AQ/AR) — données à partir de la 3<sup>e</sup> ligne.
+  </p>
+  <form id="f">
+    <input type="file" id="fichier" accept=".csv">
+    <button type="submit">Importer</button>
+  </form>
+  <div id="msg"></div>
+  <table id="tab"><thead><tr><th>Contrat</th><th>Entreprise</th><th>Intitulé</th><th>Échéance</th><th>Prolong. 1</th><th>Prolong. 2</th></tr></thead><tbody></tbody></table>
+<script>
+  function charger() {
+    fetch('/api/suivi-cpm').then(r => r.json()).then(function (lignes) {
+      document.querySelector('#tab tbody').innerHTML = lignes.map(function (l) {
+        return '<tr><td>' + l.numero_contrat + '</td><td>' + l.entreprise + '</td><td>' + l.intitule + '</td><td>' + l.echeance + '</td><td>' + l.fin_apres_prolongation_1 + '</td><td>' + l.fin_apres_prolongation_2 + '</td></tr>';
+      }).join('');
+    });
+  }
+  document.getElementById('f').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var f = document.getElementById('fichier').files[0], msg = document.getElementById('msg');
+    if (!f) { msg.textContent = 'Choisis un fichier .csv.'; return; }
+    var fd = new FormData(); fd.append('fichier', f);
+    msg.textContent = 'Import en cours...';
+    fetch('/api/suivi-cpm/import', { method: 'POST', body: fd }).then(function (r) { return r.json(); }).then(function (j) {
+      msg.textContent = j.success ? (j.nombre + ' ligne(s) importée(s).') : ('Erreur : ' + j.error);
+      if (j.success) charger();
+    }).catch(function (e) { msg.textContent = 'Erreur : ' + e.message; });
+  });
+  charger();
+</script>
+</body></html>

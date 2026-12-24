@@ -11,6 +11,9 @@ const { ouvrir } = require('./db/init.js');
 const moteur = require('./lib/moteur.js');
 const { remplir, htmlVersPdf } = require('./lib/pdf.js');
 const { appliquerSitesAutorisationHtml_, appliquerSitesMacaronHtml_, cocherNuitHtml_ } = require('./lib/sites.js');
+const { analyserCsv, lignesSuiviCpm } = require('./lib/csv.js');
+const multer = require('multer');
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
 const db = ouvrir();
 const app = express();
@@ -34,7 +37,7 @@ function dateAAMMJJ(iso) {   // "aaaa-mm-jj" (input HTML date) -> "jj/mm/aaaa", 
   return d ? fmtDate(d) : '';
 }
 
-// ---------- Suivi CPM (saisie manuelle pour le prototype ; un import Excel/CSV viendra ensuite si cette approche est retenue) ----------
+// ---------- Suivi CPM : saisie manuelle, ou import CSV (export Google Sheets de l'onglet "suivi" du Suivi CPM réel) ----------
 app.get('/api/suivi-cpm', (req, res) => {
   res.json(db.prepare('SELECT * FROM suivi_cpm ORDER BY id DESC').all());
 });
@@ -45,6 +48,22 @@ app.post('/api/suivi-cpm', (req, res) => {
               VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(
     b.numero_contrat, b.entreprise || '', b.intitule || '', b.date_ods || '', b.duree_jours || '', b.echeance || '', b.fin_apres_prolongation_1 || '', b.fin_apres_prolongation_2 || '');
   res.json({ success: true });
+});
+// Remplace tout le Suivi CPM local par le contenu du CSV envoyé (même principe que synchroniserPrestataires : le
+// classeur réel est toujours la référence, la table locale est reconstruite à chaque import, jamais fusionnée).
+app.post('/api/suivi-cpm/import', upload.single('fichier'), (req, res) => {
+  if (!req.file) return res.status(400).json({ success: false, error: 'Aucun fichier reçu (champ "fichier").' });
+  try {
+    const lignes = lignesSuiviCpm(analyserCsv(req.file.buffer.toString('utf8')));
+    if (!lignes.length) return res.status(400).json({ success: false, error: "Aucune ligne exploitable (vérifier l'export : en-têtes sur 2 lignes, N°Contrat en colonne N, Entreprise en colonne M)." });
+    const inserer = db.prepare(`INSERT INTO suivi_cpm (numero_contrat, entreprise, intitule, date_ods, duree_jours, echeance, fin_apres_prolongation_1, fin_apres_prolongation_2)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)`);
+    db.exec('BEGIN');
+    db.prepare('DELETE FROM suivi_cpm').run();
+    lignes.forEach(l => inserer.run(l.numero_contrat, l.entreprise, l.intitule, l.date_ods, l.duree_jours, l.echeance, l.fin_apres_prolongation_1, l.fin_apres_prolongation_2));
+    db.exec('COMMIT');
+    res.json({ success: true, nombre: lignes.length });
+  } catch (e) { try { db.exec('ROLLBACK'); } catch (e2) { /* rien à annuler */ } res.status(500).json({ success: false, error: e.message }); }
 });
 
 // ================== Fonctions « fn » appelées par la vraie page prise-en-charge.html (google.script.run.<fn>(...)) ==================
