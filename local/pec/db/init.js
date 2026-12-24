@@ -19,6 +19,14 @@ CREATE TABLE IF NOT EXISTS suivi_cpm (
   fin_apres_prolongation_2 TEXT
 );
 
+CREATE TABLE IF NOT EXISTS organismes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  nom TEXT NOT NULL,
+  detail TEXT,
+  emputation TEXT,
+  base TEXT
+);
+
 CREATE TABLE IF NOT EXISTS pec_demandes (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   cree_le TEXT NOT NULL DEFAULT (datetime('now')),
@@ -26,9 +34,18 @@ CREATE TABLE IF NOT EXISTS pec_demandes (
   numero_contrat TEXT,
   entreprise TEXT,
   intitule_contrat TEXT,
+  emputation TEXT,
+  base TEXT,
+  date_arrivee TEXT,                -- aaaa-mm-jj
   date_depart TEXT,                 -- aaaa-mm-jj
   valable_2_mois INTEGER NOT NULL DEFAULT 0,
   travail_nuit INTEGER NOT NULL DEFAULT 0,
+  hebergement INTEGER NOT NULL DEFAULT 0,
+  restauration INTEGER NOT NULL DEFAULT 0,
+  numero_chambre TEXT,
+  remplacement INTEGER NOT NULL DEFAULT 0,
+  renouvellement INTEGER NOT NULL DEFAULT 0,
+  fonction_observation INTEGER NOT NULL DEFAULT 0,
   personnes_json TEXT NOT NULL,
   vehicules_json TEXT NOT NULL
 );

@@ -1,0 +1,1206 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Prise en charge et autorisation d'accès – Division Infrastructure RNS</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="same-origin">
+<meta name="theme-color" content="#E85D04">
+<link rel="icon" type="image/png" sizes="32x32" href="img/icones/pec-32.png">
+<link rel="apple-touch-icon" href="img/icones/pec-192.png">
+<link rel="manifest" href="manifest.json">
+<script>
+// Prototype local : le formulaire d'origine (identique au portail en ligne) appelle google.script.run.xxx(...) ;
+// ici chaque appel part directement vers le serveur local (pas de jeton, pas de Google, pas de mode démo).
+window.google = { script: { run: (function () {
+  function chaine(ok, ko) {
+    return new Proxy({}, { get: function (_, nom) {
+      if (nom === 'withSuccessHandler') return function (f) { return chaine(f, ko); };
+      if (nom === 'withFailureHandler') return function (f) { return chaine(ok, f); };
+      return function () {
+        var args = Array.prototype.slice.call(arguments);
+        fetch('/api/pec', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fn: String(nom), args: args }) })
+          .then(function (r) { return r.json(); })
+          .then(function (j) { if (j.success === false) { if (ko) ko(new Error(j.error || 'Erreur')); else if (window.console) console.error(j.error); } else if (ok) ok(j.r); },
+                function (e) { if (ko) ko(e); else if (window.console) console.error(e); });
+      };
+    } });
+  }
+  return chaine(null, null);
+})() } };
+</script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+  :root {
+    --orange-main: #E85D04; --orange-light: #F48C06; --gray-dark: #1A1A2E; --gray-mid: #2D2D44;
+    --gray-light: #F8F9FA; --white: #FFFFFF; --text-dark: #1C1C1C; --text-muted: #6B7280;
+    --border: #E5E7EB; --green: #16A34A; --blue: #2563EB; --red: #DC2626; --teal: #0D9488; --gray-btn: #4B5563;
+    --shadow-card: 0 4px 20px rgba(232,93,4,0.10), 0 1px 4px rgba(0,0,0,0.06);
+    --shadow-hover: 0 8px 32px rgba(232,93,4,0.22), 0 2px 8px rgba(0,0,0,0.10);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Inter', sans-serif; background: #F5F5F0; color: var(--text-dark); min-height: 100vh; }
+  header { background: linear-gradient(135deg, #1A1A2E 0%, #16213E 60%, #0F3460 100%); position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 20px rgba(0,0,0,0.4); }
+  .header-inner { max-width: 1000px; margin: 0 auto; padding: 12px 24px; display: flex; align-items: center; gap: 16px; }
+  .logo-circle { width: 52px; height: 52px; background: linear-gradient(135deg, var(--orange-main), var(--orange-light)); border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 800; color: white; box-shadow: 0 4px 14px rgba(232,93,4,0.5); flex-shrink: 0; }
+  .logo-text h1 { font-size: 18px; font-weight: 700; color: white; }
+  .logo-text p { font-size: 11px; color: rgba(255,255,255,0.55); margin-top: 2px; letter-spacing: 0.5px; text-transform: uppercase; }
+
+  main { max-width: 1000px; margin: 0 auto; padding: 14px 20px 60px; }
+  main > .section-title:first-child { margin-top: 0; }
+  .aide-btn { display: none !important; }
+  .section-title { font-size: 15px; font-weight: 700; color: var(--gray-dark); text-transform: uppercase; letter-spacing: 0.6px; margin: 32px 0 14px; }
+  .section-title:first-child { margin-top: 0; }
+
+  /* Barre d'actions — boutons colorés */
+  .actions-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+  .action-btn {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+    border: none; border-radius: 16px; padding: 18px 10px; cursor: pointer; color: white; font-family: inherit;
+    font-size: 12.5px; font-weight: 700; text-align: center; box-shadow: var(--shadow-card);
+    transition: box-shadow 0.2s, transform 0.15s; line-height: 1.3;
+  }
+  .action-btn:hover { box-shadow: var(--shadow-hover); transform: translateY(-2px); }
+  .action-btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+  .action-btn .icon { font-size: 24px; }
+  .btn-actualiser { background: linear-gradient(135deg, var(--blue), #3B82F6); }
+  .btn-effacer { background: linear-gradient(135deg, var(--red), #EF4444); }
+  .btn-charger { background: linear-gradient(135deg, var(--green), #22C55E); }
+  .btn-generer { background: linear-gradient(135deg, var(--orange-main), var(--orange-light)); }
+  .btn-imprimer { background: linear-gradient(135deg, var(--gray-btn), #6B7280); }
+  .btn-dossier { background: linear-gradient(135deg, var(--teal), #14B8A6); }
+
+  /* Carte formulaire */
+  /* Fichiers à imprimer : même présentation que Dotation */
+  #historique { display: flex; flex-direction: column; gap: 8px; max-height: 340px; overflow-y: auto; padding: 2px; }
+  #historique .placeholder { font-size: 13px; color: var(--text-muted); font-style: italic; }
+  .histo-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1.5px solid var(--border); border-radius: 10px; flex-wrap: wrap; }
+  .histo-tag { font-size: 10px; font-weight: 800; padding: 3px 7px; border-radius: 6px; text-transform: uppercase; flex-shrink: 0; background: #FFE8D6; color: var(--orange-main); }
+  .histo-tag.autorisation { background: #DBEAFE; color: var(--blue); } .histo-tag.macaron { background: #DCFCE7; color: var(--green); } .histo-tag.pdf { background: #F3F4F6; color: var(--gray-btn); }
+  .histo-info { flex: 1; min-width: 140px; } .histo-nom { font-size: 13px; font-weight: 600; color: var(--text-dark); overflow-wrap: anywhere; } .histo-date { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+  .histo-links { display: flex; gap: 6px; flex-shrink: 0; align-items: center; }
+  .histo-links a, .histo-links button.mail, .histo-links button.impr { text-decoration: none; border: 0; font-family: inherit; background: #FFE8D6; color: var(--orange-main); font-size: 11px; font-weight: 700; padding: 6px 9px; border-radius: 7px; white-space: nowrap; cursor: pointer; }
+  .histo-links button.mail { background: linear-gradient(135deg, #2563EB, #3B82F6); color: #fff; } .histo-links button.impr { background: linear-gradient(135deg, #16A34A, #22C55E); color: #fff; } .histo-links button:disabled { opacity: .5; cursor: wait; }
+  .histo-links button.mail.suspendu { background: #9CA3AF; color: #fff; opacity: .65; cursor: not-allowed; }
+  .titre-fichiers { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 28px 0 14px; } .titre-fichiers .section-title { margin: 0; }
+  .btn-tout-suppr { background: #FEE2E2; color: var(--red); border: 1.5px solid #FECACA; border-radius: 9px; padding: 7px 12px; font: 700 12px 'Inter', sans-serif; cursor: pointer; } .btn-tout-suppr:hover { background: #FCA5A5; } .btn-tout-suppr:disabled { opacity: .5; cursor: wait; }
+  .btn-suppr-item { background: #FEE2E2; color: var(--red); border: none; border-radius: 7px; width: 30px; height: 30px; font-size: 14px; cursor: pointer; flex-shrink: 0; }
+  .icones { display: flex; gap: 8px; margin-left: auto; } .icone { width: 38px; height: 38px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,.25); background: rgba(255,255,255,.12); font-size: 18px; cursor: pointer; line-height: 1; }
+  .retour-portail { display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 14px; border-radius: 999px; border: 1.5px solid rgba(255,255,255,.3); background: rgba(255,255,255,.12); color: #fff; font-size: 13px; font-weight: 700; text-decoration: none; white-space: nowrap; margin-right: 6px; }
+  .retour-portail:hover { background: rgba(255,255,255,.24); border-color: var(--orange-light); }
+  @media (max-width: 560px) { .retour-portail span { display: none; } .retour-portail { padding: 0 12px; } }
+  .icone:hover { background: rgba(255,255,255,.24); border-color: var(--orange-light); } .icone:disabled { opacity: .5; cursor: wait; }
+  @media (min-width: 701px) { .icones { margin-right: 108px; } }   /* place de la boule des jours et de l'avatar, posés en haut à droite */
+  .logo-circle.logo-img { background: none; box-shadow: none; width: 58px; height: 58px; } .logo-circle.logo-img img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 2px 6px rgba(0,0,0,.35)); }
+  .logo-text h1 { font-size: 18px; } @media (max-width: 560px) { .logo-text h1 { font-size: 14px; } .header-inner { padding: 10px 14px; gap: 10px; } }
+  .form-card { background: var(--white); border-radius: 20px; padding: 24px 26px; box-shadow: var(--shadow-card); border: 1px solid var(--border); }
+  label { display: block; font-weight: 700; margin: 16px 0 6px; font-size: 13px; color: var(--gray-dark); }
+  label:first-of-type { margin-top: 0; }
+  select, input[type=text], input[type=date] {
+    width: 100%; padding: 10px 12px; border: 1.5px solid var(--border); border-radius: 10px; font-size: 14px;
+    font-family: inherit; background: var(--gray-light); transition: border-color 0.15s;
+  }
+  select:focus, input:focus { outline: none; border-color: var(--orange-main); }
+  .ligne-check { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+  .ligne-check input { width: 18px; height: 18px; accent-color: var(--orange-main); }
+  .ligne-check label { margin: 0; font-weight: 600; }
+
+  /* Rangées compactes : deux champs côte à côte */
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
+  .form-row .field label { margin: 0 0 6px; }
+  .form-row .field { display: flex; flex-direction: column; }
+  @media (max-width: 480px) { .form-row { grid-template-columns: 1fr; gap: 0; } }
+
+  /* Choix du document : deux grands boutons en haut du formulaire (les deux peuvent être actifs) */
+  .choix-doc { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 6px; }
+  .choix-btn { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 16px 12px; border-radius: 16px; border: 2px dashed #C9CDD4; background: #fff; color: var(--text-dark); font-family: inherit; cursor: pointer; text-align: center; transition: transform .12s, box-shadow .2s, background .2s; min-height: 108px; }
+  .choix-btn .ic { font-size: 30px; line-height: 1; } .choix-btn b { font-size: 15.5px; font-weight: 800; } .choix-btn small { font-size: 11.5px; color: var(--text-muted); font-weight: 500; }
+  .choix-btn .coche { position: absolute; top: 8px; right: 10px; width: 24px; height: 24px; border-radius: 50%; background: #E5E7EB; color: transparent; font-style: normal; font-weight: 800; font-size: 14px; display: flex; align-items: center; justify-content: center; }
+  .choix-btn:hover { transform: translateY(-1px); box-shadow: var(--shadow-card); }
+  .choix-btn.actif { border: 2px solid var(--orange-main); background: linear-gradient(135deg, var(--orange-main), var(--orange-light)); color: #fff; box-shadow: var(--shadow-hover); }
+  .choix-btn.actif small { color: rgba(255,255,255,.88); } .choix-btn.actif .coche { background: #fff; color: var(--orange-main); }
+  .bloc-doc { border: 1.5px solid var(--border); border-radius: 14px; margin-top: 12px; padding: 10px 14px 12px; background: rgba(232,93,4,.04); }
+  .bloc-doc-t { font-weight: 800; font-size: 13px; color: var(--orange-main); text-transform: uppercase; letter-spacing: .4px; } .bloc-doc-t span { font-weight: 500; font-size: 11px; color: var(--text-muted); text-transform: none; letter-spacing: 0; margin-left: 6px; }
+  .info-valable { margin: 8px 0 0; font-size: 13px; font-weight: 700; color: var(--text-dark); } .info-injection { margin: 12px 0 0; font-size: 12px; color: var(--text-muted); }
+  fieldset { border: 1.5px solid var(--border); border-radius: 14px; margin-top: 18px; padding: 4px 14px 14px; }
+  legend { font-weight: 700; color: var(--orange-main); padding: 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.4px; }
+
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; border-radius: 10px; overflow: hidden; }
+  th, td { border: 1px solid var(--border); padding: 6px; font-size: 12px; }
+  th { background: var(--gray-light); color: var(--gray-dark); font-weight: 700; text-transform: uppercase; font-size: 10.5px; letter-spacing: 0.3px; }
+  td input { border: none; width: 100%; padding: 6px; font-size: 12.5px; background: transparent; }
+  td input:focus { outline: 1.5px solid var(--orange-main); border-radius: 4px; }
+
+  /* Bouton hero (générer) */
+  .hero-btn {
+    display: flex; align-items: center; gap: 18px; background: linear-gradient(135deg, var(--orange-main), var(--orange-light));
+    border: none; border-radius: 20px; padding: 22px 26px; width: 100%; cursor: pointer; margin-top: 24px;
+    box-shadow: var(--shadow-card); transition: box-shadow 0.2s, transform 0.15s; font-family: inherit;
+  }
+  .hero-btn:hover { box-shadow: var(--shadow-hover); transform: translateY(-2px); }
+  .hero-btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+  .hero-btn .icon { font-size: 30px; }
+  .hero-btn .txt { text-align: left; }
+  .hero-btn h2 { color: white; font-size: 17px; font-weight: 800; }
+  .hero-btn p { color: rgba(255,255,255,0.85); font-size: 12.5px; margin-top: 2px; }
+  .hero-btn .arrow { margin-left: auto; color: white; font-size: 22px; }
+
+  /* Zones de résultat / toast */
+  #toast, #resultat { margin-top: 16px; padding: 14px 16px; border-radius: 12px; display: none; font-size: 13.5px; font-weight: 600; }
+  #toast.ok, #resultat.ok { background: #E6F4EA; color: #137333; display: block; }
+  #toast.err, #resultat.err { background: #FCE8E6; color: #C5221F; display: block; }
+  #resultat a { display: block; color: var(--orange-main); margin-top: 6px; font-weight: 700; text-decoration: none; }
+  #resultat a:hover { text-decoration: underline; }
+
+  .spinner { display: none; margin: 14px auto; border: 4px solid #eee; border-top: 4px solid var(--orange-main); border-radius: 50%; width: 26px; height: 26px; animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Modale d'upload PDF */
+  .overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 200; align-items: center; justify-content: center; padding: 20px; }
+  .overlay.show { display: flex; }
+  .modal { background: white; border-radius: 18px; padding: 26px; max-width: 420px; width: 100%; text-align: center; box-shadow: var(--shadow-hover); }
+  .modal h3 { color: var(--gray-dark); margin-bottom: 14px; }
+  .dropzone { border: 2px dashed var(--green); border-radius: 12px; padding: 26px 16px; background: #F0FDF4; }
+  .btn-select-file { background: var(--green); color: white; padding: 10px 20px; border-radius: 8px; cursor: pointer; display: inline-block; font-weight: 700; font-size: 13px; }
+  .btn-fermer { margin-top: 16px; background: none; border: none; color: var(--text-muted); font-weight: 600; cursor: pointer; font-size: 13px; }
+
+  /* Modale générique (confirmation / alerte de résultat) */
+  .modal-icon { font-size: 42px; margin-bottom: 8px; }
+  .modal-boutons { margin-top: 20px; display: flex; justify-content: center; gap: 10px; }
+  .modal-btn { background: var(--orange-main); color: white; border: none; padding: 11px 24px; border-radius: 10px; font-weight: 700; cursor: pointer; font-size: 13.5px; font-family: inherit; transition: background 0.15s; }
+  .modal-btn:hover { background: var(--orange-light); }
+  .modal-btn-secondary { background: var(--gray-light); color: var(--text-dark); border: 1.5px solid var(--border); padding: 11px 24px; border-radius: 10px; font-weight: 700; cursor: pointer; font-size: 13.5px; font-family: inherit; }
+  .modal-btn-secondary:hover { background: #EFEFEF; }
+  .modal-btn-danger { background: var(--red); }
+  .modal-btn-danger:hover { background: #EF4444; }
+  #modaleMessage a { display: block; color: var(--orange-main); font-weight: 700; text-decoration: none; margin-top: 6px; }
+  #modaleMessage a:hover { text-decoration: underline; }
+
+  /* Liste de fichiers PDF (résultats de génération / impression) */
+  .pdf-list { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; text-align: left; }
+  .pdf-item { display: flex; align-items: center; gap: 10px; background: var(--gray-light); border: 1px solid var(--border); border-radius: 10px; padding: 9px 12px; transition: background 0.15s; }
+  .pdf-item:hover { background: #FFF3E8; }
+  .pdf-badge { background: var(--red); color: white; font-size: 10px; font-weight: 800; padding: 4px 7px; border-radius: 6px; letter-spacing: 0.3px; flex-shrink: 0; }
+  .pdf-item a { color: var(--gray-dark) !important; font-weight: 600 !important; font-size: 12.5px; text-decoration: none !important; word-break: break-word; margin-top: 0 !important; }
+  .pdf-item a:hover { color: var(--orange-main) !important; }
+
+  /* Boutons secondaires (la feuille de style commune n'est pas chargée ici) */
+  .btn-s { background: var(--white); color: var(--gray-dark); border: 1.5px solid var(--border); border-radius: 10px; padding: 8px 12px; font: 600 13px 'Inter', sans-serif; cursor: pointer; }
+  .btn-s:hover { border-color: var(--orange-main); color: var(--orange-main); }
+
+  /* ===== Téléphone : en-tête compact, champs à 16 px (pas de zoom automatique), liste des personnes en cartes ===== */
+  @media (max-width: 700px) {
+    html, body { overflow-x: hidden; }
+    .header-inner { flex-wrap: wrap; padding: 8px 12px; gap: 8px; }
+    .logo-circle { width: 40px; height: 40px; border-radius: 11px; font-size: 14px; } .logo-circle.logo-img { width: 44px; height: 44px; }
+    .header-inner { padding-left: 58px; }   /* place du bouton ☰ du menu */
+    .logo-text { flex: 1; min-width: 0; padding-right: 100px; }   /* place de la boule des jours et de l'avatar, posés en haut à droite */ .logo-text h1 { font-size: 13.5px; line-height: 1.2; } .logo-text p { display: none; }
+    .icones { flex: 1 0 100%; margin-left: 0; justify-content: space-between; gap: 6px; }
+    .icone, .retour-portail { height: 40px; } .icone { width: 40px; flex: 1; border-radius: 12px; max-width: 64px; } .retour-portail { flex: 1; justify-content: center; max-width: 64px; }
+    main { padding: 10px 10px 90px; }
+    .form-card { padding: 14px 12px; border-radius: 16px; }
+    select, input[type=text], input[type=date], td input { font-size: 16px !important; min-height: 44px; }
+    #btnOrg { margin-top: 10px; }
+    #btnOrg, .btn-s { min-height: 44px; padding: 10px 14px; font-size: 14px !important; }
+    fieldset { padding: 4px 10px 12px; } legend { font-size: 12px; }
+    .choix-doc { gap: 8px; } .choix-btn { min-height: 96px; padding: 12px 8px; } .choix-btn b { font-size: 14px; }
+    .ligne-check { min-height: 40px; } .ligne-check input { width: 22px; height: 22px; }
+    /* personnes / véhicules : une carte par personne */
+    table, tbody { display: block; width: 100%; } thead { display: none; }
+    tbody { counter-reset: personne; }
+    tbody tr { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; counter-increment: personne; border: 1.5px solid var(--border); border-radius: 14px; padding: 10px; margin-bottom: 10px; background: var(--white); }
+    tbody tr::before { content: 'Personne ' counter(personne); grid-column: 1 / -1; font-size: 12px; font-weight: 800; color: var(--orange-main); text-transform: uppercase; letter-spacing: .4px; }
+    tbody td { display: block; border: 0; padding: 0; min-width: 0; }
+    tbody td::before { content: attr(data-label); display: block; font-size: 11px; font-weight: 700; color: var(--text-muted); margin-bottom: 3px; }
+    tbody td:nth-child(3), tbody td.col-base { grid-column: 1 / -1; }
+    td input, td select { border: 1.5px solid var(--border) !important; border-radius: 10px; padding: 10px 12px; background: var(--gray-light); width: 100%; box-sizing: border-box; }
+    .hero-btn { padding: 16px 14px; gap: 12px; } .hero-btn h2 { font-size: 16px; } .hero-btn .icon { font-size: 28px; }
+    .histo-item { padding: 10px; } .histo-links { flex-wrap: wrap; width: 100%; } .histo-links a, .histo-links button { flex: 1; min-height: 40px; text-align: center; }
+    .titre-fichiers { flex-wrap: wrap; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="logo-circle logo-img"><img src="img/icones/pec-96.png" alt="Prise en charge et autorisation d'accès" width="56" height="56"></div>
+    <div class="logo-text">
+      <h1>Prise en charge et autorisation d'accès</h1>
+      <p>Gestion prestataires</p>
+    </div>
+      <div class="icones" aria-label="Actions">
+      <a class="retour-portail" href="portail.html" title="Retour au portail" aria-label="Retour au portail">← <span>Retour au portail</span></a>
+      <button type="button" class="icone" id="btnCharger" onclick="ouvrirModalePDF()" title="Charger une demande PDF" aria-label="Charger une demande PDF">📤</button>
+      <button type="button" class="icone" id="btnEffacer" onclick="viderFormulaire()" title="Vider les champs pour une autre prise en charge" aria-label="Vider les champs">🧹</button>
+      <button type="button" class="icone" id="btnHisto" title="Historique des demandes déjà créées" aria-label="Historique des demandes">🕘</button>
+      <button type="button" class="icone" id="btnAide" onclick="ouvrirAide()" title="Aide" aria-label="Aide">❓</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div id="toast"></div>
+
+  <div id="histo" class="form-card" style="display:none;margin-bottom:14px">
+    <b>🕘 Historique des demandes déjà créées</b> <span id="histoNb" style="font-weight:400;color:#6B7280"></span>
+    <div id="histoListe" style="margin-top:10px;max-height:260px;overflow:auto;font-size:13px"></div>
+  </div>
+
+  <div class="form-card">
+
+    <div class="choix-doc" role="group" aria-label="Documents à générer">
+      <button type="button" class="choix-btn actif" id="choixPEC" aria-pressed="true"><span class="ic">🏨</span><b>Prise en charge</b><small>Hébergement · restauration</small><i class="coche">✓</i></button>
+      <button type="button" class="choix-btn" id="choixAuto" aria-pressed="false"><span class="ic">🚗</span><b>Autorisation d'accès</b><small>Véhicule · accès au site</small><i class="coche">✓</i></button>
+    </div>
+    <p style="font-size:11.5px;color:var(--text-muted);margin:0 0 14px;text-align:center" id="aideChoix">Touchez pour activer ou retirer ; vous pouvez choisir les deux.</p>
+
+    <label>Prestataire</label>
+    <input type="text" id="prestataire" list="listePrestataires" placeholder="Tapez pour chercher, ou ouvrez la liste ▾" autocomplete="off">
+    <datalist id="listePrestataires"></datalist>
+    <div style="margin:-4px 0 10px" id="zoneOrg"><button type="button" id="btnOrg" class="btn-s" style="font-size:12px">➕ Organisme hors Suivi CPM</button>
+      <div id="formOrg" hidden style="margin-top:8px;padding:10px;border:1.5px dashed #bbb;border-radius:10px">
+        <p style="margin:0 0 6px;font-size:12px;color:#666">Un organisme qui n'est pas dans le Suivi CPM (ex. une division Sonatrach). Il est enregistré à part : le Suivi CPM n'est pas touché.</p>
+        <input type="text" id="orgNom" placeholder="Organisme (ex. SONATRACH | Division Laboratoires)" autocomplete="off" style="width:100%;margin-bottom:6px">
+        <input type="text" id="orgDetail" placeholder="Détail (ex. Direction Laboratoires &amp; Carothèque centrale)" autocomplete="off" style="width:100%;margin-bottom:6px">
+        <button type="button" id="orgOk" class="btn-s">Ajouter et choisir</button> <button type="button" id="orgAnn" class="btn-s">Annuler</button> <span id="orgMsg" style="font-size:12px"></span>
+      </div></div>
+
+    <div class="form-row" id="rowEmpBase">
+      <div class="field">
+        <label>Émputation</label>
+        <select id="emputation"></select>
+      </div>
+      <div class="field" style="display:none">
+        <select id="base" aria-hidden="true" tabindex="-1"></select>   <!-- base par défaut des lignes (mémoire de l'entreprise) : la base se choisit maintenant dans chaque ligne du tableau -->
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div class="field">
+        <label>Date d'arrivée</label>
+        <input type="date" id="dateArrivee">
+      </div>
+      <div class="field">
+        <label>Date de départ <span style="font-weight:400;color:var(--text-muted);font-size:10.5px;text-transform:none;letter-spacing:0;">(auto : +28j)</span></label>
+        <input type="date" id="dateDepart">
+      </div>
+    </div>
+
+    <input type="checkbox" id="genererPEC" checked hidden><input type="checkbox" id="genererAuto" hidden><input type="checkbox" id="valable2Mois" hidden>
+    <div class="bloc-doc" id="blocPEC">
+      <div class="bloc-doc-t">🏨 Prise en charge <span>un fichier par base de vie, 8 personnes au plus par fichier</span></div>
+      <div id="sousOptionsPEC" style="display:flex;flex-direction:column;gap:8px;margin:10px 0 0 0;">
+        <label class="ligne-check" style="margin:0;display:flex;align-items:center;gap:8px;text-transform:none;font-size:13.5px;font-weight:700;letter-spacing:0;cursor:pointer"><input type="radio" name="typePEC" id="typeComplete" value="complete" checked style="width:auto;margin:0"> Prise en charge complète (Hébergement et Restauration).</label>
+        <label class="ligne-check" style="margin:0;display:flex;align-items:center;gap:8px;text-transform:none;font-size:13.5px;font-weight:700;letter-spacing:0;cursor:pointer"><input type="radio" name="typePEC" id="typeResto" value="restauration" style="width:auto;margin:0"> Uniquement Restauration.</label>
+        <div style="display:flex;gap:18px;flex-wrap:wrap;margin-top:2px;">
+          <div class="ligne-check" style="margin-top:0;">
+            <input type="checkbox" id="remplacement">
+            <label>Remplacement</label>
+          </div>
+          <div class="ligne-check" style="margin-top:0;">
+            <input type="checkbox" id="renouvellement">
+            <label>Renouvellement</label>
+          </div>
+        </div>
+        <p style="margin:0;font-size:12px;color:var(--gray-dark);">Modèle de la Division Moyens Généraux : la case « Base d'hébergement » du document est réservée à la Division MG (laissée vide). La fonction de chaque personne est imprimée en face de son nom.</p>
+        <!-- anciennes cases, gardées cachées : elles suivent le choix ci-dessus -->
+        <input type="checkbox" id="hebergement" checked hidden><input type="checkbox" id="restauration" checked hidden><input type="text" id="numeroChambre" hidden><input type="checkbox" id="fonctionObs" hidden>
+      </div>
+    </div>
+    <div class="bloc-doc" id="blocAuto" hidden>
+      <div class="bloc-doc-t">🚗 Autorisation d'accès <span>un véhicule par ligne (type et immatriculation)</span></div>
+      <p class="info-valable" id="libValable"></p>
+      <label style="display:flex;align-items:center;gap:8px;margin:8px 0 0;text-transform:none;font-size:13.5px;font-weight:600;letter-spacing:0;cursor:pointer"><input type="checkbox" id="travailNuit" style="width:auto;margin:0"> 🌙 Travail de nuit <span style="font-weight:400;color:var(--text-muted);font-size:12px">(coche la case « Nuit » de l'autorisation)</span></label>
+    </div>
+    <p class="info-injection" id="infoInjection"></p>
+
+    <label style="margin-top:20px;">Personnes / Véhicules</label>
+    <table>
+      <thead>
+        <tr><th>Nom</th><th>Prénom</th><th>Fonction</th><th class="col-base">Base de vie</th><th class="col-veh">Type véhicule</th><th class="col-veh">Immatriculation</th></tr>
+      </thead>
+      <tbody id="corpsTableau"></tbody>
+    </table>
+    <div style="margin-top:8px;"><button type="button" class="btn-s" id="btnPlusLignes">+ Ajouter 4 lignes</button> <span style="font-size:11.5px;color:var(--text-muted);">Plus de 8 personnes, ou plusieurs bases : un fichier par base (et par tranche de 8).</span></div>
+  </div>
+
+  <button class="hero-btn" id="btnEnvoyer" onclick="envoyer()">
+    <span class="icon">✅</span>
+    <div class="txt">
+      <h2>Générer les documents</h2>
+      <p>Prise en charge et/ou autorisation d'accès selon les cases cochées</p>
+    </div>
+    <span class="arrow">→</span>
+  </button>
+  <div class="spinner" id="spinner"></div>
+  <div id="resultat"></div>
+
+  <div class="titre-fichiers"><div class="section-title" id="titreFichiers">Fichiers à imprimer</div><button type="button" class="btn-tout-suppr" id="btnToutSupprimer" onclick="supprimerTout()" hidden>🗑 Tout supprimer</button></div>
+  <div class="form-card" id="cartefichiers"><div id="historique"></div></div>
+</main>
+
+<!-- Modale upload PDF -->
+<div class="overlay" id="overlayPdf">
+  <div class="modal">
+    <h3>Charger la demande PDF du prestataire</h3>
+    <div class="dropzone">
+      <label class="btn-select-file" for="pdfFile">Choisir le PDF</label>
+      <input type="file" id="pdfFile" accept="application/pdf" style="display:none" onchange="traiterFichierPdf(this)">
+      <div id="pdfFileName" style="margin-top:10px;font-size:12px;color:var(--text-muted);"></div>
+    </div>
+    <div class="spinner" id="spinnerPdf"></div>
+    <div id="statusPdf" style="margin-top:12px;font-weight:600;font-size:13px;"></div>
+    <button class="btn-fermer" onclick="fermerModalePDF()">Fermer</button>
+  </div>
+</div>
+
+<!-- Modale générique : confirmation avant action, ou message de résultat après -->
+<div class="overlay" id="overlayModale">
+  <div class="modal">
+    <div class="modal-icon" id="modaleIcone">✅</div>
+    <h3 id="modaleTitre">Titre</h3>
+    <p id="modaleMessage" style="margin-top:8px;color:var(--text-muted);font-size:13.5px;line-height:1.5;"></p>
+    <div class="modal-boutons" id="modaleBoutons"></div>
+  </div>
+</div>
+
+<datalist id="dl-fonctions"></datalist><datalist id="dl-types"></datalist><datalist id="dl-immat"></datalist>
+<script>
+  // Construit les 12 lignes du tableau
+  const corps = document.getElementById('corpsTableau');
+  let basesListe = [];       // bases de vie proposées (venues du serveur)
+  const MAX_LIGNES = 60;
+  function optionsBase(sel, valeur) {
+    sel.innerHTML = ''; basesListe.forEach(b => { const o = document.createElement('option'); o.value = b; o.textContent = b; sel.appendChild(o); });
+    if (valeur && basesListe.indexOf(valeur) !== -1) sel.value = valeur;
+  }
+  function ajouterLigne() {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td data-label="Nom"><input data-champ="nom" autocomplete="off" autocapitalize="characters" aria-label="Nom"></td>
+      <td data-label="Prénom"><input data-champ="prenom" autocomplete="off" aria-label="Prénom"></td>
+      <td data-label="Fonction"><input data-champ="fonction" placeholder="auto" list="dl-fonctions" autocomplete="off" aria-label="Fonction"></td>
+      <td class="col-base" data-label="Base de vie"><select data-champ="base" aria-label="Base de vie"></select></td>
+      <td class="col-veh" data-label="Type véhicule"><input data-champ="typeVehicule" list="dl-types" autocomplete="off" style="text-transform:uppercase" aria-label="Type de véhicule"></td>
+      <td class="col-veh" data-label="Immatriculation"><input data-champ="immatriculation" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase" aria-label="Immatriculation"></td>`;
+    const sel = tr.querySelector('select'); optionsBase(sel, document.getElementById('base').value);
+    sel.addEventListener('change', () => {
+      sel.dataset.manuel = '1';   // une base choisie à la main n'est plus écrasée par la base par défaut
+      if (corps.querySelector('select[data-champ=base]') === sel) { document.getElementById('base').value = sel.value; delete sel.dataset.manuel; appliquerBaseDefaut(false); }   // la 1re ligne donne la base aux suivantes
+    });
+    corps.appendChild(tr);
+  }
+  for (let i = 0; i < 4; i++) ajouterLigne();   // toujours 4 lignes d'abord, partout (« + Ajouter 4 lignes » en donne d'autres) : page courte et homogène)
+  document.getElementById('btnPlusLignes').addEventListener('click', () => { for (let i = 0; i < 4 && corps.querySelectorAll('tr').length < MAX_LIGNES; i++) ajouterLigne(); majChampsSelonDocuments(); });
+  /** La base par défaut change : les lignes dont la base n'a pas été choisie à la main la suivent. */
+  function appliquerBaseDefaut(toutes) {
+    const b = document.getElementById('base').value;
+    corps.querySelectorAll('select[data-champ=base]').forEach(s => { if (toutes) delete s.dataset.manuel; if (!s.dataset.manuel && basesListe.indexOf(b) !== -1) s.value = b; });
+  }
+  document.getElementById('base').addEventListener('change', () => appliquerBaseDefaut(false));
+
+  // ---- Détection de la personne pendant la saisie : recherche dans les Enquêtes administratives ----
+  const sugg = document.createElement('div');
+  sugg.style.cssText = 'position:absolute;z-index:50;background:#fff;border:1.5px solid var(--orange-main);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);max-height:240px;overflow:auto;display:none;min-width:320px;font-size:12.5px';
+  document.body.appendChild(sugg);
+  let minuteurRecherche = null, derniereRecherche = '';
+  function fermerSugg() { sugg.style.display = 'none'; sugg.innerHTML = ''; }
+  function ligneDe(el) { return el.closest('tr'); }
+  /** Affiche une liste de propositions sous le champ : entrees = [{ html, choisir() }]. */
+  function afficherSugg(input, entrees) {
+    sugg.innerHTML = '';
+    if (!entrees.length) { fermerSugg(); return; }
+    entrees.forEach(function(e) {
+      const d = document.createElement('div');
+      d.style.cssText = 'padding:7px 11px;cursor:pointer;border-bottom:1px solid #eee';
+      d.innerHTML = e.html;
+      d.onmousedown = function(ev) { ev.preventDefault(); e.choisir(); fermerSugg(); };
+      sugg.appendChild(d);
+    });
+    const r = input.getBoundingClientRect();
+    sugg.style.left = (r.left + window.scrollX) + 'px';
+    sugg.style.top = (r.bottom + window.scrollY + 2) + 'px';
+    sugg.style.display = 'block';
+  }
+  const esc1 = t => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  function proposer(input, personnes) {
+    afficherSugg(input, personnes.map(function(p) {
+      return {
+        html: '<b>' + esc1(p.nom) + ' ' + esc1(p.prenom) + '</b> <span style="color:#6b7280">— ' + esc1(p.fonction || 'fonction non renseignée') + ' · ' + esc1(p.entreprise || '') + (p.immatriculation ? ' · 🚗 ' + esc1(p.immatriculation) : '') + '</span>',
+        choisir: function() {
+          const tr = ligneDe(input);
+          tr.querySelector('[data-champ=nom]').value = p.nom;
+          tr.querySelector('[data-champ=prenom]').value = p.prenom;
+          if (p.fonction) tr.querySelector('[data-champ=fonction]').value = p.fonction;
+          tr.dataset.connu = '1';
+          marquer(tr);
+          if (typeof remplirDepuisMemoire === 'function') setTimeout(() => remplirDepuisMemoire(tr), 0);   // toute la ligne remonte : fonction, véhicule et immatriculation déjà saisis
+        }
+      };
+    }));
+  }
+  /** Personnes déjà saisies dans d'anciennes demandes (mémoire) qui correspondent au texte tapé. */
+  function personnesMemoire(texte) {
+    const mots = cleP(texte).split(' ').filter(Boolean); if (!mots.length) return [];
+    return memoire.personnes.filter(p => { const c = cleP(p.nom + ' ' + p.prenom); return mots.every(m => c.indexOf(m) !== -1); }).slice(0, 8).map(p => ({ nom: p.nom, prenom: p.prenom, fonction: p.fonction, entreprise: 'déjà saisi', immatriculation: p.immatriculation }));
+  }
+  /** « NOM Prénom » d'une case chauffeur du tableau des véhicules : les mots tout en majuscules forment le nom, le reste le prénom. */
+  function separerNom(t) {
+    const m = String(t || '').trim().split(/\s+/).filter(Boolean); if (!m.length) return null;
+    let k = 0; while (k < m.length && m[k].length > 1 && m[k] === m[k].toLocaleUpperCase('fr') && /[A-ZÀ-Ý]/.test(m[k])) k++;
+    if (k === 0) k = 1;
+    return { nom: m.slice(0, k).join(' '), prenom: m.slice(k).join(' '), fonction: '' };
+  }
+  /** Chauffeurs connus d'un véhicule : celui déjà saisi dans une demande (mémoire) puis ceux notés dans le tableau des véhicules. */
+  function chauffeursDe(v) {
+    const l = []; const ajouter = c => { if (c && (c.nom || c.prenom) && !l.some(x => cleP(x.nom + ' ' + x.prenom) === cleP(c.nom + ' ' + c.prenom))) l.push(c); };
+    ajouter(v.conducteur);
+    String(v.chauffeur || '').split(' / ').forEach(t => ajouter(separerNom(t)));
+    return l;
+  }
+  /** Saisie de l'immatriculation : les véhicules connus (demandes précédentes et tableau des véhicules) sont proposés avec leur chauffeur ; en choisir un remonte le véhicule ET le chauffeur déjà saisi. */
+  function proposerVehicules(input) {
+    const q = cleI(input.value); if (q.length < 2) { fermerSugg(); return; }
+    const entrees = [];
+    memoire.vehicules.filter(v => cleI(v.immat).indexOf(q) !== -1).slice(0, 8).forEach(function(v) {
+      const chs = chauffeursDe(v).slice(0, 3);
+      (chs.length ? chs : [null]).forEach(function(c) {
+        entrees.push({
+          html: '<b>' + esc1(v.immat) + '</b> <span style="color:#6b7280">— ' + esc1(v.modele || 'type non renseigné') + (c ? ' · 👤 ' + esc1((c.nom + ' ' + c.prenom).trim()) : '') + '</span>',
+          choisir: function() {
+            const tr = ligneDe(input), val = n => tr.querySelector('[data-champ=' + n + ']');
+            val('immatriculation').value = majVeh(v.immat);
+            if (!val('typeVehicule').value.trim() && v.modele) val('typeVehicule').value = majVeh(v.modele);
+            if (c && !val('nom').value.trim() && !val('prenom').value.trim()) {
+              val('nom').value = majNom(c.nom); val('prenom').value = capPrenom(c.prenom);
+              if (c.fonction && !val('fonction').value.trim()) val('fonction').value = capFonction(c.fonction);
+              marquer(tr);
+              setTimeout(() => remplirDepuisMemoire(tr), 0);   // complète la fonction d'après les anciennes demandes
+            }
+          }
+        });
+      });
+    });
+    afficherSugg(input, entrees);
+  }
+  function marquer(tr) {
+    const nom = tr.querySelector('[data-champ=nom]').value.trim();
+    tr.querySelector('[data-champ=nom]').style.background = tr.dataset.connu ? '#ECFDF5' : '';
+    tr.querySelector('[data-champ=nom]').title = tr.dataset.connu ? 'Trouvée dans les Enquêtes administratives' : (nom ? 'Pas encore dans les Enquêtes : sera ajoutée si la case est cochée' : '');
+  }
+  corps.addEventListener('input', function(ev) {
+    const input = ev.target;
+    if (input.matches('[data-champ=immatriculation]')) { proposerVehicules(input); return; }
+    if (!input.matches('[data-champ=nom],[data-champ=prenom]')) return;
+    const tr = ligneDe(input); delete tr.dataset.connu; marquer(tr);
+    const texte = (tr.querySelector('[data-champ=nom]').value + ' ' + tr.querySelector('[data-champ=prenom]').value).trim();
+    clearTimeout(minuteurRecherche);
+    if (texte.replace(/\s+/g, '').length < 3) { fermerSugg(); return; }
+    const locales = personnesMemoire(texte), cle = p => cleP(p.nom) + '|' + cleP(p.prenom);
+    if (locales.length) proposer(input, locales);   // réponse immédiate : personnes déjà saisies
+    minuteurRecherche = setTimeout(function() {
+      derniereRecherche = texte;
+      google.script.run.withSuccessHandler(function(r) {
+        if (texte !== derniereRecherche || !r || !r.ok) { if (r && !r.ok && !locales.length) fermerSugg(); return; }
+        const vus = {}, liste = [];   // Enquêtes d'abord, puis les personnes déjà saisies qui n'y figurent pas
+        r.personnes.concat(locales).forEach(p => { const k = cle(p); if (!vus[k]) { vus[k] = 1; const m = memoire.personnes.filter(x => cle(x) === k)[0]; liste.push(m && !p.immatriculation ? Object.assign({}, p, { immatriculation: m.immatriculation }) : p); } });
+        proposer(input, liste.slice(0, 10));
+      }).rechercherPersonnes(texte);
+    }, 300);
+  });
+  corps.addEventListener('focusout', function() { setTimeout(fermerSugg, 150); });
+
+  // Autorisation d'accès seule : émputation, base et options de la prise en charge ne servent à rien, on les masque
+  function majChampsSelonDocuments() {
+    const pec = document.getElementById('genererPEC').checked, seuleAuto = !pec && document.getElementById('genererAuto').checked;
+    document.getElementById('rowEmpBase').style.display = seuleAuto ? 'none' : '';
+    document.getElementById('sousOptionsPEC').style.display = pec ? 'flex' : 'none';
+    // colonnes du tableau selon les documents : prise en charge seule → ni véhicule ni immatriculation ; autorisation seule → pas de base de vie
+    const auto = document.getElementById('genererAuto').checked;
+    document.querySelectorAll('.col-veh').forEach(e => { e.style.display = (auto || !pec) ? '' : 'none'; });
+    document.querySelectorAll('.col-base').forEach(e => { e.style.display = seuleAuto ? 'none' : ''; });
+  }
+  // ---- Choix du document : deux grands boutons en haut (les cases d'origine, cachées, gardent la logique) ----
+  const MOIS_FR = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+  const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const frDate = iso => String(iso || '').split('-').reverse().join('/');
+  /** Même règle que le serveur : la date de départ est « choisie » si elle diffère de l'arrivée + 28 jours (ou s'il n'y a pas d'arrivée) ; une visite sur site est toujours à date choisie. */
+  function departChoisi() {
+    const a = document.getElementById('dateArrivee').value, d = document.getElementById('dateDepart').value; if (!d) return false; if (!a) return true;
+    const v0 = document.getElementById('prestataire').value.trim(); if (v0.startsWith('Visite sur site') || v0.startsWith('ORGANISME - ')) return true;
+    const x = new Date(a + 'T00:00:00'); x.setDate(x.getDate() + 28); return ymd(x) !== d;
+  }
+  /** « Valable jusqu'à la fin du mois prochain » : case cachée, cochée d'office à partir du 20 du mois sauf date de départ choisie à la main ; seul le libellé est affiché. */
+  function majValable() {
+    const auto = document.getElementById('genererAuto').checked, n = new Date(), manuel = departChoisi();
+    const actif = auto && n.getDate() >= 20 && !manuel, p = new Date(n.getFullYear(), n.getMonth() + 1, 1);
+    document.getElementById('valable2Mois').checked = actif;
+    document.getElementById('libValable').textContent = actif ? 'Valable jusqu\'à la fin du mois prochain (' + MOIS_FR[p.getMonth()] + ' ' + p.getFullYear() + ')'
+      : manuel ? 'Valable jusqu\'au ' + frDate(document.getElementById('dateDepart').value) + ' (date de départ choisie)'
+      : 'Valable jusqu\'à la fin du mois (' + MOIS_FR[n.getMonth()] + ' ' + n.getFullYear() + ')';
+  }
+  function majChoixDocs() {
+    const pec = document.getElementById('genererPEC').checked, auto = document.getElementById('genererAuto').checked;
+    [['choixPEC', pec], ['choixAuto', auto]].forEach(([id, on]) => { const b = document.getElementById(id); b.classList.toggle('actif', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+    document.getElementById('blocPEC').hidden = !pec; document.getElementById('blocAuto').hidden = !auto;
+    document.getElementById('aideChoix').textContent = (!pec && !auto) ? '⚠ Choisissez au moins un document.' : 'Touchez pour activer ou retirer ; vous pouvez choisir les deux.';
+    document.getElementById('aideChoix').style.color = (!pec && !auto) ? 'var(--red)' : '';
+    const inj = []; if (pec) inj.push('Enquêtes administratives (les personnes déjà présentes ne sont pas rajoutées)'); if (auto) inj.push('Suivi des véhicules');
+    document.getElementById('infoInjection').textContent = inj.length ? '🔄 Injection automatique : ' + inj.join(' · ') + '.' : '';
+    majChampsSelonDocuments(); majValable();
+  }
+  [['choixPEC', 'genererPEC'], ['choixAuto', 'genererAuto']].forEach(([b, c]) => document.getElementById(b).addEventListener('click', () => { const cb = document.getElementById(c); cb.checked = !cb.checked; cb.dispatchEvent(new Event('change')); majChoixDocs(); }));
+  ['genererPEC', 'genererAuto'].forEach(c => document.getElementById(c).addEventListener('change', majChoixDocs));
+  majChoixDocs();
+
+  // Date de départ = date d'arrivée + 28 jours par défaut, recalculée à chaque changement —
+  // SAUF pour une "Visite sur site" (durée généralement courte et limitée) : dans ce cas
+  // on laisse l'utilisateur saisir librement, sans écraser sa saisie.
+  document.getElementById('dateArrivee').addEventListener('change', function() {
+    if (!this.value) return;
+    const v0 = document.getElementById('prestataire').value.trim(), estVisiteSurSite = v0.startsWith('Visite sur site') || v0.startsWith('ORGANISME - ');
+    if (estVisiteSurSite) return;
+    const d = new Date(this.value + 'T00:00:00');
+    d.setDate(d.getDate() + 28);
+    document.getElementById('dateDepart').value = ymd(d);
+    majValable();
+  });
+  document.getElementById('dateDepart').addEventListener('change', majValable);
+  document.getElementById('prestataire').addEventListener('change', majValable);
+  /** Date d'arrivée proposée : aujourd'hui (la date de départ suit : +28 jours). */
+  function dateArriveeDuJour() { const a = document.getElementById('dateArrivee'); a.value = ymd(new Date()); a.dispatchEvent(new Event('change')); }
+  dateArriveeDuJour();
+
+  let peutEnvoi = true, peutSuppr = true, peutDoc = false, estPrestataire = false;   // options du secrétariat (page Paramètres) pour un prestataire : envoi au secrétariat, suppression de ses documents
+  let servicesParPrestataire = {}, basesParPrestataire = {}, habitudesParPrestataire = {}, derniereHab = '', imputationFixe = false;   // imputationFixe : compte prestataire, l'imputation vient du contrat
+  /** Le projet (prestataire) choisi donne son service dans le Suivi CPM : l'émputation se règle toute seule. */
+  function appliquerService() {
+    const emp = servicesParPrestataire[document.getElementById('prestataire').value];
+    const bh = basesParPrestataire[document.getElementById('prestataire').value], sb = document.getElementById('base');
+    if (bh && Array.from(sb.options).some(o => o.value === bh || o.text === bh)) sb.value = bh;   // dernière base désignée pour cette entreprise
+    const choisi = document.getElementById('prestataire').value, hab = habitudesParPrestataire[choisi];
+    if (!choisi) derniereHab = '';
+    if (hab && choisi !== derniereHab) {   // une seule fois par entreprise choisie : ce que l'agent règle ensuite (ou avant un import de PDF) n'est plus écrasé
+      derniereHab = choisi;   // documents et type (hébergement / restauration) demandés la dernière fois pour cette entreprise : préréglés, toujours modifiables
+      document.getElementById('genererPEC').checked = !!hab.pec; document.getElementById('genererAuto').checked = !!hab.auto;
+      if (hab.pec) { document.getElementById('hebergement').checked = !!hab.heb; document.getElementById('restauration').checked = !!hab.rest; if (typeof lireTypePEC === 'function') lireTypePEC(); }
+      document.getElementById('genererPEC').dispatchEvent(new Event('change')); majChoixDocs();
+    }
+    if (!emp) return;
+    const sel = document.getElementById('emputation'); if (Array.from(sel.options).some(o => o.value === emp || o.text === emp)) { sel.value = emp; if (imputationFixe) sel.disabled = true; }   // prestataire : imputation = service du contrat, pas de choix
+  }
+  function remplirDropdowns(opts) {
+    servicesParPrestataire = opts.servicesParPrestataire || servicesParPrestataire; imputationFixe = !!opts.imputation_fixe; estPrestataire = imputationFixe;
+    if (opts.peut_doc !== undefined && opts.peut_doc !== peutDoc) { peutDoc = !!opts.peut_doc; if (typeof chargerFichiers === 'function') chargerFichiers(); }
+    if (opts.peut_envoi !== undefined || opts.peut_suppression !== undefined) { const e = opts.peut_envoi !== false, d = opts.peut_suppression !== false; if (e !== peutEnvoi || d !== peutSuppr) { peutEnvoi = e; peutSuppr = d; if (typeof chargerFichiers === 'function') chargerFichiers(); } }
+    if (opts.sans_organisme) { document.getElementById('zoneOrg').hidden = true; document.getElementById('formOrg').hidden = true; }   // prestataire ou invité : pas d'ajout d'organisme hors Suivi CPM
+    basesParPrestataire = opts.basesParPrestataire || basesParPrestataire; habitudesParPrestataire = opts.habitudesParPrestataire || habitudesParPrestataire;
+    const dlPrest = document.getElementById('listePrestataires');
+    dlPrest.innerHTML = '';
+    opts.prestataires.forEach(p => { const o = document.createElement('option'); o.value = p; dlPrest.appendChild(o); });
+
+    const sEmp = document.getElementById('emputation');
+    sEmp.innerHTML = '';
+    opts.emputations.forEach(e => sEmp.innerHTML += `<option>${e}</option>`);
+
+    const sBase = document.getElementById('base');
+    sBase.innerHTML = '';
+    opts.bases.forEach(b => sBase.innerHTML += `<option>${b}</option>`);
+    basesListe = opts.bases.slice();
+    corps.querySelectorAll('select[data-champ=base]').forEach(s => { const v = s.value; optionsBase(s, v); if (!s.value || basesListe.indexOf(s.value) === -1) s.value = sBase.value; });
+    appliquerBaseDefaut(false);
+  }
+
+  // Organisme hors Suivi CPM : ajouté à part (onglet « Organismes »), puis choisi tout seul
+  document.getElementById('btnOrg').addEventListener('click', function () { const f = document.getElementById('formOrg'); f.hidden = !f.hidden; if (!f.hidden) document.getElementById('orgNom').focus(); });
+  document.getElementById('orgAnn').addEventListener('click', function () { document.getElementById('formOrg').hidden = true; });
+  document.getElementById('orgOk').addEventListener('click', function () {
+    const nom = document.getElementById('orgNom').value, detail = document.getElementById('orgDetail').value, msg = document.getElementById('orgMsg');
+    if (!nom.trim()) { msg.textContent = 'Indiquez le nom de l\'organisme.'; return; }
+    msg.textContent = 'Enregistrement…';
+    google.script.run.withFailureHandler(e => { msg.textContent = (e && e.message) || 'Échec'; }).withSuccessHandler(function (option) {
+      google.script.run.withSuccessHandler(function (opts) { remplirDropdowns(opts); document.getElementById('prestataire').value = option; appliquerService(); document.getElementById('formOrg').hidden = true; msg.textContent = ''; document.getElementById('orgNom').value = ''; document.getElementById('orgDetail').value = ''; }).obtenirOptionsFormulaire();
+    }).ajouterOrganisme(nom, detail, document.getElementById('emputation').value, document.getElementById('base').value);
+  });
+
+  google.script.run.withSuccessHandler(remplirDropdowns).obtenirOptionsFormulaire();
+  // À chaque ouverture, la liste des prestataires est resynchronisée avec le Suivi CPM (sans bruit : la saisie en cours n'est pas touchée)
+  google.script.run.withSuccessHandler(function(res) { if (res && res.success && res.options) remplirDropdowns(res.options); }).withFailureHandler(function() {}).actualiserPrestatairesWeb();
+
+  function afficherToast(res) {
+    const div = document.getElementById('toast');
+    div.className = res.success ? 'ok' : 'err';
+    div.innerText = res.message;
+    div.style.display = 'block';
+    setTimeout(() => { div.style.display = 'none'; }, 6000);
+  }
+
+  // Construit une liste soignée de fichiers PDF (badge + nom cliquable)
+  function construirePdfListe(items) {
+    return '<div class="pdf-list">' + items.map(it =>
+      `<div class="pdf-item"><span class="pdf-badge">PDF</span><a href="${it.url}" target="_blank" rel="noopener">${it.nom}</a></div>`
+    ).join('') + '</div>';
+  }
+
+  function bloquerBoutons(bloque) {
+    ['btnEffacer','btnCharger'].forEach(id => {
+      const b = document.getElementById(id); if (b) b.disabled = bloque;
+    });
+  }
+
+  /* ---- Modale générique : confirmation avant action / résultat après ---- */
+  function fermerModaleGenerique() {
+    document.getElementById('overlayModale').classList.remove('show');
+  }
+
+  function afficherAlerteModale(titre, message, type) {
+    type = type || 'ok'; // 'ok' | 'err' | 'warn'
+    const icones = { ok: '✅', err: '❌', warn: '⚠️' };
+    const couleurs = { ok: '#16A34A', err: '#DC2626', warn: '#E85D04' };
+    document.getElementById('modaleIcone').innerText = icones[type];
+    document.getElementById('modaleIcone').style.color = couleurs[type];
+    document.getElementById('modaleTitre').innerText = titre;
+    document.getElementById('modaleMessage').innerHTML = message;
+    document.getElementById('modaleBoutons').innerHTML = '<button class="modal-btn" onclick="fermerModaleGenerique()">OK</button>';
+    document.getElementById('overlayModale').classList.add('show');
+  }
+
+  function afficherConfirmationModale(titre, message, onConfirm) {
+    document.getElementById('modaleIcone').innerText = '⚠️';
+    document.getElementById('modaleIcone').style.color = '#E85D04';
+    document.getElementById('modaleTitre').innerText = titre;
+    document.getElementById('modaleMessage').innerHTML = message;
+    document.getElementById('modaleBoutons').innerHTML =
+      '<button class="modal-btn-secondary" onclick="fermerModaleGenerique()">Annuler</button>' +
+      '<button class="modal-btn modal-btn-danger" id="btnConfirmerModale">Confirmer</button>';
+    document.getElementById('overlayModale').classList.add('show');
+    document.getElementById('btnConfirmerModale').onclick = function() {
+      fermerModaleGenerique();
+      onConfirm();
+    };
+  }
+
+  // Recherche du prestataire : sans accents ni majuscules, tous les mots tapés doivent figurer. À la sortie du champ,
+  // un seul prestataire correspondant est choisi tout seul ; une saisie qui ne correspond à rien est refusée à l'envoi.
+  function cleContrat(c) { const g = String(c || '').match(/\d+/g); if (!g || g.length < 2) return ''; let an = g[g.length - 1]; if (an.length === 4) an = an.slice(2); return String(Number(g[0])) + '-' + an; }
+  function normPrest(t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim(); }
+  function correspondancesPrest(q) {
+    const mots = normPrest(q).split(' ').filter(Boolean);
+    return Array.from(document.getElementById('listePrestataires').options).map(o => o.value).filter(v => { const n = normPrest(v); return mots.every(m => n.indexOf(m) !== -1); });
+  }
+  document.getElementById('prestataire').addEventListener('input', appliquerService);
+  document.getElementById('prestataire').addEventListener('change', function() {
+    const liste = Array.from(document.getElementById('listePrestataires').options).map(o => o.value);
+    if (!this.value.trim() || liste.indexOf(this.value) !== -1) { appliquerService(); return; }
+    const c = correspondancesPrest(this.value);
+    if (c.length === 1) { this.value = c[0]; appliquerService(); }
+  });
+
+  function actualiserPrestataires() {
+    bloquerBoutons(true);
+    google.script.run
+      .withSuccessHandler(function(res) {
+        bloquerBoutons(false);
+        if (res.success && res.options) remplirDropdowns(res.options);
+        afficherAlerteModale(res.success ? "Liste actualisée" : "Erreur", res.message, res.success ? 'ok' : 'err');
+      })
+      .withFailureHandler(function(err) { bloquerBoutons(false); afficherAlerteModale("Erreur", err.message, 'err'); })
+      .actualiserPrestatairesWeb();
+  }
+
+  /** « Effacer » : vide les champs saisis pour préparer une autre prise en charge (aucun fichier n'est supprimé). */
+  function viderFormulaire() {
+    const carte = document.getElementById('prestataire').closest('.form-card'); // la carte de saisie (la 1re .form-card est l'historique, masqué)
+    carte.querySelectorAll('tr[data-connu]').forEach(function(tr) { delete tr.dataset.connu; });
+    carte.querySelectorAll('input, select, textarea').forEach(function(e) {
+      if (e.type === 'checkbox' || e.type === 'radio') e.checked = e.defaultChecked;
+      else if (e.tagName === 'SELECT') e.selectedIndex = 0;
+      else e.value = '';
+    });
+    corps.querySelectorAll('tr').forEach(marquer);
+    appliquerBaseDefaut(true);
+    dateArriveeDuJour(); majChoixDocs();
+    const res = document.getElementById('resultat'); res.innerHTML = ''; res.className = '';
+    const toast = document.getElementById('toast'); toast.style.display = 'none'; toast.innerHTML = '';
+    afficherToast({ success: true, message: 'Champs vidés : vous pouvez saisir une autre prise en charge.' });
+  }
+
+  // Fichiers générés, toujours affichés en bas (même présentation que Dotation) : ouvrir le PDF pour l'imprimer, l'envoyer par e-mail au secrétariat, ou le supprimer
+  function echapper(x) { return String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function chargerFichiers() {
+    const div = document.getElementById('historique'); div.innerHTML = '<div class="placeholder">Chargement…</div>';
+    google.script.run.withSuccessHandler(function(res) {
+      if (!res.success) { div.innerHTML = '<div class="placeholder">Erreur : ' + echapper(res.error) + '</div>'; return; }
+      document.getElementById('btnToutSupprimer').hidden = !res.fichiers.length || !peutSuppr;
+      if (!res.fichiers.length) { div.innerHTML = '<div class="placeholder">Aucun document généré pour le moment.</div>'; return; }
+      const emailSuspendu = !!res.email_suspendu;
+      div.innerHTML = '';
+      res.fichiers.forEach(function(f) {
+        const row = document.createElement('div'); row.className = 'histo-item';
+        row.innerHTML = '<span class="histo-tag ' + echapper(f.type.toLowerCase()) + '">' + echapper(f.type) + '</span>' +
+          '<div class="histo-info"><div class="histo-nom">' + echapper(f.nom) + '</div><div class="histo-date">' + echapper(f.date) + '</div></div>' +
+          '<div class="histo-links">' +
+          '<button type="button" class="impr" data-id="' + echapper(f.id) + '">🖨️ Imprimer</button>' +
+          (peutDoc ? '<button type="button" class="modif" data-id="' + echapper(f.id) + '" title="Ouvre le document Google pour le corriger">✏️ Modifier</button>' : '') +
+          (!estPrestataire && f.type === 'AUTORISATION' ? '<button type="button" class="sites" data-id="' + echapper(f.id) + '" title="Sites concernés par l\'accès (OUI / NON) : l\'autorisation et le macaron sont mis à jour">🏢 Sites</button>' : '') +
+          (peutEnvoi ? '<button type="button" class="mail' + (emailSuspendu ? ' suspendu' : '') + '" data-id="' + echapper(f.id) + '"' + (emailSuspendu ? ' disabled title="Envoi d\'e-mail suspendu (Paramètres)"' : '') + '>✉️ Envoyer par email</button>' : '') + '</div>' +
+          (peutSuppr ? '<button type="button" class="btn-suppr-item" title="Supprimer" data-id="' + echapper(f.id) + '">🗑</button>' : '');
+        row.querySelector('button.impr').onclick = function() { imprimerDirect(this, f.id); };
+        if (peutDoc) { row.querySelector('button.modif').onclick = function() { modifierDoc(this, f.id); }; }
+        const bs = row.querySelector('button.sites'); if (bs) bs.onclick = function() { choisirSites(this, f.id); };
+        if (peutEnvoi && !emailSuspendu) row.querySelector('button.mail').onclick = function() { envoyerParMail(this, f.id); };
+        if (peutSuppr) row.querySelector('.btn-suppr-item').onclick = function() { supprimerFichier(this, f.id); };
+        div.appendChild(row);
+      });
+    }).withFailureHandler(function(err) { div.innerHTML = '<div class="placeholder">Erreur : ' + echapper(err.message) + '</div>'; }).listerFichiersGeneres();
+  }
+  /** Impression en un clic : le PDF est chargé puis la fenêtre d'impression du navigateur s'ouvre directement (imprimante par défaut déjà choisie : il ne reste qu'à valider). */
+  /** Impression en un clic d'un fichier déjà généré, par son id — sans bouton (utilisée aussi pour imprimer automatiquement
+   *  le macaron juste généré, quand la question posée avant génération a été répondue « Générer et imprimer »). */
+  function imprimerFichierId_(id, onTermine) {
+    google.script.run.withSuccessHandler(function(res) {
+      if (onTermine) onTermine();
+      if (!res.success) { afficherAlerteModale('Erreur', String(res.error || 'Impression impossible'), 'err'); return; }
+      try {
+        const bin = atob(res.base64), octets = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) octets[i] = bin.charCodeAt(i);
+        const url = URL.createObjectURL(new Blob([octets], { type: 'application/pdf' }));
+        const cadre = document.createElement('iframe');
+        cadre.style.cssText = 'position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0;pointer-events:none';
+        cadre.onload = function() {
+          try { cadre.contentWindow.focus(); cadre.contentWindow.print(); }
+          catch (e) { window.open(url, '_blank'); }   // repli : le PDF s'ouvre dans un onglet (Ctrl+P)
+        };
+        cadre.src = url; document.body.appendChild(cadre);
+        setTimeout(function() { cadre.remove(); URL.revokeObjectURL(url); }, 180000);
+      } catch (e) { afficherAlerteModale('Erreur', 'Impression impossible : ' + e.message, 'err'); }
+    }).withFailureHandler(function(err) { if (onTermine) onTermine(); afficherAlerteModale('Erreur', err.message, 'err'); }).lireFichierPourImpression(id);
+  }
+  function imprimerDirect(btn, id) {
+    const txt = btn.textContent; btn.disabled = true; btn.textContent = '⏳ Préparation…';
+    imprimerFichierId_(id, function() { btn.disabled = false; btn.textContent = txt; });
+  }
+  /** Ouvre le document Google du PDF dans un nouvel onglet (la fenêtre est ouverte tout de suite pour ne pas être bloquée, puis dirigée vers le document). */
+  function modifierDoc(btn, id) {
+    const txt = btn.textContent; btn.disabled = true; btn.textContent = '⏳ Ouverture…'; const w = window.open('', '_blank');
+    google.script.run.withSuccessHandler(function(res) {
+      btn.disabled = false; btn.textContent = txt;
+      if (!res || !res.success) { if (w) w.close(); afficherAlerteModale('Erreur', String((res && res.error) || 'Ouverture impossible'), 'err'); return; }
+      if (w) w.location.href = res.url; else window.open(res.url, '_blank');
+      afficherAlerteModale('Document ouvert', 'Corrigez le document dans Google Docs (l\'enregistrement est automatique), puis revenez ici : « 🖨️ Imprimer » et « ✉️ Envoyer par email » utilisent toujours la dernière version corrigée.', 'ok');
+    }).withFailureHandler(function(err) { if (w) w.close(); btn.disabled = false; btn.textContent = txt; afficherAlerteModale('Erreur', err.message, 'err'); }).ouvrirDocPourModification(id);
+  }
+  /** Fenêtre « Site concerné pour accès » : 10 cases. o = { sous, liste, coches (tableau de noms cochés), okTexte, onOk(sites, fermer, bouton), onSkip, onAnnuler }. */
+  function dialogueSites(o) {
+    const fond = document.createElement('div'); fond.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px';
+    const boite = document.createElement('div'); boite.style.cssText = 'background:var(--white,#fff);color:var(--text-dark,#1c1c1c);border-radius:14px;padding:18px 20px;max-width:420px;width:100%;max-height:90vh;overflow:auto;box-shadow:0 12px 40px rgba(0,0,0,.3)';
+    boite.innerHTML = '<h3 style="margin:0 0 4px">🏢 Site concerné pour accès</h3><p style="margin:0 0 10px;font-size:13px;color:var(--text-muted,#6b7280)">' + echapper(o.sous || '') + '</p>';
+    const cases = [], coches = (o.coches || []).map(function(x) { return String(x).toLowerCase(); });
+    o.liste.forEach(function(s) {
+      const l = document.createElement('label'); l.style.cssText = 'display:flex;gap:10px;align-items:center;padding:7px 4px;border-bottom:1px solid var(--border,#e5e7eb);font-size:14px;cursor:pointer';
+      const c = document.createElement('input'); c.type = 'checkbox'; c.checked = coches.indexOf(s.toLowerCase()) !== -1; c.style.cssText = 'width:18px;height:18px;margin:0'; cases.push({ s: s, c: c });
+      l.appendChild(c); l.appendChild(document.createTextNode(s)); boite.appendChild(l);
+    });
+    const fermer = function() { fond.remove(); };
+    const bar = document.createElement('div'); bar.style.cssText = 'display:flex;gap:8px;justify-content:flex-end;align-items:center;margin-top:14px;flex-wrap:wrap';
+    if (o.onSkip) { const sk = document.createElement('button'); sk.type = 'button'; sk.textContent = 'Passer sans choisir'; sk.style.cssText = 'margin-right:auto;background:none;border:0;color:var(--text-muted,#6b7280);text-decoration:underline;cursor:pointer;font:inherit;font-size:12.5px'; sk.onclick = function() { fermer(); o.onSkip(); }; bar.appendChild(sk); }
+    const non = document.createElement('button'); non.type = 'button'; non.className = 'modal-btn-secondary'; non.textContent = 'Annuler'; non.onclick = function() { fermer(); if (o.onAnnuler) o.onAnnuler(); };
+    const ok = document.createElement('button'); ok.type = 'button'; ok.className = 'modal-btn'; ok.textContent = o.okTexte || 'Enregistrer';
+    ok.onclick = function() { o.onOk(cases.filter(function(x) { return x.c.checked; }).map(function(x) { return x.s; }), fermer, ok); };
+    bar.appendChild(non); bar.appendChild(ok); boite.appendChild(bar); fond.appendChild(boite); document.body.appendChild(fond);
+  }
+  /** Bouton « Sites » d'une autorisation déjà générée : change les sites de l'autorisation ET du macaron, refait les deux PDF, mémorise pour le contrat. */
+  function choisirSites(btn, id) {
+    const txt = btn.textContent; btn.disabled = true; btn.textContent = '⏳';
+    google.script.run.withSuccessHandler(function(res) {
+      btn.disabled = false; btn.textContent = txt;
+      if (!res || !res.success) { afficherAlerteModale('Sites impossibles', String((res && res.error) || 'Lecture impossible') + ' (si le document modifiable a été supprimé, par exemple par la suppression automatique, générez l\'autorisation à nouveau : les sites du contrat sont repris.)', 'err'); return; }
+      dialogueSites({ sous: res.nom + ' — coché = « ☒ OUI » ; sinon « ☒ NON ». Le macaron suit.', liste: res.liste, coches: res.liste.filter(function(s) { return res.coches[s]; }), okTexte: 'Enregistrer',
+        onOk: function(sites, fermer, ok) {
+          ok.disabled = true; ok.textContent = '⏳ Mise à jour des PDF…';
+          google.script.run.withSuccessHandler(function(r2) {
+            fermer();
+            if (!r2 || !r2.success) { afficherAlerteModale('Erreur', String((r2 && r2.error) || 'Enregistrement impossible'), 'err'); return; }
+            afficherAlerteModale('Sites enregistrés', '✅ Autorisation' + (r2.macaron ? ' et macaron' : '') + ' mis à jour. Ce choix est retenu pour le contrat ' + (r2.contrat || '') + ' (prochaines générations).' + (r2.macaron ? '' : ' (Macaron de la même série introuvable : non modifié.)'), 'ok'); chargerFichiers();
+          }).withFailureHandler(function(err) { fermer(); afficherAlerteModale('Erreur', err.message, 'err'); }).definirSitesFichier(id, sites);
+        } });
+    }).withFailureHandler(function(err) { btn.disabled = false; btn.textContent = txt; afficherAlerteModale('Sites impossibles', err.message, 'err'); }).lireSitesFichier(id);
+  }
+  /** Annule l'envoi en cours (réactive le bouton). */
+  function annulerEnvoi() { document.getElementById('btnEnvoyer').disabled = false; document.getElementById('spinner').style.display = 'none'; }
+  /** Avant de générer une autorisation : (1) alerte si un véhicule a déjà une autorisation valable ; (2) première autorisation d'un contrat : choisir une fois les sites (personnel de la division). */
+  /** Question posée à CHAQUE régénération d'un macaron (jamais pour l'autorisation d'accès, mensuelle et obligatoire) :
+   *  montre la date retenue et sa source (Suivi CPM toujours relu en direct, jamais une valeur mémorisée), et demande si on imprime. */
+  function afficherQuestionMacaron(sousTitre, onChoix) {
+    document.getElementById('modaleIcone').innerText = '🚗';
+    document.getElementById('modaleIcone').style.color = '#0B57D0';
+    document.getElementById('modaleTitre').innerText = 'Macaron';
+    document.getElementById('modaleMessage').innerHTML = sousTitre;
+    document.getElementById('modaleBoutons').innerHTML =
+      '<button class="modal-btn-secondary" id="btnMacaronSansImpr">Générer sans imprimer</button>' +
+      '<button class="modal-btn" id="btnMacaronAvecImpr">Générer et imprimer</button>';
+    document.getElementById('overlayModale').classList.add('show');
+    document.getElementById('btnMacaronSansImpr').onclick = function() { fermerModaleGenerique(); onChoix(false); };
+    document.getElementById('btnMacaronAvecImpr').onclick = function() { fermerModaleGenerique(); onChoix(true); };
+  }
+  function etapesAvantEnvoi(data) {
+    if (!data.genererAuto) { envoyerPEC(data); return; }
+    const suite = function() {
+    const sites = function() {
+      if (estPrestataire) { envoyerPEC(data); return; }
+      // Une lecture impossible ne passe plus sous silence : la fenêtre s'ouvre quand même (avec la raison), pour qu'on choisisse les sites.
+      const ouvrir = function(cle, liste, motif) {
+        dialogueSites({ sous: (motif ? '⚠ ' + motif + ' — ' : '') + 'Première autorisation pour ce contrat (' + cle + ') : cochez les sites concernés. Ce choix est mémorisé pour ses prochaines autorisations (modifiable ensuite par le bouton « 🏢 Sites »). Le macaron suit.', liste: liste, coches: [], okTexte: 'Enregistrer et générer',
+          onOk: function(s, fermer, ok) { ok.disabled = true; google.script.run.withSuccessHandler(function() { fermer(); envoyerPEC(data); }).withFailureHandler(function() { fermer(); envoyerPEC(data); }).definirSitesContrat(data.prestataire, s); },
+          onSkip: function() { envoyerPEC(data); }, onAnnuler: annulerEnvoi });
+      };
+      const SITES10 = ['Base de vie centrale', 'Base de vie annexe 01', 'Base de vie annexe 02', 'Direction Régionale', 'Aéroport', 'UTG Phase A', 'CSC', 'GPL', 'POSTE BLINDÉ', 'CTH'];
+      google.script.run.withSuccessHandler(function(r) {
+        if (r && r.success && r.coches !== null) { envoyerPEC(data); return; }   // déjà réglés pour ce contrat
+        if (!r || !r.success) { ouvrir(data.prestataire, SITES10, 'Lecture des sites mémorisés impossible (' + String((r && r.error) || 'pas de réponse') + ')'); return; }
+        ouvrir(r.cle, r.liste, '');
+      }).withFailureHandler(function(err) { ouvrir(data.prestataire, SITES10, 'Lecture des sites mémorisés impossible (' + String((err && err.message) || err) + ')'); }).lireSitesContrat(data.prestataire);
+    };
+    google.script.run.withSuccessHandler(function(r) {
+      const v = (r && r.vehicules) || []; if (!v.length) { sites(); return; }
+      const fond = document.createElement('div'); fond.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px';
+      const boite = document.createElement('div'); boite.style.cssText = 'background:#fff;color:#1c1c1c;border-radius:14px;max-width:480px;width:100%;padding:20px;font-family:inherit;box-shadow:0 10px 40px rgba(0,0,0,.3)';
+      const fr = function(d) { return String(d || '').split('-').reverse().join('/'); };
+      boite.innerHTML = '<h3 style="margin:0 0 8px">⚠ Autorisation déjà valable</h3><p style="margin:0 0 8px;color:#555">' + (v.length > 1 ? 'Ces véhicules ont' : 'Ce véhicule a') + ' déjà une autorisation d\'accès en cours de validité :</p><ul style="margin:0 0 12px;padding-left:20px">' +
+        v.map(function(x) { return '<li><b>' + echapper(x.immat) + '</b>' + (x.modele ? ' (' + echapper(x.modele) + ')' : '') + ' — valable jusqu\'au <b>' + fr(x.valide) + '</b>' + (x.prestataire ? ' · ' + echapper(x.prestataire) : '') + '</li>'; }).join('') + '</ul><p style="margin:0 0 14px;color:#555">Inutile d\'en créer plusieurs. Vous pouvez quand même en créer une nouvelle si nécessaire.</p>';
+      const bar = document.createElement('div'); bar.style.cssText = 'display:flex;gap:8px;justify-content:flex-end';
+      const non = document.createElement('button'); non.type = 'button'; non.className = 'modal-btn-secondary'; non.textContent = 'Annuler'; non.onclick = function() { fond.remove(); annulerEnvoi(); };
+      const oui = document.createElement('button'); oui.type = 'button'; oui.className = 'modal-btn'; oui.textContent = 'Créer quand même'; oui.onclick = function() { fond.remove(); sites(); };
+      bar.appendChild(non); bar.appendChild(oui); boite.appendChild(bar); fond.appendChild(boite); document.body.appendChild(fond);
+    }).withFailureHandler(function() { sites(); }).verifierAutorisationsVehicules(data);
+    };
+    google.script.run.withSuccessHandler(function(r) {
+      if (!r || !r.success) { suite(); return; }   // aperçu impossible : on continue sans bloquer, juste pas de question posée
+      const texte = 'Le macaron sera valable jusqu\'au <b>' + echapper(r.date) + '</b>' + (
+        r.source === 'fin de contrat' ? ' (fin de contrat, Suivi CPM).' :
+        r.source === 'date choisie' ? ' (date de départ saisie).' :
+        r.source === 'contrat échu : règle du mois' ? ' — ⚠️ le contrat ' + echapper(r.numContrat || '') + ' semble échu dans le Suivi CPM : repli sur la règle du mois (comme l\'autorisation d\'accès).' :
+        ' — ⚠️ échéance introuvable dans le Suivi CPM pour le contrat ' + echapper(r.numContrat || '') + ' : repli sur la règle du mois (comme l\'autorisation d\'accès).'
+      );
+      afficherQuestionMacaron(texte, function(imprimer) { data.imprimerMacaronApres = imprimer; suite(); });
+    }).withFailureHandler(function() { suite(); }).apercuMacaron(data);
+  }
+  function majPdf(btn, id) {
+    const txt = btn.textContent; btn.disabled = true; btn.textContent = '⏳ Mise à jour…';
+    google.script.run.withSuccessHandler(function(res) {
+      btn.disabled = false; btn.textContent = txt;
+      if (!res || !res.success) { afficherAlerteModale('Erreur', String((res && res.error) || 'Mise à jour impossible'), 'err'); return; }
+      afficherAlerteModale('PDF mis à jour', '✅ Le PDF a été refait à partir du document corrigé.' + (res.copie_envoyee ? ' Une copie vous a été envoyée par e-mail.' : ''), 'ok'); chargerFichiers();
+    }).withFailureHandler(function(err) { btn.disabled = false; btn.textContent = txt; afficherAlerteModale('Erreur', err.message, 'err'); }).actualiserPdfDepuisDoc(id);
+  }
+  function supprimerTout() {
+    afficherConfirmationModale('Tout supprimer ?', 'Tous les documents de la liste ci-dessous (prises en charge, autorisations, macarons : PDF et documents) seront mis à la corbeille. Un prestataire ne supprime que les siens.', function() {
+      const b = document.getElementById('btnToutSupprimer'); b.disabled = true;
+      google.script.run.withSuccessHandler(function(res) { b.disabled = false; afficherAlerteModale(res.success ? 'Suppression terminée' : 'Erreur', res.message, res.success ? 'ok' : 'err'); chargerFichiers(); })
+        .withFailureHandler(function(err) { b.disabled = false; afficherAlerteModale('Erreur', err.message, 'err'); }).effacerToutWeb();
+    });
+  }
+  function ouvrirAide() { const b = document.querySelector('.aide-btn'); if (b) b.click(); }
+  function envoyerParMail(btn, id) {
+    // au clic seulement : la fenêtre propose le secrétariat (coché par défaut) et/ou la boîte du service de l'agent
+    (estPrestataire ? Promise.resolve(window.confirm('Envoyer ce document au secrétariat de la division ?') ? { secretariat: true, service: false } : null) : Diffusion.choisir({ titre: '✉ Envoyer ce document' })).then(function(ch) {
+      if (!ch) return;
+      const txt = btn.textContent; btn.disabled = true; btn.textContent = 'Envoi…';
+      google.script.run.withSuccessHandler(function(res) {
+        btn.disabled = false; btn.textContent = txt;
+        afficherAlerteModale(res.success ? 'E-mail envoyé' : 'Erreur', res.success ? '✅ Document envoyé à : ' + (res.destinataires || []).join(', ') : String(res.error || 'Envoi impossible'), res.success ? 'ok' : 'err');
+      }).withFailureHandler(function(err) { btn.disabled = false; btn.textContent = txt; afficherAlerteModale('Erreur', err.message, 'err'); }).envoyerFichierParMail(id, ch);
+    }).catch(function(e) { afficherAlerteModale('Erreur', e.message, 'err'); });
+  }
+  function supprimerFichier(btn, id) {
+    afficherConfirmationModale('Supprimer ce document ?', 'Le PDF sera mis à la corbeille.', function() {
+      btn.disabled = true;
+      google.script.run.withSuccessHandler(function(res) { if (!res.success) afficherAlerteModale('Erreur', res.error, 'err'); chargerFichiers(); })
+        .withFailureHandler(function(err) { afficherAlerteModale('Erreur', err.message, 'err'); chargerFichiers(); }).supprimerFichierGenere(id);
+    });
+  }
+
+  function ouvrirModalePDF() {
+    document.getElementById('overlayPdf').classList.add('show');
+    document.getElementById('statusPdf').innerText = '';
+    document.getElementById('pdfFileName').innerText = '';
+  }
+  function fermerModalePDF() {
+    document.getElementById('overlayPdf').classList.remove('show');
+  }
+
+  function traiterFichierPdf(input) {
+    const file = input.files[0];
+    if (!file) return;
+    document.getElementById('pdfFileName').innerText = file.name;
+    document.getElementById('statusPdf').innerText = "Analyse et OCR du PDF en cours...";
+    document.getElementById('statusPdf').style.color = "#0b57d0";
+    document.getElementById('spinnerPdf').style.display = "block";
+
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      const data = e.target.result.split(',')[1];
+      google.script.run
+        .withSuccessHandler(function(res) {
+          document.getElementById('spinnerPdf').style.display = "none";
+          if (!res.success) {
+            document.getElementById('statusPdf').innerText = res.message + (res.apercuTexte ? " Texte lu par l'OCR : " + res.apercuTexte : '');
+            document.getElementById('statusPdf').style.color = "#c5221f";
+            return;
+          }
+          // Remplit le tableau du formulaire avec les personnes extraites
+          while (corps.querySelectorAll('tr').length < Math.min(res.personnes.length, MAX_LIGNES)) ajouterLigne();   // autant de lignes que de personnes lues
+          const lignes = corps.querySelectorAll('tr');
+          res.personnes.forEach((p, i) => {
+            if (!lignes[i]) return;
+            if (p.typeVehicule && lignes[i].querySelector('[data-champ="typeVehicule"]')) lignes[i].querySelector('[data-champ="typeVehicule"]').value = String(p.typeVehicule).toUpperCase();
+            if (p.immatriculation && lignes[i].querySelector('[data-champ="immatriculation"]')) lignes[i].querySelector('[data-champ="immatriculation"]').value = String(p.immatriculation).toUpperCase();
+            lignes[i].querySelector('[data-champ="nom"]').value = p.nom || '';
+            lignes[i].querySelector('[data-champ="prenom"]').value = p.prenom || '';
+            if (p.fonction) lignes[i].querySelector('[data-champ="fonction"]').value = p.fonction;
+          });
+          lignes.forEach((tr, i) => { if (i < res.personnes.length) appliquerReglesLigne(tr); });   // mêmes règles que la saisie à la main (majuscules, fonction, mémoire des anciens enregistrements)
+          majChampsSelonDocuments();
+          // Contrat cité dans le document : le prestataire correspondant est choisi tout seul (puis service et base)
+          if (res.contrat) {
+            const cc = cleContrat(res.contrat), ch = Array.from(document.getElementById('listePrestataires').options).map(o => o.value).filter(v => cleContrat(v.split(' - ')[0]) === cc);
+            if (cc && ch.length === 1) { document.getElementById('prestataire').value = ch[0]; appliquerService(); }
+          }
+          // Remplit la date si détectée et champ vide
+          const champDate = document.getElementById('dateArrivee');
+          if (res.dateDetectee && !champDate.value) {
+            const parts = res.dateDetectee.split('/');
+            if (parts.length === 3) champDate.value = parts[2] + '-' + parts[1] + '-' + parts[0];
+          }
+          document.getElementById('statusPdf').innerText = res.personnes.length + " personne(s) extraite(s) et ajoutée(s) au tableau !" + (res.apercuTexte ? " Vérifie : peu de personnes trouvées. Texte lu par l'OCR : " + res.apercuTexte : "");
+          document.getElementById('statusPdf').style.color = "#137333";
+          setTimeout(fermerModalePDF, res.apercuTexte ? 60000 : 1800);
+        })
+        .withFailureHandler(function(err) {
+          document.getElementById('spinnerPdf').style.display = "none";
+          document.getElementById('statusPdf').innerText = "Erreur : " + err.message;
+          document.getElementById('statusPdf').style.color = "#c5221f";
+        })
+        .traiterPDFUploadPECWeb(data, file.name);
+    };
+    reader.readAsDataURL(file);
+  }
+
+  // NOM en majuscules, Prénom avec sa majuscule : la saisie est corrigée à la sortie du champ (et ce qui est injecté est identique)
+  function majNom(t) { return String(t || '').trim().replace(/\s+/g, ' ').toLocaleUpperCase('fr'); }
+  function capPrenom(t) {
+    return String(t || '').trim().replace(/\s+/g, ' ').split(' ').map(m => m.replace(/[^\s\-'’]+/g, w => ((w === w.toLowerCase() || w === w.toUpperCase()) && /[A-Za-zÀ-ÿ]/.test(w)) ? w.charAt(0).toLocaleUpperCase('fr') + w.slice(1).toLocaleLowerCase('fr') : w)).join(' ');
+  }
+  // Fonction : première lettre de chaque mot en majuscule, comme un nom (les petits mots « de », « du », « et »… restent en minuscules) ; véhicule et immatriculation : toujours en MAJUSCULES
+  const PETITS = ['de', 'du', 'des', 'd', 'la', 'le', 'les', 'et', 'en', 'au', 'aux', 'à', 'pour', 'sur', 'sous', 'chez'];
+  function capFonction(t) {
+    return String(t || '').trim().replace(/\s+/g, ' ').split(' ').map((m, i) => m.replace(/[^\s\-'’]+/g, w => (i > 0 && PETITS.indexOf(w.toLowerCase()) !== -1) ? w.toLowerCase() : w.charAt(0).toLocaleUpperCase('fr') + w.slice(1).toLocaleLowerCase('fr'))).join(' ').replace(/\b(d|l|j|n|s|c|qu)(['’])(\p{Lu})/giu, (m, a, ap, c) => a.toLowerCase() + ap + c.toLocaleLowerCase('fr'));   // « d'équipe » : pas de majuscule après l'élision
+  }
+  function majVeh(t) { return String(t || '').trim().replace(/\s+/g, ' ').toLocaleUpperCase('fr'); }
+  corps.addEventListener('input', e => {   // majuscules pendant la frappe (le curseur reste à sa place)
+    const c = e.target && e.target.dataset ? e.target.dataset.champ : '';
+    if (c !== 'typeVehicule' && c !== 'immatriculation') return;
+    const i = e.target, a = i.selectionStart, b = i.selectionEnd, v = i.value.toLocaleUpperCase('fr');
+    if (v !== i.value) { i.value = v; try { i.setSelectionRange(a, b); } catch (x) { /* rien */ } }
+  });
+  // Saisie automatique depuis les anciens enregistrements (Journal des prises en charge + tableau des véhicules)
+  let memoire = { personnes: [], vehicules: [] };
+  const cleP = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const cleI = t => String(t || '').toUpperCase().replace(/[^0-9A-Z]/g, '');
+  function chargerMemoire() {
+    google.script.run.withSuccessHandler(function (r) {
+      if (!r || !r.personnes) return; memoire = r;
+      const rempl = (id, l) => { const dl = document.getElementById(id); dl.textContent = ''; l.forEach(x => { const o = document.createElement('option'); o.value = x; dl.appendChild(o); }); };
+      rempl('dl-fonctions', (r.fonctions || []).map(capFonction).filter((x, i, a) => a.indexOf(x) === i)); rempl('dl-types', r.types || []); rempl('dl-immat', (r.vehicules || []).map(v => v.immat));
+      corps.querySelectorAll('tr').forEach(remplirDepuisMemoire);
+    }).memoirePEC();
+  }
+  /** Complète (sans jamais écraser) fonction, véhicule et immatriculation d'une ligne d'après l'ancien enregistrement de la personne, ou le type d'après l'immatriculation. */
+  function remplirDepuisMemoire(tr) {
+    const v = n => tr.querySelector('[data-champ=' + n + ']'), auto = document.getElementById('genererAuto').checked;
+    const nom = v('nom').value, prenom = v('prenom').value;
+    if (nom.trim() && prenom.trim()) {
+      const k = cleP(nom) + '|' + cleP(prenom), p = memoire.personnes.filter(x => cleP(x.nom) + '|' + cleP(x.prenom) === k)[0];
+      if (p) {
+        if (!v('fonction').value.trim() && p.fonction) v('fonction').value = capFonction(p.fonction);
+        if (auto) { if (!v('typeVehicule').value.trim() && p.typeVehicule) v('typeVehicule').value = majVeh(p.typeVehicule); if (!v('immatriculation').value.trim() && p.immatriculation) v('immatriculation').value = majVeh(p.immatriculation); }
+      }
+    }
+    const im = cleI(v('immatriculation').value);
+    if (auto && im.length >= 5 && !v('typeVehicule').value.trim()) { const x = memoire.vehicules.filter(q => cleI(q.immat) === im)[0]; if (x && x.modele) v('typeVehicule').value = majVeh(x.modele); }
+  }
+  /** Les règles de la saisie (appliquées à la sortie de chaque case) sur une ligne remplie par la lecture d'un PDF. */
+  function appliquerReglesLigne(tr) {
+    const v = n => tr.querySelector('[data-champ=' + n + ']'); if (!v('nom')) return;
+    v('nom').value = majNom(v('nom').value); v('prenom').value = capPrenom(v('prenom').value); v('fonction').value = capFonction(v('fonction').value);
+    ['typeVehicule', 'immatriculation'].forEach(c => { if (v(c)) v(c).value = majVeh(v(c).value); });
+    remplirDepuisMemoire(tr);
+  }
+  document.addEventListener('focusout', e => {
+    const c = e.target && e.target.dataset ? e.target.dataset.champ : '';
+    if (c === 'nom') e.target.value = majNom(e.target.value); else if (c === 'prenom') e.target.value = capPrenom(e.target.value);
+    else if (c === 'fonction') e.target.value = capFonction(e.target.value);
+    else if (c === 'typeVehicule' || c === 'immatriculation') e.target.value = majVeh(e.target.value);
+    if (c === 'nom' || c === 'prenom' || c === 'immatriculation') { const tr = e.target.closest('tr'); if (tr) setTimeout(() => remplirDepuisMemoire(tr), 0); }
+  });
+  document.getElementById('genererAuto').addEventListener('change', () => corps.querySelectorAll('tr').forEach(remplirDepuisMemoire));
+  chargerMemoire();
+
+  function envoyer() {
+    const personnes = [];
+    corps.querySelectorAll('tr').forEach(tr => {
+      const p = {};
+      tr.querySelectorAll('input').forEach(inp => p[inp.dataset.champ] = inp.value.trim());
+      const sb = tr.querySelector('select[data-champ=base]'); p.base = (document.getElementById('genererPEC').checked && sb) ? sb.value : '';
+      if (p.nom) p.nom = majNom(p.nom); if (p.prenom) p.prenom = capPrenom(p.prenom);
+      if (p.fonction) p.fonction = capFonction(p.fonction); if (p.typeVehicule) p.typeVehicule = majVeh(p.typeVehicule); if (p.immatriculation) p.immatriculation = majVeh(p.immatriculation);
+      if (p.nom || p.prenom || p.typeVehicule || p.immatriculation) personnes.push(p);
+    });
+
+    if (!document.getElementById('genererPEC').checked && !document.getElementById('genererAuto').checked) {
+      afficherResultat({ success: false, message: "Choisis au moins un document : « Prise en charge » et/ou « Autorisation d'accès » (les deux grands boutons en haut du formulaire)." });
+      return;
+    }
+    // Plus de 8 personnes ou plusieurs bases : le serveur crée une prise en charge par base et par tranche de 8
+    if (document.getElementById('genererPEC').checked) {
+      if (!document.getElementById('hebergement').checked && !document.getElementById('restauration').checked) {
+        afficherResultat({
+          success: false,
+          message: "Coche au moins 'Hébergement' ou 'Restauration' pour la Prise en charge."
+        });
+        return;
+      }
+    }
+
+    const listePrest = Array.from(document.getElementById('listePrestataires').options).map(o => o.value);
+    if (listePrest.indexOf(document.getElementById('prestataire').value) === -1) {
+      afficherResultat({ success: false, message: "Choisis un prestataire de la liste : tape quelques lettres puis sélectionne-le (ou utilise « Actualiser Prestataires » s'il manque)." });
+      return;
+    }
+
+    const data = {
+      prestataire: document.getElementById('prestataire').value,
+      emputation: document.getElementById('genererPEC').checked ? document.getElementById('emputation').value : '',
+      base: document.getElementById('genererPEC').checked ? document.getElementById('base').value : '',
+      remplacement: document.getElementById('remplacement').checked,
+      renouvellement: document.getElementById('renouvellement').checked,
+      numeroChambre: document.getElementById('numeroChambre').value,
+      dateArrivee: document.getElementById('dateArrivee').value,
+      dateDepart: document.getElementById('dateDepart').value,
+      genererPEC: document.getElementById('genererPEC').checked,
+      hebergement: document.getElementById('hebergement').checked,
+      restauration: document.getElementById('restauration').checked,
+      genererAuto: document.getElementById('genererAuto').checked,
+      valable2Mois: document.getElementById('valable2Mois').checked,
+      travailNuit: !!(document.getElementById('travailNuit') && document.getElementById('travailNuit').checked),
+      avertirSites: !estPrestataire,
+      injecterEnquetes: document.getElementById('genererPEC').checked,   // injection automatique : Enquêtes pour la prise en charge ; le suivi des véhicules est alimenté par le serveur pour chaque autorisation
+      fonctionObservation: document.getElementById('fonctionObs').checked,
+      personnes: personnes
+    };
+
+    document.getElementById('btnEnvoyer').disabled = true;
+    document.getElementById('spinner').style.display = 'block';
+    document.getElementById('resultat').style.display = 'none';
+
+    if (!data.injecterEnquetes) { etapesAvantEnvoi(data); return; }
+    // avant de générer : les personnes déjà enregistrées dans les Enquêtes (chez ce prestataire ou un autre) sont signalées
+    google.script.run
+      .withSuccessHandler(function(r) {
+        if (!r || !r.deja || !r.deja.length) { etapesAvantEnvoi(data); return; }
+        demanderDoublons(r.deja, function(choix) {
+          if (choix === 'annuler') { document.getElementById('btnEnvoyer').disabled = false; document.getElementById('spinner').style.display = 'none'; return; }   // la génération est arrêtée : rien n'est créé ni ajouté
+          data.ignorerEnquetes = choix === 'sans' ? r.deja.map(function(d) { return d.nomComplet; }) : []; etapesAvantEnvoi(data);
+        });
+      })
+      .withFailureHandler(function() { etapesAvantEnvoi(data); })
+      .verifierEnquetes(data);
+  }
+
+  function envoyerPEC(data) {
+    google.script.run
+      .withSuccessHandler(function(res) {
+        if (res && res.success && (data.genererPEC || data.genererAuto)) {   // documents et type habituels de l'entreprise (sans attendre le rechargement)
+          const cle0 = p => normPrest(String(p || '').split(' - ')[1] || p);
+          Array.from(document.getElementById('listePrestataires').options).forEach(o => { if (cle0(o.value) === cle0(data.prestataire)) habitudesParPrestataire[o.value] = { pec: !!data.genererPEC, auto: !!data.genererAuto, heb: !!data.hebergement, rest: !!data.restauration }; });
+        }
+        if (res && res.success && data.genererPEC && data.base) {   // la base désignée devient celle par défaut de l'entreprise (sans attendre le rechargement)
+          const cle = p => normPrest(String(p || '').split(' - ')[1] || p);
+          Array.from(document.getElementById('listePrestataires').options).forEach(o => { if (cle(o.value) === cle(data.prestataire)) basesParPrestataire[o.value] = data.base; });
+        }
+        afficherResultat(res);
+        // Impression automatique du/des macaron(s) tout juste généré(s), seulement si accepté à la question posée avant l'envoi
+        // (le bouton « 🖨 Imprimer » de la liste des fichiers reste disponible dans tous les cas, en repli).
+        if (res && res.success && data.imprimerMacaronApres && res.macarons && res.macarons.length) res.macarons.forEach(function(m) { imprimerFichierId_(m.id); });
+      })
+      .withFailureHandler(function(err) { afficherResultat({ success: false, message: err.message }); })
+      .soumettreFormulairePEC(data);
+  }
+
+  function demanderDoublons(deja, suite) {
+    const fond = document.createElement('div');
+    fond.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px';
+    const boite = document.createElement('div');
+    boite.style.cssText = 'background:#fff;border-radius:14px;max-width:520px;width:100%;padding:22px;font-family:inherit;box-shadow:0 10px 40px rgba(0,0,0,.3)';
+    const echap = function(t) { return String(t).replace(/[&<>]/g, function(c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }); };
+    boite.innerHTML = '<h3 style="margin:0 0 8px">Déjà enregistré dans les Enquêtes</h3><p style="margin:0 0 10px;color:#555">Ces agents figurent déjà avec un prestataire :</p><ul style="margin:0 0 14px;padding-left:20px">' +
+      deja.map(function(d) { return '<li><b>' + echap(d.nomComplet) + '</b> — « ' + echap(d.onglet) + ' »' + (d.date ? ' (enregistré le ' + echap(d.date) + ')' : '') + '</li>'; }).join('') +
+      '</ul><div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap"><button type="button" id="dbAnnuler" style="padding:10px 16px;border-radius:8px;border:1px solid #b3261e;background:#fff;color:#b3261e;font-weight:700;cursor:pointer">Ne pas ajouter et arrêter</button><button type="button" id="dbIgnorer" style="padding:10px 16px;border-radius:8px;border:1px solid #bbb;background:#fff;cursor:pointer">Générer sans les ajouter</button><button type="button" id="dbOk" style="padding:10px 16px;border-radius:8px;border:0;background:#e8610a;color:#fff;font-weight:700;cursor:pointer">OK, générer et ajouter quand même</button></div>';
+    fond.appendChild(boite); document.body.appendChild(fond);
+    boite.querySelector('#dbOk').onclick = function() { fond.remove(); suite('ajouter'); };
+    boite.querySelector('#dbAnnuler').onclick = function() { fond.remove(); suite('annuler'); };
+    boite.querySelector('#dbIgnorer').onclick = function() { fond.remove(); suite('sans'); };
+  }
+
+  // Historique des demandes déjà créées (journal enregistré à chaque génération), affiché en haut
+  function chargerHistorique() {
+    const z = document.getElementById('histoListe'), nb = document.getElementById('histoNb');
+    const echap = function(t) { return String(t == null ? '' : t).replace(/[&<>]/g, function(c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }); };
+    google.script.run.withSuccessHandler(function(r) {
+      if (!r || !r.ok) { z.textContent = 'Historique indisponible' + (r && r.message ? ' — ' + r.message : '') + '.'; nb.textContent = ''; return; }
+      if (!r.demandes.length) { z.textContent = 'Aucune demande enregistrée pour le moment.'; nb.textContent = ''; return; }
+      nb.textContent = '(' + r.demandes.length + ' dernière' + (r.demandes.length > 1 ? 's' : '') + ')';
+      // pour chaque demande : « contrat - entreprise » en titre, puis directement les agents saisis (nom, prénom, matricule du véhicule, véhicule)
+      z.innerHTML = r.demandes.map(function(d) {
+        const titre = String(d.prestataire).split(' - ').slice(0, 2).join(' - ');
+        const lignes = d.personnes.map(function(p) {
+          return '<tr><td style="padding:2px 8px 2px 0;font-weight:700">' + echap(p.nom) + '</td><td style="padding:2px 8px">' + echap(p.prenom) + '</td><td style="padding:2px 8px;font-variant-numeric:tabular-nums">' + echap(p.immatriculation) + '</td><td style="padding:2px 0 2px 8px;color:#6B7280">' + echap(p.vehicule) + '</td></tr>';
+        }).join('');
+        return '<div style="padding:8px 0;border-bottom:1px solid #E5E7EB"><b>' + echap(titre) + '</b> <span style="color:#6B7280">— ' + echap(d.date) + (d.base ? ' · ' + echap(d.base) : '') + (d.documents ? ' · ' + echap(d.documents) : '') + '</span>' +
+          '<table style="margin-top:3px;font-size:12.5px;border-collapse:collapse"><tbody>' + lignes + '</tbody></table></div>';
+      }).join('');
+    }).withFailureHandler(function(e) { z.textContent = 'Historique indisponible : ' + e.message; }).historiquePEC(20);
+  }
+
+  document.getElementById('btnHisto').addEventListener('click', function() {
+    const bloc = document.getElementById('histo'), ouvert = bloc.style.display !== 'none';
+    bloc.style.display = ouvert ? 'none' : 'block'; this.title = ouvert ? 'Historique des demandes déjà créées' : 'Masquer l\'historique';
+    if (!ouvert) { document.getElementById('histoListe').textContent = 'Chargement…'; chargerHistorique(); }
+  });
+
+  setTimeout(function() { chargerFichiers(); }, 0);
+
+  function afficherResultat(res) {
+    document.getElementById('btnEnvoyer').disabled = false;
+    document.getElementById('spinner').style.display = 'none';
+    const div = document.getElementById('resultat');
+    div.className = res.success ? 'ok' : 'err';
+    let contenu = String(res.message || '').replace(/\n/g, '<br>');
+    if (res.success && res.liens) {
+      contenu += construirePdfListe(res.liens);
+    }
+    div.innerHTML = contenu;
+    afficherAlerteModale(res.success ? "Génération terminée" : "Erreur", contenu, res.success ? 'ok' : 'err');
+    if (res.success) { chargerFichiers(); if (document.getElementById('histo').style.display !== 'none') chargerHistorique(); }
+  }
+</script>
+<!-- js/diffusion.js (bandeau d'annonce) et js/pied.js (pied de page) dépendent de la passerelle en ligne : omis dans ce prototype local. -->
+<script>
+  /* Choix du modèle MG : « complète » = hébergement + restauration, « uniquement restauration » = restauration seule */
+  function majTypePEC() { var r = document.getElementById('typeResto').checked; document.getElementById('hebergement').checked = !r; document.getElementById('restauration').checked = true; }
+  function lireTypePEC() { var heb = document.getElementById('hebergement').checked, rest = document.getElementById('restauration').checked; document.getElementById('typeResto').checked = !heb && rest; document.getElementById('typeComplete').checked = !(!heb && rest); majTypePEC(); }
+  document.getElementById('typeComplete').addEventListener('change', majTypePEC); document.getElementById('typeResto').addEventListener('change', majTypePEC); majTypePEC();
+</script>
+</body>
+</html>

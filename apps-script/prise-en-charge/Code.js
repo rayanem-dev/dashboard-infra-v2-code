@@ -1905,4 +1905,4 @@ function definirSitesFichier(fileId, sites) {
   } catch (err) { return { success: false, error: err.message }; }
 }
 
-if (typeof module !== 'undefined') module.exports = { pecConstruireDoc_, pecChoixCases_, pecEstSh_, pecColonneEntreprise_, cleSitesPrestataire_, cocherNuit_, appliquerSitesAutorisation_, appliquerSitesMacaron_, lireSitesAutorisation_, contratDeAutorisation_, cleSite_, sitesNormaliser_, texteCase_, SITES_AUTORISATION, SITES_MACARON, repartirParBase_, typeFichier_, dateLue_, finContrat_, departManuel_, datesFin_, nomAvecTiret_, largeursColonnes_, cleContratCpm_, pecApercuMacaron_, pecRemplacementContrat_ };
+if (typeof module !== 'undefined') module.exports = { pecConstruireDoc_, pecChoixCases_, pecEstSh_, pecColonneEntreprise_, cleSitesPrestataire_, cocherNuit_, appliquerSitesAutorisation_, appliquerSitesMacaron_, lireSitesAutorisation_, contratDeAutorisation_, cleSite_, sitesNormaliser_, texteCase_, SITES_AUTORISATION, SITES_MACARON, repartirParBase_, typeFichier_, dateLue_, finContrat_, departManuel_, datesFin_, nomAvecTiret_, largeursColonnes_, cleContratCpm_, pecApercuMacaron_, pecRemplacementContrat_, EMPUTATIONS, BASES, PEC_LOGO_B64_ };

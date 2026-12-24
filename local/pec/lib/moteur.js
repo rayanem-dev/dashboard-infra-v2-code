@@ -6,14 +6,12 @@
 'use strict';
 const path = require('path');
 const CodeJs = require(path.join(__dirname, '..', '..', '..', 'apps-script', 'prise-en-charge', 'Code.js'));
-const { datesFin_, dateLue_, finContrat_, cleContratCpm_, pecColonneEntreprise_, pecRemplacementContrat_, pecChoixCases_, pecEstSh_ } = CodeJs;
-
-const PEC_ORGANISME = 'ORGANISME';
-// Copie locale de pecSansContrat_ (apps-script/prise-en-charge/LecturePEC.gs) : à resynchroniser si la règle y change.
-function pecSansContrat_(option) {
-  const t = String(option || '').trim();
-  return t.indexOf('Visite sur site') === 0 || t.indexOf(PEC_ORGANISME + ' - ') === 0;
-}
+const LecturePEC = require(path.join(__dirname, '..', '..', '..', 'apps-script', 'prise-en-charge', 'LecturePEC.gs'));
+const {
+  datesFin_, dateLue_, finContrat_, cleContratCpm_, pecColonneEntreprise_, pecRemplacementContrat_, pecChoixCases_, pecEstSh_,
+  repartirParBase_, EMPUTATIONS, BASES, PEC_LOGO_B64_
+} = CodeJs;
+const { pecSansContrat_, pecDedoublonner_, PEC_ORGANISME } = LecturePEC;
 
 /** Fin de contrat lue dans la table suivi_cpm (SQLite) — même ordre de priorité et même tolérance aux espaces/casse
  *  que le Suivi CPM réel (lireFinContratCpm_ de Code.js) : fin après prolongation 2 / 1, sinon échéance, sinon ODS + durée. */
@@ -48,4 +46,7 @@ function apercuMacaron(db, { prestataire, dateDepart, valable2Mois }) {
   return { numContrat, date: fmt(df.macaron), source: df.source };
 }
 
-module.exports = { CodeJs, pecSansContrat_, lireFinContratLocal_, apercuMacaron, datesFin_, dateLue_, cleContratCpm_, pecColonneEntreprise_, pecRemplacementContrat_, pecChoixCases_, pecEstSh_ };
+module.exports = {
+  CodeJs, pecSansContrat_, pecDedoublonner_, lireFinContratLocal_, apercuMacaron, datesFin_, dateLue_, cleContratCpm_,
+  pecColonneEntreprise_, pecRemplacementContrat_, pecChoixCases_, pecEstSh_, repartirParBase_, EMPUTATIONS, BASES, PEC_LOGO_B64_, PEC_ORGANISME
+};

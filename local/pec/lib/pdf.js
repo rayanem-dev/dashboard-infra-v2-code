@@ -30,13 +30,15 @@ async function navigateur() {
 }
 async function fermerNavigateur() { if (navigateurPartage) { await navigateurPartage.close(); navigateurPartage = null; } }
 
-async function htmlVersPdf(html, cheminDestination) {
+// paysage uniquement pour le macaron (modèle Google Docs réel : 842pt de large) ; l'autorisation est en portrait (595pt) — la marge
+// reste à 0 des deux côtés car le gabarit HTML (export réel du Doc) porte déjà ses propres marges, en "padding" sur <body>.
+async function htmlVersPdf(html, cheminDestination, paysage) {
   const nav = await navigateur();
   const page = await nav.newPage();
   try {
     await page.setContent(html, { waitUntil: 'load' });
     fs.mkdirSync(path.dirname(cheminDestination), { recursive: true });
-    await page.pdf({ path: cheminDestination, format: 'A4', landscape: true, printBackground: true, margin: { top: '10mm', bottom: '10mm', left: '10mm', right: '10mm' } });
+    await page.pdf({ path: cheminDestination, format: 'A4', landscape: !!paysage, printBackground: true, margin: { top: '0', bottom: '0', left: '0', right: '0' } });
   } finally { await page.close(); }
 }
 

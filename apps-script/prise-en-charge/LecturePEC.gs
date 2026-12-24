@@ -265,3 +265,5 @@ function pecOptionOrganisme_(nom, detail) {
 }
 /** Une prise en charge sans contrat dans le Suivi CPM : « Visite sur site » ou un organisme (la date de fin vient de la date de départ saisie). */
 function pecSansContrat_(option) { var t = String(option || '').trim(); return t.indexOf('Visite sur site') === 0 || t.indexOf(PEC_ORGANISME + ' - ') === 0; }
+
+if (typeof module !== 'undefined') module.exports = { pecNorm_, pecDedoublonner_, pecSansContrat_, PEC_ORGANISME };

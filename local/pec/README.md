@@ -3,18 +3,37 @@
 Démonstration que l'architecture « local, sans internet » étudiée (voir conversation du 23/12/2026) fonctionne
 réellement, sur le module le plus complexe (Prise en charge / autorisation d'accès / macaron).
 
+**Copie conforme du portail en ligne** (24/12/2026) : après un premier essai jugé trop éloigné du vrai format,
+`public/prise-en-charge.html` est maintenant **la vraie page** (copiée telle quelle depuis la racine du dépôt,
+même CSS, même formulaire, mêmes textes) — seul le haut de page (le pont `google.script.run`) a été remplacé pour
+appeler le serveur local au lieu de la passerelle Google. Les PDF générés utilisent les **vrais modèles** : l'export
+HTML réel des Google Docs « AAPMST » (autorisation) et « Macaron » (balises, tableaux, couleurs, logo, texte
+bilingue FR/AR identiques), et une page HTML qui reproduit à l'identique la mise en page que `pecConstruireDoc_`
+construit par code pour la Prise en charge (aucun modèle Google Docs n'existe pour celle-ci).
+
 ## Ce qui est prouvé ici
 
-- **SQLite au lieu de Google Sheets** : une table `suivi_cpm` remplace le Suivi CPM ; une table `pec_demandes`
-  garde chaque demande ; une table `fichiers_generes` liste les PDF produits. Un seul fichier (`data/pec.db`),
-  en mode WAL (écritures concurrentes sans bloquer les lectures — prévu pour 4 à 10 personnes en même temps).
-- **PDF générés localement** : des gabarits HTML (`templates/`) remplacent les modèles Google Docs ; Chromium
-  (déjà présent sur cette machine de développement via Playwright) les transforme en PDF. Sur le poste de la
-  division, il faudra installer Playwright (`npx playwright install chromium`) ou utiliser LibreOffice headless.
+- **SQLite au lieu de Google Sheets** : tables `suivi_cpm` (remplace le Suivi CPM), `organismes`, `pec_demandes`,
+  `fichiers_generes`. Un seul fichier (`data/pec.db`), mode WAL (écritures concurrentes sans bloquer les lectures —
+  prévu pour 4 à 10 personnes en même temps).
+- **PDF identiques aux vrais documents** : `templates/autorisation.html` et `templates/macaron.html` sont l'export
+  HTML réel des modèles Google Docs (AUTORISATION_ID / MACARON_ID de Code.js), nettoyés des images externes
+  (`docs.google.com/drawings`, qui ne chargeraient jamais hors-ligne) remplacées par des équivalents visuels
+  simples. `templates/pec.html` reproduit la mise en page codée de `pecConstruireDoc_`. Pages aux bonnes
+  dimensions (autorisation : A4 portrait : macaron et PEC : A4 paysage, comme les vrais documents). Rendu par
+  Chromium (Playwright, déjà présent sur cette machine de développement) ; sur le poste de la division, installer
+  Playwright (`npx playwright install chromium`) ou substituer LibreOffice headless.
+- **Même page, même formulaire** : `public/prise-en-charge.html` est la vraie page du portail (pas une
+  reconstruction). Son pont `google.script.run.<fn>(...)` appelle `POST /api/pec` avec `{ fn, args }`, un unique
+  dispatcher côté serveur (`server.js`, objet `FN`) qui reproduit chaque fonction de `Code.js` avec la **même
+  signature et la même forme de réponse** (`{ success, fichiers/liens/macarons/... }`), mais sur SQLite/fichiers
+  locaux au lieu de Sheets/Drive/Docs.
 - **Aucun code métier dupliqué** : les règles (date de fin du macaron, tolérance du numéro de contrat, ligne
-  CONTRAT sans le mot « ORGANISME »...) viennent **directement** de `apps-script/prise-en-charge/Code.js`
-  (`datesFin_`, `cleContratCpm_`, `finContrat_`, `pecRemplacementContrat_`...). Un correctif dans Code.js (comme
-  ceux du 23-24/12/2026, testés ici avec succès) profite donc automatiquement à cette version locale aussi.
+  CONTRAT sans le mot « ORGANISME », répartition par base de vie, dédoublonnage des personnes...) viennent
+  **directement** de `apps-script/prise-en-charge/Code.js` et `LecturePEC.gs` (`datesFin_`, `cleContratCpm_`,
+  `finContrat_`, `pecRemplacementContrat_`, `repartirParBase_`, `pecDedoublonner_`, `pecColonneEntreprise_`,
+  `pecChoixCases_`, `pecEstSh_`, `EMPUTATIONS`, `BASES`, le logo...). Un correctif dans ces fichiers profite donc
+  automatiquement à cette version locale aussi.
 
 ## Lancer le prototype
 
@@ -23,23 +42,45 @@ cd local/pec
 npm install
 node server.js
 ```
-Puis ouvrir `http://localhost:3800` (ou `http://<ip-du-poste>:3800` depuis un autre poste du réseau local).
+Puis ouvrir `http://localhost:3800/prise-en-charge.html` (ou `http://<ip-du-poste>:3800/prise-en-charge.html`
+depuis un autre poste du réseau local). L'alimentation du Suivi CPM local se fait pour l'instant par
+`POST /api/suivi-cpm` (voir « Pas encore fait » : un vrai import Excel viendra remplacer cette saisie manuelle).
 
 ## Testé et confirmé (24/12/2026)
 
 - Un contrat numéroté avec une échéance renseignée dans le Suivi CPM local → le macaron suit bien la fin de
-  contrat, l'autorisation reste mensuelle (exactement le comportement demandé, vérifié dans le vrai PDF généré).
+  contrat, l'autorisation reste mensuelle (comportement vérifié dans le vrai PDF généré, texte extrait au
+  `pdftotext`).
 - Un « organisme » (pas de numéro de contrat) → son nom s'affiche normalement dans le PDF (« CONTRAT : SONATRACH
   DIVISION LABORATOIRES »), jamais le mot « ORGANISME » ni un tiret orphelin.
+- Une Prise en charge complète (hébergement + restauration) ET une Autorisation/Macaron générées en une seule
+  soumission (comme le vrai formulaire), avec le tableau multi-personnes et la répartition par base de vie.
+- La vraie page `prise-en-charge.html` se sert correctement (`GET /prise-en-charge.html` → 200), avec ses
+  véritables icônes et son CSS.
+
+## Fonctions couvertes par le dispatcher local (`server.js`, objet `FN`)
+
+Complètes : `obtenirOptionsFormulaire`, `actualiserPrestatairesWeb`, `ajouterOrganisme`, `apercuMacaron`,
+`soumettreFormulairePEC` (Prise en charge + Autorisation/Macaron), `listerFichiersGeneres`,
+`lireFichierPourImpression`, `supprimerFichierGenere`, `lireSitesContrat`/`definirSitesContrat` (mémoire simple,
+pas encore persistée en base).
+
+Non disponibles pour l'instant (répondent proprement, sans jamais faire planter la page) : `rechercherPersonnes`
+(annuaire), `verifierEnquetes`/`historiquePEC`/`memoirePEC`, `envoyerFichierParMail` (pas de SMTP local),
+`traiterPDFUploadPECWeb` (OCR), `ouvrirDocPourModification`/`actualiserPdfDepuisDoc` (édition Google Docs, non
+pertinent ici), `effacerToutWeb`, `definirSitesFichier`/`lireSitesFichier`, `verifierAutorisationsVehicules`.
+
+Non reprises dans ce prototype : le bandeau d'annonce (`js/diffusion.js`) et le pied de page (`js/pied.js`,
+brique `basdepage`), qui dépendent de la passerelle en ligne. Dans le document généré : le tableau des sites
+(OUI/NON) reste figé (le mémoire `lireSitesContrat`/`definirSitesContrat` existe côté serveur mais n'est pas
+encore répercuté dans le PDF — `appliquerSitesAutorisation_`/`appliquerSitesMacaron_` de Code.js à reprendre), et
+la case « Nuit » de l'autorisation n'est pas cochée automatiquement par `travailNuit` (`cocherNuit_` à reprendre).
 
 ## Pas encore fait (prochaines étapes si on continue dans cette voie)
 
-- Formulaire complet (plusieurs véhicules/personnes par demande, prise en charge hébergement/restauration,
-  enquêtes administratives, sites concernés, travail de nuit...) — ce prototype ne couvre que l'essentiel
-  (autorisation + macaron, un véhicule) pour valider l'architecture.
-- Import du Suivi CPM depuis un fichier Excel réel (actuellement : saisie manuelle dans le formulaire).
+- Import du Suivi CPM depuis un fichier Excel réel (actuellement : `POST /api/suivi-cpm`, saisie manuelle).
+- Les fonctions listées ci-dessus comme « non disponibles ».
 - Authentification (comptes locaux ou annuaire de la division) — aucune pour l'instant.
-- Envoi par e-mail (SMTP interne à définir) — actuellement les PDF ne sont que téléchargeables.
 - Sauvegarde du dossier `data/` (pas de sauvegarde automatique façon Drive ici).
 - Installation réelle sur le poste de la division (vérifier la version de Node.js disponible — ce prototype
   utilise `node:sqlite`, qui demande Node ≥ 22.5 ; à défaut, remplacer par `better-sqlite3`).

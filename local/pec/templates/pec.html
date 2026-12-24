@@ -1,0 +1,66 @@
+<!-- Modèle « Demande de Prise en Charge » (Division Moyens Généraux) : reproduit en HTML la mise en page construite par le
+     code dans apps-script/prise-en-charge/Code.js (pecConstruireDoc_), puisque ce document n'utilise aucun modèle Google Docs. -->
+<html><head><meta charset="UTF-8"><style>
+  @page { size: 842pt 595pt; margin: 0; }
+  html, body { margin: 0; padding: 0; }
+  body { font-family: Arial, sans-serif; font-size: 11pt; color: #000; padding: 28pt 40pt; box-sizing: border-box; width: 842pt; height: 595pt; }
+  table { border-collapse: collapse; width: 100%; }
+  .entete td { vertical-align: top; padding: 0; }
+  .titre-boite { border: 1px solid #000; }
+  .titre-boite td { border: 1px solid #000; text-align: center; font-family: "Times New Roman", serif; font-size: 14pt; font-weight: bold; padding: 6pt; }
+  .gauche p { margin: 0; font-weight: bold; }
+  .gauche img { width: 44pt; height: 66pt; }
+  .date-droite { text-align: right; font-weight: bold; margin-top: 44pt; }
+  .choix { font-weight: bold; margin: 4pt 0 0 0; }
+  .choix.restauration { margin-bottom: 10pt; }
+  .tab-personnes th, .tab-personnes td { border: 1px solid #000; padding: 3pt 4pt; text-align: center; vertical-align: middle; font-size: 10pt; }
+  .tab-personnes th { font-size: 9pt; font-weight: bold; }
+  .tab-personnes td.liste { text-align: left; vertical-align: top; white-space: pre-line; }
+  .tab-signatures td { border: none; text-align: center; font-weight: bold; vertical-align: top; padding-top: 8pt; height: 80pt; }
+</style></head>
+<body>
+  <table class="entete">
+    <tr>
+      <td class="gauche" style="width:231pt">
+        <img src="data:image/png;base64,{{LogoB64}}" alt="">
+        <p>Activité Exploration Production</p>
+        <p>Division Production</p>
+        <p>Direction Régionale Rhourde-Nouss</p>
+      </td>
+      <td style="width:300pt">
+        <table class="titre-boite"><tr><td>Demande de Prise en Charge</td></tr></table>
+      </td>
+      <td class="date-droite" style="width:231pt">Rhourde Nouss, le : {{Jour}}</td>
+    </tr>
+  </table>
+
+  <p class="choix">{{CaseComplete}} Prise en charge complète (Hébergement et Restauration).</p>
+  <p class="choix restauration">{{CaseRestauration}} Uniquement Restauration.</p>
+
+  <table class="tab-personnes">
+    <colgroup>
+      <col style="width:140pt"><col style="width:62pt"><col style="width:62pt"><col style="width:58pt">
+      <col style="width:88pt"><col style="width:40pt"><col style="width:98pt"><col style="width:110pt"><col style="width:104pt">
+    </colgroup>
+    <tr>
+      <th>Nom Prénom</th><th>Date d&rsquo;arrivée</th><th>Date de Départ</th><th>Nbr de personnes</th>
+      <th>Entreprise S/traitant</th><th>Entreprise SH</th><th>Fonction</th>
+      <th>Base d&rsquo;hébergement (Case Réservée à la Division MG)</th><th>Centre de coût</th>
+    </tr>
+    <tr>
+      <td class="liste">{{Noms}}</td>
+      <td>{{DateArrivee}}</td>
+      <td>{{DateDepart}}</td>
+      <td>{{NbPersonnes}}</td>
+      <td>{{EntrepriseTexte}}</td>
+      <td>{{EntrepriseSH}}</td>
+      <td class="liste">{{Fonctions}}</td>
+      <td></td>
+      <td>{{Centre}}</td>
+    </tr>
+  </table>
+
+  <table class="tab-signatures">
+    <tr><td>LE DEMANDEUR</td><td>LE CHEF DE DIVISION</td><td>LE CHEF DE DIVISION MOYENS GENERAUX</td></tr>
+  </table>
+</body></html>
