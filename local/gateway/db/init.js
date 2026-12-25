@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS utilisateurs (
   uid TEXT UNIQUE,
   nom TEXT, civilite TEXT, matricule TEXT, role TEXT, service TEXT, fonction TEXT, dependance TEXT,
   telephone TEXT, email_contact TEXT, sona TEXT, date_integration TEXT, wifi_user TEXT, sap TEXT, nin TEXT,
-  actif INTEGER NOT NULL DEFAULT 1
+  section TEXT, actif INTEGER NOT NULL DEFAULT 1
 );
 -- Classeur « Identifiants » (séparé en production, par prudence) : [email, sel, empreinte, sel_code, empreinte_code, expire_code, doit_changer]
 -- doit_changer : 0 = mot de passe choisi · 2 = défaut (« 0000 ») sans expiration · > 2 = défaut, expire à cette date (ms epoch)
