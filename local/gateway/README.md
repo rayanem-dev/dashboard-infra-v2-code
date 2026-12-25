@@ -26,7 +26,7 @@ les deux existent en parallèle, pour des besoins différents.
   lieu de l'URL Apps Script) — `js/api.js` et `js/garde.js`, qui font tout le travail de transport et de
   contrôle d'accès, sont les **vrais fichiers**, totalement inchangés (ils parlent déjà en `{action, token,
   ...}` / `{ok, ...}` : exactement le contrat que `server.js` reproduit).
-- **17 modules branchés** (logique pure réutilisée telle quelle via `require()`, seule l'E/S réécrite en
+- **18 modules branchés** (logique pure réutilisée telle quelle via `require()`, seule l'E/S réécrite en
   SQLite/FS — sauf Planning/Modifications et Organigramme, voir plus bas) :
   - **Titre de congé** (`TitresConge.gs`) : `tc_liste/enregistrer/demander/decider/supprimer`.
   - **Dossier de sortie commun** (`Sortie.gs`) : `sortie_liste/imprimer/envoyer/supprimer/tout_supprimer`, sur un
@@ -55,6 +55,11 @@ les deux existent en parallèle, pour des besoins différents.
     `lib/organigramme.js`) : `organigramme`.
   - **Inventaire par exercice** (`Inventaire.gs`) : `inv_exercices/lire/creer/ecrire/supprimer/cloturer/photo(_lire/
     _suppr)` — hors `inv_injecter`/`inv_global_*` (fichier global amortissable, dépendance externe).
+  - **Badges prestataires** (`Badges.gs`, lui non plus sans `module.exports` de base : export additif ajouté
+    pour la seule logique pure — fusion, numérotation/historique, portée prestataire) : `badges_donnees/
+    personnes_sauver/entreprises_sauver/numeroter`. Les « Enquêtes administratives » (classeur externe) et le
+    Suivi CPM ne sont pas repris : en local, la saisie manuelle (BadgesPersonnes/BadgesEntreprises) est la
+    seule source.
   - Aucun de ces modules n'envoie d'e-mail réel (pas de SMTP local) : chaque action qui enverrait un message en
     ligne le journalise seulement, en console et dans `Store.journal`.
 
@@ -89,18 +94,18 @@ local/gateway/
   lib/titres-conge.js, lib/sortie.js, lib/signalements.js, lib/epi.js, lib/vivier.js,
   lib/reservation.js, lib/reservation-bus.js, lib/pause.js, lib/courriel.js, lib/usage-apps.js,
   lib/connexions.js, lib/profil.js, lib/planning.js, lib/benchmark.js, lib/transport.js,
-  lib/organigramme.js, lib/inventaire.js   les 17 modules branchés (ci-dessus)
+  lib/organigramme.js, lib/inventaire.js, lib/badges.js   les 18 modules branchés (ci-dessus)
   server.js       passerelle (POST /api/gw), route_() étendu action par action, module par module
   public/         vraies pages .html + vrais css/js/img du portail ; seul public/js/config.js est local
 ```
 
 ## Prochaines étapes (module par module, dans l'ordre d'intégration)
 
-Une quarantaine de fichiers `.gs` restants dans `apps-script/gateway/` (Badges, Annuaire, Dotation,
-Habilitations, Rapports (le plus gros morceau restant, avec médias et diapositives), Divergences, CpmJournal,
+Une quarantaine de fichiers `.gs` restants dans `apps-script/gateway/` (Annuaire, Dotation, Habilitations,
+Rapports (le plus gros morceau restant, avec médias et diapositives), Divergences, CpmJournal,
 Note d'intérim...), chacun avec son `module.exports` pur déjà testé — à brancher un par un dans `route()`
 (`server.js`), avec sa propre page copiée dans `public/` et ses tables SQLite. Travail de fond, pas fini en une
-fois : chaque module suit le même canevas que les 17 déjà branchés (reprendre la logique pure telle quelle,
+fois : chaque module suit le même canevas que les 18 déjà branchés (reprendre la logique pure telle quelle,
 réécrire seulement l'E/S Sheets → SQLite, copier la vraie page, tester avant de committer).
 
 Modules volontairement repoussés (pas sans objet, juste plus coûteux à porter fidèlement) :
@@ -113,12 +118,12 @@ Modules volontairement repoussés (pas sans objet, juste plus coûteux à porter
 - **Rapports** (`Rapports.gs` + une grosse partie de `Main.gs`) : module pur déjà testé, mais la couche
   impure (médias via Drive, diapositives via Slides, envoi consolidé) est large et imbriquée — pas encore
   étudiée en détail.
-- **Badges, Habilitations, Divergences, Organigramme/Annuaire** : dépendent de données externes non
-  reproductibles en local (BDDORGA, enquêtes administratives sur Drive).
+- **Habilitations, Divergences, Annuaire** : dépendent de données externes non reproductibles en local
+  (BDDORGA, enquêtes administratives sur Drive) ; Badges a été porté malgré cette même dépendance, en gardant
+  la saisie manuelle comme seule source locale (voir ci-dessus) — le même traitement reste à étudier pour
+  celles-ci.
 
 - Import réel des utilisateurs (BDDORGA n'existe pas en local : saisie/CSV à définir, sur le modèle de l'import
   CSV du Suivi CPM dans `local/pec/`).
 - Catalogue réel des Modules/Applications (actuellement vide — à peupler depuis le vrai onglet « Applications »,
   ou nouveau script d'import).
-- Puis les modules métier eux-mêmes, en commençant par les plus utilisés/les plus simples (Badges et Annuaire
-  ont déjà des moteurs purs dédiés : `badges/badges.js`, `AnnuaireEntreprises.gs`).

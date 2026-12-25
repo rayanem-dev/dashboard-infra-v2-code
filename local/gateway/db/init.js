@@ -136,6 +136,20 @@ CREATE TABLE IF NOT EXISTS inv_positions (annee TEXT NOT NULL, cle TEXT NOT NULL
 CREATE TABLE IF NOT EXISTS inv_histo (annee TEXT NOT NULL, cle TEXT NOT NULL, json TEXT, maj_le TEXT, PRIMARY KEY (annee, cle));
 -- data : photo JPEG en base64, directement en SQLite (pas de Drive local) — même principe que Profil.gs/photo.
 CREATE TABLE IF NOT EXISTS inv_photos (annee TEXT NOT NULL, cle TEXT NOT NULL, data TEXT, par TEXT, le TEXT, PRIMARY KEY (annee, cle));
+
+-- Badges prestataires (Badges.gs, onglets BadgesPersonnes/BadgesEntreprises/BadgesHistorique — les corrections
+-- manuelles, jamais la source). Les « Enquêtes administratives » (classeur externe, un onglet par prestataire)
+-- et le Suivi CPM (entreprises/contrats) ne sont pas repris en local : en passerelle locale, la saisie manuelle
+-- (BadgesPersonnes/BadgesEntreprises) EST la seule source — même limite que BDDORGA ailleurs.
+CREATE TABLE IF NOT EXISTS badges_personnes (
+  id TEXT PRIMARY KEY, nom TEXT, prenom TEXT, fonction TEXT, entreprise TEXT, contrat TEXT, structure TEXT,
+  nom_ar TEXT, prenom_ar TEXT, photo TEXT, maj_le TEXT
+);
+CREATE TABLE IF NOT EXISTS badges_entreprises (nom TEXT PRIMARY KEY, contrats TEXT, alias TEXT, maj_le TEXT);
+CREATE TABLE IF NOT EXISTS badges_historique (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, date TEXT, ref TEXT, n INTEGER, annee INTEGER, cle TEXT,
+  nom TEXT, prenom TEXT, fonction TEXT, entreprise TEXT, structure TEXT, contrat TEXT, imprime_par TEXT
+);
 `;
 
 function ouvrir() {

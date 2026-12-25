@@ -28,6 +28,7 @@ const { creerBenchmark } = require('./lib/benchmark.js');
 const { creerTransport } = require('./lib/transport.js');
 const { creerOrganigramme } = require('./lib/organigramme.js');
 const { creerInventaire } = require('./lib/inventaire.js');
+const { creerBadges } = require('./lib/badges.js');
 const Droits = require(path.join(__dirname, '..', '..', 'apps-script', 'gateway', 'Droits.gs'));
 const Annuaire = require(path.join(__dirname, '..', '..', 'apps-script', 'gateway', 'Annuaire.gs'));
 const ProfilPur = require(path.join(__dirname, '..', '..', 'apps-script', 'gateway', 'Profil.gs'));
@@ -53,6 +54,7 @@ const Benchmark = creerBenchmark(db, Store, Auth, Droits, Annuaire, Parametres);
 const Transport = creerTransport(db, Store, Auth, Annuaire);
 const Organigramme = creerOrganigramme(db, Store, Auth, Droits, Annuaire);
 const Inventaire = creerInventaire(db, Store, Auth, Droits, Annuaire, Parametres);
+const Badges = creerBadges(db, Store, Auth, Droits, Annuaire);
 
 const app = express();
 app.use(express.text({ type: '*/*', limit: '2mb' }));   // le vrai client (js/api.js) envoie du text/plain (pour éviter la pré-requête CORS)
@@ -153,6 +155,11 @@ function route(req) {
     case 'inv_ecrire': return Inventaire.ecrire(req);
     case 'inv_supprimer': return Inventaire.supprimer(req);
     case 'inv_cloturer': return Inventaire.cloturer(req);
+    // ----- Badges prestataires (apps-script/gateway/Badges.gs) -----
+    case 'badges_donnees': return Badges.donnees(req);
+    case 'badges_personnes_sauver': return Badges.personnesSauver(req);
+    case 'badges_entreprises_sauver': return Badges.entreprisesSauver(req);
+    case 'badges_numeroter': return Badges.numeroter(req);
     case 'logout': Auth.logout(req.token, req.rt); return {};
     case 'changer_mdp': return Auth.changerMdp(req.token, req.ancien, req.nouveau);
     case 'me': { const u = Auth.userFromToken(req.token); return { user: pubUser(u), acces: acces(u) }; }

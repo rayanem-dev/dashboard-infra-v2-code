@@ -162,6 +162,15 @@ function badgesFonctions_(index) {
     return { f: best, n: par[k].n };
   }).sort(function (a, b) { return b.n - a.n || a.f.localeCompare(b.f, 'fr'); }).slice(0, 500).map(function (x) { return x.f; });
 }
+// Pas de module.exports global sur ce fichier (comme Modifications.gs/Organigramme.gs) : le reste (accès aux
+// feuilles, actions) est entièrement impure côté Apps Script. Export additif de la seule logique pure
+// ci-dessus, pour la passerelle locale (local/gateway/lib/badges.js), qui réécrit le reste à la main.
+if (typeof module !== 'undefined' && module.exports) module.exports = {
+  badgesFusion_: badgesFusion_, badgesLignes_: badgesLignes_, badgesAttribuerEtNoter_: badgesAttribuerEtNoter_,
+  badgesEntreprisesCpm_: badgesEntreprisesCpm_, badgesContratOnglet_: badgesContratOnglet_, badgesAppariement_: badgesAppariement_,
+  badgesPortee_: badgesPortee_, badgesDansPortee_: badgesDansPortee_, badgesExigerPortee_: badgesExigerPortee_,
+  badgesCfg_: badgesCfg_, badgesSaisieCharge_: badgesSaisieCharge_, badgesFonctions_: badgesFonctions_, badgesVider_: badgesVider_
+};
 // ---------- actions ----------
 function badgesDonnees_(req) {
   var u = badgesDroit_(req, 1);
