@@ -123,6 +123,19 @@ CREATE TABLE IF NOT EXISTS benchmarks (
   id TEXT PRIMARY KEY, titre TEXT, reference TEXT, nb_articles INTEGER, nb_sources INTEGER,
   maj_par TEXT, maj_le TEXT, json TEXT
 );
+
+-- Inventaire par exercice (Inventaire.gs, onglets InvExercices/InvArticles/InvPositions/InvHisto/InvPhotos).
+-- Le fichier global amortissable (injection, chargement Excel) n'est pas repris en local : dépendance externe
+-- (un vrai classeur Google Sheets chargé dans les Paramètres de production), comme BDDORGA ailleurs.
+CREATE TABLE IF NOT EXISTS inv_exercices (
+  annee TEXT PRIMARY KEY, statut TEXT NOT NULL DEFAULT 'ouvert', cree_par TEXT, cree_le TEXT,
+  cloture_le TEXT, injecte_le TEXT, injecte_par TEXT, note TEXT
+);
+CREATE TABLE IF NOT EXISTS inv_articles (annee TEXT NOT NULL, cle TEXT NOT NULL, json TEXT, maj_le TEXT, PRIMARY KEY (annee, cle));
+CREATE TABLE IF NOT EXISTS inv_positions (annee TEXT NOT NULL, cle TEXT NOT NULL, json TEXT, maj_le TEXT, PRIMARY KEY (annee, cle));
+CREATE TABLE IF NOT EXISTS inv_histo (annee TEXT NOT NULL, cle TEXT NOT NULL, json TEXT, maj_le TEXT, PRIMARY KEY (annee, cle));
+-- data : photo JPEG en base64, directement en SQLite (pas de Drive local) — même principe que Profil.gs/photo.
+CREATE TABLE IF NOT EXISTS inv_photos (annee TEXT NOT NULL, cle TEXT NOT NULL, data TEXT, par TEXT, le TEXT, PRIMARY KEY (annee, cle));
 `;
 
 function ouvrir() {

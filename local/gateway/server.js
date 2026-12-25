@@ -27,6 +27,7 @@ const { creerPlanning } = require('./lib/planning.js');
 const { creerBenchmark } = require('./lib/benchmark.js');
 const { creerTransport } = require('./lib/transport.js');
 const { creerOrganigramme } = require('./lib/organigramme.js');
+const { creerInventaire } = require('./lib/inventaire.js');
 const Droits = require(path.join(__dirname, '..', '..', 'apps-script', 'gateway', 'Droits.gs'));
 const Annuaire = require(path.join(__dirname, '..', '..', 'apps-script', 'gateway', 'Annuaire.gs'));
 const ProfilPur = require(path.join(__dirname, '..', '..', 'apps-script', 'gateway', 'Profil.gs'));
@@ -51,6 +52,7 @@ const Planning = creerPlanning(db, Store, Auth, Droits, Annuaire, Parametres, Ti
 const Benchmark = creerBenchmark(db, Store, Auth, Droits, Annuaire, Parametres);
 const Transport = creerTransport(db, Store, Auth, Annuaire);
 const Organigramme = creerOrganigramme(db, Store, Auth, Droits, Annuaire);
+const Inventaire = creerInventaire(db, Store, Auth, Droits, Annuaire, Parametres);
 
 const app = express();
 app.use(express.text({ type: '*/*', limit: '2mb' }));   // le vrai client (js/api.js) envoie du text/plain (pour éviter la pré-requête CORS)
@@ -141,6 +143,16 @@ function route(req) {
     case 'transport_telephone': return Transport.telephone(req);
     // ----- Organigramme dynamique (apps-script/gateway/Organigramme.gs) -----
     case 'organigramme': return Organigramme.organigramme(req);
+    // ----- Inventaire par exercice (apps-script/gateway/Inventaire.gs) -----
+    case 'inv_exercices': return Inventaire.exercicesLire(req);
+    case 'inv_lire': return Inventaire.lire(req);
+    case 'inv_creer': return Inventaire.creer(req);
+    case 'inv_photo': return Inventaire.photoEnvoyer(req);
+    case 'inv_photo_lire': return Inventaire.photoLire(req);
+    case 'inv_photo_suppr': return Inventaire.photoSuppr(req);
+    case 'inv_ecrire': return Inventaire.ecrire(req);
+    case 'inv_supprimer': return Inventaire.supprimer(req);
+    case 'inv_cloturer': return Inventaire.cloturer(req);
     case 'logout': Auth.logout(req.token, req.rt); return {};
     case 'changer_mdp': return Auth.changerMdp(req.token, req.ancien, req.nouveau);
     case 'me': { const u = Auth.userFromToken(req.token); return { user: pubUser(u), acces: acces(u) }; }
