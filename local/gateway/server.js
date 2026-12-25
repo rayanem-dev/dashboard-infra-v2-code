@@ -25,6 +25,7 @@ const { creerConnexions } = require('./lib/connexions.js');
 const { creerProfil } = require('./lib/profil.js');
 const { creerPlanning } = require('./lib/planning.js');
 const { creerBenchmark } = require('./lib/benchmark.js');
+const { creerTransport } = require('./lib/transport.js');
 const Droits = require(path.join(__dirname, '..', '..', 'apps-script', 'gateway', 'Droits.gs'));
 const Annuaire = require(path.join(__dirname, '..', '..', 'apps-script', 'gateway', 'Annuaire.gs'));
 const ProfilPur = require(path.join(__dirname, '..', '..', 'apps-script', 'gateway', 'Profil.gs'));
@@ -47,6 +48,7 @@ const Connexions = creerConnexions(db, Store, Auth, Droits, Annuaire);
 const Profil = creerProfil(db, Store, Auth, Droits, Annuaire, pubUser);
 const Planning = creerPlanning(db, Store, Auth, Droits, Annuaire, Parametres, TitresConge);
 const Benchmark = creerBenchmark(db, Store, Auth, Droits, Annuaire, Parametres);
+const Transport = creerTransport(db, Store, Auth, Annuaire);
 
 const app = express();
 app.use(express.text({ type: '*/*', limit: '2mb' }));   // le vrai client (js/api.js) envoie du text/plain (pour éviter la pré-requête CORS)
@@ -133,6 +135,8 @@ function route(req) {
     case 'benchmark_lire': return Benchmark.lire(req);
     case 'benchmark_enregistrer': return Benchmark.enregistrer(req);
     case 'benchmark_supprimer': return Benchmark.supprimer(req);
+    // ----- Requête de transport de personnel (apps-script/gateway/Transport.gs) -----
+    case 'transport_telephone': return Transport.telephone(req);
     case 'logout': Auth.logout(req.token, req.rt); return {};
     case 'changer_mdp': return Auth.changerMdp(req.token, req.ancien, req.nouveau);
     case 'me': { const u = Auth.userFromToken(req.token); return { user: pubUser(u), acces: acces(u) }; }
