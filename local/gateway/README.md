@@ -26,8 +26,8 @@ les deux existent en parallèle, pour des besoins différents.
   lieu de l'URL Apps Script) — `js/api.js` et `js/garde.js`, qui font tout le travail de transport et de
   contrôle d'accès, sont les **vrais fichiers**, totalement inchangés (ils parlent déjà en `{action, token,
   ...}` / `{ok, ...}` : exactement le contrat que `server.js` reproduit).
-- **13 modules branchés** (logique pure réutilisée telle quelle via `require()`, seule l'E/S réécrite en
-  SQLite/FS — sauf Planning/Modifications, voir plus bas) :
+- **17 modules branchés** (logique pure réutilisée telle quelle via `require()`, seule l'E/S réécrite en
+  SQLite/FS — sauf Planning/Modifications et Organigramme, voir plus bas) :
   - **Titre de congé** (`TitresConge.gs`) : `tc_liste/enregistrer/demander/decider/supprimer`.
   - **Dossier de sortie commun** (`Sortie.gs`) : `sortie_liste/imprimer/envoyer/supprimer/tout_supprimer`, sur un
     dossier local au lieu d'un dossier Drive.
@@ -49,6 +49,12 @@ les deux existent en parallèle, pour des besoins différents.
     `lib/planning.js` réécrit cette couche à la main (même principe que `Auth.gs`), en ne réutilisant que les
     moteurs purs déjà testés (`Planning.gs`, `Cycle.gs`, `Dates.gs`, `VisAVis.gs` pour `planningPortee_`,
     `js/simulation.js`).
+  - **Benchmark des prix** (`Benchmark.gs`) : `benchmark_liste/lire/enregistrer/supprimer`.
+  - **Requête de transport de personnel** (`Transport.gs`) : `transport_telephone`.
+  - **Organigramme dynamique** (`Organigramme.gs`, lui non plus sans `module.exports` : repris à la main dans
+    `lib/organigramme.js`) : `organigramme`.
+  - **Inventaire par exercice** (`Inventaire.gs`) : `inv_exercices/lire/creer/ecrire/supprimer/cloturer/photo(_lire/
+    _suppr)` — hors `inv_injecter`/`inv_global_*` (fichier global amortissable, dépendance externe).
   - Aucun de ces modules n'envoie d'e-mail réel (pas de SMTP local) : chaque action qui enverrait un message en
     ligne le journalise seulement, en console et dans `Store.journal`.
 
@@ -82,23 +88,31 @@ local/gateway/
   lib/parametres.js   Parametres.gs local minimal (clé/valeur), pour les modules qui lisent des réglages
   lib/titres-conge.js, lib/sortie.js, lib/signalements.js, lib/epi.js, lib/vivier.js,
   lib/reservation.js, lib/reservation-bus.js, lib/pause.js, lib/courriel.js, lib/usage-apps.js,
-  lib/connexions.js, lib/profil.js, lib/planning.js   les 13 modules branchés (ci-dessus)
+  lib/connexions.js, lib/profil.js, lib/planning.js, lib/benchmark.js, lib/transport.js,
+  lib/organigramme.js, lib/inventaire.js   les 17 modules branchés (ci-dessus)
   server.js       passerelle (POST /api/gw), route_() étendu action par action, module par module
   public/         vraies pages .html + vrais css/js/img du portail ; seul public/js/config.js est local
 ```
 
 ## Prochaines étapes (module par module, dans l'ordre d'intégration)
 
-Une cinquantaine de fichiers `.gs` restants dans `apps-script/gateway/` (Badges, Inventaire, Annuaire,
-Organigramme, Dotation, Habilitations, Benchmark, Transport, Rapports, Divergences, CpmJournal,
+Une quarantaine de fichiers `.gs` restants dans `apps-script/gateway/` (Badges, Annuaire, Dotation,
+Habilitations, Rapports (le plus gros morceau restant, avec médias et diapositives), Divergences, CpmJournal,
 Note d'intérim...), chacun avec son `module.exports` pur déjà testé — à brancher un par un dans `route()`
 (`server.js`), avec sa propre page copiée dans `public/` et ses tables SQLite. Travail de fond, pas fini en une
-fois : chaque module suit le même canevas que les 13 déjà branchés (reprendre la logique pure telle quelle,
+fois : chaque module suit le même canevas que les 17 déjà branchés (reprendre la logique pure telle quelle,
 réécrire seulement l'E/S Sheets → SQLite, copier la vraie page, tester avant de committer).
 
 Modules volontairement repoussés (pas sans objet, juste plus coûteux à porter fidèlement) :
 - **Note d'intérim** (`NoteInterim.gs`) : nécessite un vrai modèle Google Docs à récupérer et adapter, comme
   pour les modèles « Autorisation »/« Macaron » de Prise en charge.
+- **Dotation** (`Dotation.gs`) : le moteur réel (`DotationMoteur.gs`, fonctions `dtw_*`) est généré par un
+  outil de déploiement et n'existe pas dans ce dépôt.
+- **CpmJournal** (`CpmJournal.gs`) : l'instantané quotidien compare la feuille « Suivi CPM » réelle à l'état de
+  la veille — dépendance externe non reproductible en local (même catégorie que BDDORGA).
+- **Rapports** (`Rapports.gs` + une grosse partie de `Main.gs`) : module pur déjà testé, mais la couche
+  impure (médias via Drive, diapositives via Slides, envoi consolidé) est large et imbriquée — pas encore
+  étudiée en détail.
 - **Badges, Habilitations, Divergences, Organigramme/Annuaire** : dépendent de données externes non
   reproductibles en local (BDDORGA, enquêtes administratives sur Drive).
 
