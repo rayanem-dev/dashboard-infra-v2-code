@@ -117,6 +117,12 @@ CREATE TABLE IF NOT EXISTS modifications (
   reprise TEXT, partenaire TEXT, actuel TEXT, modifie TEXT, statut TEXT, decide_par TEXT, decide_le TEXT,
   commentaire TEXT, reliquat REAL, reliquat_net REAL
 );
+
+-- Benchmark des prix (Benchmark.gs, onglet « Benchmarks »).
+CREATE TABLE IF NOT EXISTS benchmarks (
+  id TEXT PRIMARY KEY, titre TEXT, reference TEXT, nb_articles INTEGER, nb_sources INTEGER,
+  maj_par TEXT, maj_le TEXT, json TEXT
+);
 `;
 
 function ouvrir() {

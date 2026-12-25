@@ -19,7 +19,12 @@ function creerParametres(db) {
     if (!l) l = String(v || '').split(/[,;]/);
     return l.map(x => String((x && x.email) || x || '').trim()).filter(Boolean).map(email => ({ email }));
   }
-  return { parametre, definir, adresses };
+  /** Équivalent de parametreNombre_ (Parametres.gs) : réglage numérique, ou `repli` si absent/illisible. */
+  function parametreNombre(cle, repli) {
+    const n = Number(String(parametre(cle)).replace(',', '.'));
+    return isFinite(n) ? n : repli;
+  }
+  return { parametre, definir, adresses, parametreNombre };
 }
 
 module.exports = { creerParametres };

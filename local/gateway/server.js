@@ -24,6 +24,7 @@ const { creerUsageApps } = require('./lib/usage-apps.js');
 const { creerConnexions } = require('./lib/connexions.js');
 const { creerProfil } = require('./lib/profil.js');
 const { creerPlanning } = require('./lib/planning.js');
+const { creerBenchmark } = require('./lib/benchmark.js');
 const Droits = require(path.join(__dirname, '..', '..', 'apps-script', 'gateway', 'Droits.gs'));
 const Annuaire = require(path.join(__dirname, '..', '..', 'apps-script', 'gateway', 'Annuaire.gs'));
 const ProfilPur = require(path.join(__dirname, '..', '..', 'apps-script', 'gateway', 'Profil.gs'));
@@ -45,6 +46,7 @@ const UsageApps = creerUsageApps(db, Store, Auth, Droits);
 const Connexions = creerConnexions(db, Store, Auth, Droits, Annuaire);
 const Profil = creerProfil(db, Store, Auth, Droits, Annuaire, pubUser);
 const Planning = creerPlanning(db, Store, Auth, Droits, Annuaire, Parametres, TitresConge);
+const Benchmark = creerBenchmark(db, Store, Auth, Droits, Annuaire, Parametres);
 
 const app = express();
 app.use(express.text({ type: '*/*', limit: '2mb' }));   // le vrai client (js/api.js) envoie du text/plain (pour éviter la pré-requête CORS)
@@ -126,6 +128,11 @@ function route(req) {
     case 'modif_agent_donnees': return Planning.modifAgentDonnees(req);
     case 'modif_moi_annuler': return Planning.modifMoiAnnuler(req);
     case 'modif_alertes': return Planning.modifAlertes(req);
+    // ----- Benchmark des prix (apps-script/gateway/Benchmark.gs) -----
+    case 'benchmark_liste': return Benchmark.liste(req);
+    case 'benchmark_lire': return Benchmark.lire(req);
+    case 'benchmark_enregistrer': return Benchmark.enregistrer(req);
+    case 'benchmark_supprimer': return Benchmark.supprimer(req);
     case 'logout': Auth.logout(req.token, req.rt); return {};
     case 'changer_mdp': return Auth.changerMdp(req.token, req.ancien, req.nouveau);
     case 'me': { const u = Auth.userFromToken(req.token); return { user: pubUser(u), acces: acces(u) }; }
