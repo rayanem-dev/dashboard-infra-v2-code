@@ -113,12 +113,21 @@ function creerTitresConge(db, Store, Auth) {
     return { ok: true };
   }
 
-  /** Absences à injecter dans le planning d'un agent (titres injectés) : réutilisé par le futur module Planning. */
+  /** Absences à injecter dans le planning d'un agent (titres injectés) : réutilisé par le module Planning. */
   function corrections(email) {
     return TitreConge.corrections(lignes().filter(t => String(t.statut) === 'injecte'), email);
   }
+  /** Équivalent local de tcFusionnerCorrections_ (TitresConge.gs) : fusionne dans `out` (par e-mail) les absences de
+      tous les titres injectés, en un seul passage (appelé par correctionsParEmail_ du module Planning). */
+  function fusionnerCorrections(out) {
+    const l = lignes().filter(t => String(t.statut) === 'injecte' && t.agent_email);
+    const vus = {};
+    l.forEach(t => { vus[String(t.agent_email).toLowerCase()] = 1; });
+    Object.keys(vus).forEach(e => { out[e] = (out[e] || []).concat(TitreConge.corrections(l, e)); });
+    return out;
+  }
 
-  return { liste, enregistrer, demander, decider, supprimer, attente, corrections };
+  return { liste, enregistrer, demander, decider, supprimer, attente, corrections, fusionnerCorrections };
 }
 
 module.exports = { creerTitresConge };

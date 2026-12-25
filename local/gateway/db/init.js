@@ -105,6 +105,18 @@ CREATE TABLE IF NOT EXISTS titres_conge (
   destination TEXT, date_doc TEXT, statut TEXT, demande_le TEXT, decide_par TEXT, decide_le TEXT,
   commentaire TEXT, valeurs TEXT
 );
+
+-- Planning / rotations (Main.gs, onglet « Rotations ») et demandes de modification + planning de départ
+-- (Modifications.gs, onglet « Modifications »).
+CREATE TABLE IF NOT EXISTS rotations (
+  email TEXT PRIMARY KEY, statut TEXT, depuis TEXT, jours_travail INTEGER, jours_repos INTEGER,
+  reliquat TEXT, maj_par TEXT, maj_le TEXT
+);
+CREATE TABLE IF NOT EXISTS modifications (
+  numero TEXT PRIMARY KEY, cree_le TEXT, email TEXT, emetteur TEXT, motif TEXT, debut TEXT, periodes TEXT,
+  reprise TEXT, partenaire TEXT, actuel TEXT, modifie TEXT, statut TEXT, decide_par TEXT, decide_le TEXT,
+  commentaire TEXT, reliquat REAL, reliquat_net REAL
+);
 `;
 
 function ouvrir() {

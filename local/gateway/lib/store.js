@@ -7,7 +7,7 @@
 
 function creerStore(db) {
   function table(nom) {
-    const t = { Utilisateurs: 'utilisateurs', Modules: 'modules', DroitsRole: 'droits_role', Exceptions: 'exceptions', Applications: 'applications', Profils: 'profils', DemandesAcces: 'demandes_acces' }[nom];
+    const t = { Utilisateurs: 'utilisateurs', Modules: 'modules', DroitsRole: 'droits_role', Exceptions: 'exceptions', Applications: 'applications', Profils: 'profils', DemandesAcces: 'demandes_acces', Rotations: 'rotations', Modifications: 'modifications' }[nom];
     if (!t) return [];
     return db.prepare('SELECT * FROM ' + t).all().map(r => {
       const o = {}; for (const k in r) o[k] = r[k] === null ? '' : r[k]; return o;
@@ -25,7 +25,7 @@ function creerStore(db) {
     const o = {}; for (const k in r) o[k] = r[k] === null ? '' : r[k]; return o;
   }
   function maj(nom, cles, valeurs) {
-    const t = { Utilisateurs: 'utilisateurs', Modules: 'modules', DroitsRole: 'droits_role', Exceptions: 'exceptions', Applications: 'applications', Profils: 'profils', DemandesAcces: 'demandes_acces' }[nom];
+    const t = { Utilisateurs: 'utilisateurs', Modules: 'modules', DroitsRole: 'droits_role', Exceptions: 'exceptions', Applications: 'applications', Profils: 'profils', DemandesAcces: 'demandes_acces', Rotations: 'rotations', Modifications: 'modifications' }[nom];
     if (!t) throw new Error('Table inconnue : ' + nom);
     const tout = Object.assign({}, cles, valeurs);
     const colonnes = Object.keys(tout);
@@ -39,7 +39,7 @@ function creerStore(db) {
     }
   }
   function supprimer(nom, cles) {
-    const t = { Utilisateurs: 'utilisateurs', Modules: 'modules', DroitsRole: 'droits_role', Exceptions: 'exceptions', Applications: 'applications', Profils: 'profils', DemandesAcces: 'demandes_acces' }[nom];
+    const t = { Utilisateurs: 'utilisateurs', Modules: 'modules', DroitsRole: 'droits_role', Exceptions: 'exceptions', Applications: 'applications', Profils: 'profils', DemandesAcces: 'demandes_acces', Rotations: 'rotations', Modifications: 'modifications' }[nom];
     if (!t) return;
     const ou = Object.keys(cles).map(k => k + ' = ?').join(' AND ');
     db.prepare('DELETE FROM ' + t + (ou ? ' WHERE ' + ou : '')).run(...Object.values(cles));
